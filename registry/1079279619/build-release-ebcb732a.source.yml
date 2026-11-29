@@ -11,7 +11,7 @@ on:
 # main, which may be mid-release.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  cancel-in-progress: false
 
 jobs:
   build-and-release:
@@ -61,7 +61,8 @@ jobs:
       # FAILURE HANDLING
       # ------------------------------------------------------------------
       - name: Report Failure to Jules
-        if: failure() && steps.gradle-build.outcome == 'failure'
+        # PRs already show a red check; filing an issue per failed PR push is just noise.
+        if: failure() && steps.gradle-build.outcome == 'failure' && github.event_name != 'pull_request'
         uses: actions/github-script@v7
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
@@ -71,12 +72,26 @@ jobs:
             try { logTail = fs.readFileSync('build.log', 'utf8').slice(-4000); } catch (e) {}
             
             const assignee = 'gemini-code-assist';
-            
+            const title = `Build Failure on ${context.ref}`;
+
+            // One open issue per ref is enough; repeated failures would otherwise pile up.
+            const open = await github.paginate(github.rest.issues.listForRepo, {
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              state: 'open',
+              labels: 'jules,bug',
+              per_page: 100,
+            });
+            if (open.some(i => i.title === title)) {
+              console.log(`An open issue already exists for ${context.ref}; not filing another.`);
+              return;
+            }
+
             try {
               await github.rest.issues.create({
                 owner: context.repo.owner,
                 repo: context.repo.repo,
-                title: `Build Failure on ${context.eventName === 'pull_request' ? 'PR #' + context.issue.number : context.ref}`,
+                title,
                 body: `@${assignee} /jules debug this build error\n\n**Log:**\n\`\`\`\n${logTail}\n\`\`\``,
                 labels: ['jules', 'bug'],
                 assignees: [assignee]
@@ -86,7 +101,7 @@ jobs:
               await github.rest.issues.create({
                 owner: context.repo.owner,
                 repo: context.repo.repo,
-                title: `Build Failure on ${context.eventName === 'pull_request' ? 'PR #' + context.issue.number : context.ref}`,
+                title,
                 body: `@${assignee} /jules debug this build error\n\n**Log:**\n\`\`\`\n${logTail}\n\`\`\``,
                 labels: ['jules', 'bug']
               });

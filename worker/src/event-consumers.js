@@ -1740,7 +1740,7 @@ export const EVENT_CONSUMERS = {
     ]
   },
   "1474985229": {
-    "repository": "HereLiesAz/motog-kansas-nethunter",
+    "repository": "HereLiesAz/kansas-lineageos",
     "events": [
       "push"
     ]

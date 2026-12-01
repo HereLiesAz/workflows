@@ -115,10 +115,12 @@ def _event_json_for_dispatch(event: dict, limit: int = MAX_DISPATCH_EVENT_JSON) 
     if len(text) > limit:
         slim = _strip_event_noise(slim)
         text = json.dumps(slim, separators=(",", ":"))
-    # Last resort: cut the longest free-text values (PR/issue/comment bodies, commit messages)
-    # until the event fits. Identifiers, refs, shas and flags are short and are never cut.
+    # Last resort: cut free-text values (PR/issue/comment bodies, commit messages) until the event
+    # fits, with caps 4000, 2000, 1000, 500, 250, 125 characters. Only keys in _FREE_TEXT_KEYS are
+    # ever cut, never identifiers (refs, shas, ids, names, urls). Every cut string ends with a
+    # visible marker, and its leading text (e.g. an "@jules" command) is untouched.
     cap = 4000
-    while len(text) > limit and cap >= 64:
+    while len(text) > limit and cap >= 125:
         slim = _truncate_long_strings(slim, cap)
         text = json.dumps(slim, separators=(",", ":"))
         cap //= 2
@@ -133,7 +135,7 @@ _NOISE_KEYS = {"_links", "node_id", "avatar_url", "gravatar_id"}
 _REPO_KEEP = {"id", "name", "full_name", "private", "fork", "default_branch", "owner", "html_url"}
 
 
-def _strip_event_noise(value, _in_repo: bool = False):
+def _strip_event_noise(value):
     """Drop API-link fields (`*_url`, `_links`) and trim nested repo objects to their identity.
 
     `html_url` and the plain `url` of the event's own objects are kept; every other `*_url` is a
@@ -154,13 +156,29 @@ def _strip_event_noise(value, _in_repo: bool = False):
     return out
 
 
-def _truncate_long_strings(value, cap: int):
+# Free-text keys whose values may be cut. Everything else (ref, sha, id, full_name, login,
+# tag_name, name, title, url/html_url, ...) is identifier-like and is never truncated.
+_FREE_TEXT_KEYS = {"body", "message", "description", "text"}
+
+
+def _truncation_marker(omitted: int) -> str:
+    return f"\n\u2026[truncated by dispatch: {omitted} characters omitted]"
+
+
+def _truncate_long_strings(value, cap: int, _key: str | None = None):
+    """Cut free-text strings longer than `cap`, appending a visible marker.
+
+    The marker goes at the end so a leading command such as `@jules /review` still parses the same.
+    A string is only cut when that makes it shorter overall.
+    """
     if isinstance(value, list):
-        return [_truncate_long_strings(v, cap) for v in value]
+        return [_truncate_long_strings(v, cap, _key) for v in value]
     if isinstance(value, dict):
-        return {k: _truncate_long_strings(v, cap) for k, v in value.items()}
-    if isinstance(value, str) and len(value) > cap:
-        return value[:cap]
+        return {k: _truncate_long_strings(v, cap, k) for k, v in value.items()}
+    if isinstance(value, str) and _key in _FREE_TEXT_KEYS and len(value) > cap:
+        cut = value[:cap] + _truncation_marker(len(value) - cap)
+        if len(cut) < len(value):
+            return cut
     return value
 
 

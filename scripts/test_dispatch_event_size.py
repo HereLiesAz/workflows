@@ -33,6 +33,43 @@ fat = {
 out = json.loads(_event_json_for_dispatch(fat))
 assert "added" not in out["head_commit"] and out["repository"] == {"id": 1, "full_name": "o/r", "owner": {"id": 2, "login": "o"}}
 
+# A pull_request event whose bulk is API links, nested repo objects and a long body still fits,
+# and every field the workflows read survives.
+def _repo(n):
+    return {"id": n, "name": "r", "full_name": "o/r", "fork": False, "private": True, "default_branch": "main",
+            "owner": {"id": 2, "login": "o", "avatar_url": "u" * 200},
+            "description": "d" * 3000, **{f"k{i}_url": "https://api.github.com/" + "x" * 80 for i in range(60)}}
+
+pr = {
+    "action": "synchronize",
+    "number": 7,
+    "pull_request": {
+        "number": 7,
+        "title": "t",
+        "body": "b" * 30_000,
+        "html_url": "https://github.com/o/r/pull/7",
+        "head": {"sha": "abc", "ref": "feat", "repo": _repo(1)},
+        "base": {"sha": "def", "ref": "main", "repo": _repo(1)},
+        "_links": {f"l{i}": {"href": "h" * 100} for i in range(50)},
+        **{f"p{i}_url": "https://api.github.com/" + "y" * 100 for i in range(80)},
+    },
+}
+assert len(json.dumps(pr, separators=(",", ":"))) > MAX_DISPATCH_EVENT_JSON
+text = _event_json_for_dispatch(pr)
+assert len(text) <= MAX_DISPATCH_EVENT_JSON, len(text)
+out = json.loads(text)
+assert out["action"] == "synchronize" and out["number"] == 7
+p_ = out["pull_request"]
+assert p_["head"]["sha"] == "abc" and p_["head"]["ref"] == "feat" and p_["base"]["ref"] == "main"
+assert p_["head"]["repo"]["fork"] is False and p_["head"]["repo"]["full_name"] == "o/r"
+assert p_["html_url"] == pr["pull_request"]["html_url"] and p_["number"] == 7 and p_["title"] == "t"
+assert "_links" not in p_ and not any(k.endswith("_url") and k != "html_url" for k in p_)
+
+# A body alone that is too long is truncated rather than failing the dispatch.
+long_body = {"action": "opened", "issue": {"number": 1, "title": "t", "body": "z" * 90_000}}
+out = json.loads(_event_json_for_dispatch(long_body))
+assert out["issue"]["number"] == 1 and out["issue"]["title"] == "t" and 0 < len(out["issue"]["body"]) < 40_000
+
 # The whole inputs object fits GitHub's total cap, even when other inputs are large.
 inputs = {
     "target_repository": "o/r",

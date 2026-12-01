@@ -113,8 +113,55 @@ def _event_json_for_dispatch(event: dict, limit: int = MAX_DISPATCH_EVENT_JSON) 
                 slim[key]["owner"] = {k: v for k, v in slim[key]["owner"].items() if k in {"id", "login"}}
             text = json.dumps(slim, separators=(",", ":"))
     if len(text) > limit:
+        slim = _strip_event_noise(slim)
+        text = json.dumps(slim, separators=(",", ":"))
+    # Last resort: cut the longest free-text values (PR/issue/comment bodies, commit messages)
+    # until the event fits. Identifiers, refs, shas and flags are short and are never cut.
+    cap = 4000
+    while len(text) > limit and cap >= 64:
+        slim = _truncate_long_strings(slim, cap)
+        text = json.dumps(slim, separators=(",", ":"))
+        cap //= 2
+    if len(text) > limit:
         raise RuntimeError(f"event payload is {len(text)} characters after shrinking; the dispatch limit leaves {limit}")
     return text
+
+
+# Keys of a webhook event that only repeat what the API already links to. Workflows read the
+# identifying fields (number, head.sha, head.ref, head.repo.fork/full_name, ...), never these.
+_NOISE_KEYS = {"_links", "node_id", "avatar_url", "gravatar_id"}
+_REPO_KEEP = {"id", "name", "full_name", "private", "fork", "default_branch", "owner", "html_url"}
+
+
+def _strip_event_noise(value, _in_repo: bool = False):
+    """Drop API-link fields (`*_url`, `_links`) and trim nested repo objects to their identity.
+
+    `html_url` and the plain `url` of the event's own objects are kept; every other `*_url` is a
+    templated API link that nothing downstream reads. Nested repository objects under
+    pull_request.head/base keep only identifying fields (including `fork` and `full_name`).
+    """
+    if isinstance(value, list):
+        return [_strip_event_noise(v) for v in value]
+    if not isinstance(value, dict):
+        return value
+    out = {}
+    for k, v in value.items():
+        if k in _NOISE_KEYS or (k.endswith("_url") and k != "html_url"):
+            continue
+        if k == "repo" and isinstance(v, dict):
+            v = {rk: rv for rk, rv in v.items() if rk in _REPO_KEEP}
+        out[k] = _strip_event_noise(v)
+    return out
+
+
+def _truncate_long_strings(value, cap: int):
+    if isinstance(value, list):
+        return [_truncate_long_strings(v, cap) for v in value]
+    if isinstance(value, dict):
+        return {k: _truncate_long_strings(v, cap) for k, v in value.items()}
+    if isinstance(value, str) and len(value) > cap:
+        return value[:cap]
+    return value
 
 
 def _fit_dispatch_inputs(inputs: dict[str, str], event: dict) -> dict[str, str]:

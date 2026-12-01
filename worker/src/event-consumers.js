@@ -1744,5 +1744,11 @@ export const EVENT_CONSUMERS = {
     "events": [
       "push"
     ]
+  },
+  "1478495507": {
+    "repository": "HereLiesAz/pwnagotchi",
+    "events": [
+      "push"
+    ]
   }
 };

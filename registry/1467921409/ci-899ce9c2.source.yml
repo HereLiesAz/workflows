@@ -72,6 +72,11 @@ jobs:
       # central Android release workflow, once one is bound.
       - name: Build and lint
         run: ./gradlew :androidApp:assembleDebug :androidApp:lintDebug --no-daemon --stacktrace
+      - name: APK carries the app's own Compose resources
+        run: |
+          # A missing drawable throws on a device, not at build time.
+          unzip -l androidApp/build/outputs/apk/debug/androidApp-debug.apk \
+            | grep -q 'composeResources/com.hereliesaz.stencilartist.app.generated.resources/drawable/mtn94_original_top_strip.png'
       - name: Play bundle and real R8 mapping (unsigned)
         run: |
           ./gradlew :androidApp:bundleRelease -PstencilPlayRelease=true --no-daemon --stacktrace

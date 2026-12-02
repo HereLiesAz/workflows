@@ -4,11 +4,32 @@
     "id": 1085343418,
     "full_name": "HereLiesAz/IDEaz"
   },
-  "updated_at": "2026-12-02T06:41:40.738Z",
+  "updated_at": "2026-12-02T06:43:31.276Z",
   "workflows": {
     ".github/workflows/pr-ci.yml": {
       "name": "PR CI",
       "runs": [
+        {
+          "run_id": 46826882910,
+          "jobs": {
+            "build": {
+              "status": "queued",
+              "conclusion": null,
+              "html_url": "https://github.com/HereLiesAz/IDEaz/actions/runs/46826882910/job/143274042192",
+              "started_at": "2026-12-02T06:43:30Z",
+              "completed_at": null,
+              "steps_completed": 0,
+              "steps_total": 0,
+              "current_step": null
+            }
+          },
+          "reports": {},
+          "created_at": "2026-12-02T06:43:31.276Z",
+          "sha": "c7adcd14f744d37a2842ffcb3c0aead879ccc9ee",
+          "branch": "claude/orb-shell",
+          "status": "queued",
+          "updated_at": "2026-12-02T06:43:31.276Z"
+        },
         {
           "run_id": 46826627611,
           "jobs": {
@@ -649,33 +670,6 @@
           "conclusion": "failure",
           "html_url": "https://github.com/HereLiesAz/IDEaz/actions/runs/46581242960",
           "started_at": "2026-12-01T05:12:25Z"
-        },
-        {
-          "run_id": 46580965380,
-          "jobs": {
-            "build": {
-              "status": "completed",
-              "conclusion": "cancelled",
-              "html_url": "https://github.com/HereLiesAz/IDEaz/actions/runs/46580965380/job/142415120441",
-              "started_at": "2026-12-01T05:10:08Z",
-              "completed_at": "2026-12-01T05:12:32Z",
-              "steps_completed": 4,
-              "steps_total": 9,
-              "current_step": "Unit tests and debug build"
-            }
-          },
-          "reports": {},
-          "created_at": "2026-12-01T05:10:07.566Z",
-          "sha": "a9fcfa05c17a40aea6e7912e306ffff34e440c20",
-          "branch": "claude/wasm-pwa",
-          "status": "completed",
-          "updated_at": "2026-12-01T05:12:33Z",
-          "run_number": 110,
-          "run_attempt": 1,
-          "event": "pull_request",
-          "conclusion": "cancelled",
-          "html_url": "https://github.com/HereLiesAz/IDEaz/actions/runs/46580965380",
-          "started_at": "2026-12-01T05:10:06Z"
         }
       ]
     }

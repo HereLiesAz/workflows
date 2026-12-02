@@ -4,7 +4,7 @@
     "id": 1031039591,
     "full_name": "HereLiesAz/aive"
   },
-  "updated_at": "2026-12-02T19:37:24.599Z",
+  "updated_at": "2026-12-02T19:57:25.805Z",
   "workflows": {
     ".github/workflows/bitcos-engine.yml": {
       "name": "BITCOS Engine",
@@ -642,6 +642,27 @@
     ".github/workflows/multiplatform.yml": {
       "name": "Build and Deploy",
       "runs": [
+        {
+          "run_id": 46957871225,
+          "jobs": {
+            "Claude connector tests (Node)": {
+              "status": "queued",
+              "conclusion": null,
+              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/46957871225/job/143737193006",
+              "started_at": "2026-12-02T19:57:24Z",
+              "completed_at": null,
+              "steps_completed": 0,
+              "steps_total": 0,
+              "current_step": null
+            }
+          },
+          "reports": {},
+          "created_at": "2026-12-02T19:57:25.805Z",
+          "sha": "087701ac35323e09e506e37f4e787d7bb6333683",
+          "branch": "main",
+          "status": "queued",
+          "updated_at": "2026-12-02T19:57:25.805Z"
+        },
         {
           "run_id": 46936474408,
           "jobs": {
@@ -2646,118 +2667,6 @@
           "conclusion": "success",
           "html_url": "https://github.com/HereLiesAz/aive/actions/runs/46774042024",
           "started_at": "2026-12-01T23:53:56Z"
-        },
-        {
-          "run_id": 46768612470,
-          "jobs": {
-            "Claude connector tests (Node)": {
-              "status": "completed",
-              "conclusion": "success",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/46768612470/job/143075903397",
-              "started_at": "2026-12-01T23:19:22Z",
-              "completed_at": "2026-12-01T23:19:41Z",
-              "steps_completed": 7,
-              "steps_total": 7,
-              "current_step": null
-            },
-            "Resolve four-part version": {
-              "status": "in_progress",
-              "conclusion": null,
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/46768612470/job/143075902962",
-              "started_at": "2026-12-01T23:19:21Z",
-              "completed_at": null,
-              "steps_completed": 0,
-              "steps_total": 1,
-              "current_step": "Set up job"
-            },
-            "Desktop installer (macos)": {
-              "status": "completed",
-              "conclusion": "success",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/46768612470/job/143075990327",
-              "started_at": "2026-12-01T23:19:51Z",
-              "completed_at": "2026-12-01T23:25:06Z",
-              "steps_completed": 16,
-              "steps_total": 16,
-              "current_step": null
-            },
-            "Desktop installer (linux)": {
-              "status": "completed",
-              "conclusion": "success",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/46768612470/job/143075990373",
-              "started_at": "2026-12-01T23:19:43Z",
-              "completed_at": "2026-12-01T23:26:45Z",
-              "steps_completed": 16,
-              "steps_total": 16,
-              "current_step": null
-            },
-            "build": {
-              "status": "completed",
-              "conclusion": "success",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/46768612470/job/143075903457",
-              "started_at": "2026-12-01T23:19:21Z",
-              "completed_at": "2026-12-01T23:42:00Z",
-              "steps_completed": 42,
-              "steps_total": 42,
-              "current_step": null
-            },
-            "Desktop installer (windows)": {
-              "status": "completed",
-              "conclusion": "failure",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/46768612470/job/143075990322",
-              "started_at": "2026-12-01T23:19:33Z",
-              "completed_at": "2026-12-01T23:26:53Z",
-              "steps_completed": 16,
-              "steps_total": 16,
-              "current_step": null
-            },
-            "deploy-pages": {
-              "status": "completed",
-              "conclusion": "success",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/46768612470/job/143088455064",
-              "started_at": "2026-12-01T23:42:04Z",
-              "completed_at": "2026-12-01T23:42:22Z",
-              "steps_completed": 12,
-              "steps_total": 12,
-              "current_step": null
-            },
-            "Publish patch-grouped release": {
-              "status": "completed",
-              "conclusion": "skipped",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/46768612470/job/143088459092",
-              "started_at": "2026-12-01T23:42:01Z",
-              "completed_at": "2026-12-01T23:42:00Z",
-              "steps_completed": 0,
-              "steps_total": 0,
-              "current_step": null
-            }
-          },
-          "reports": {
-            "desktop-packages": {
-              "status": "failure",
-              "summary": "",
-              "data": null,
-              "run_attempt": "1",
-              "reported_at": "2026-12-01T23:26:35.774Z"
-            },
-            "build": {
-              "status": "success",
-              "summary": "",
-              "data": null,
-              "run_attempt": "1",
-              "reported_at": "2026-12-01T23:41:29.154Z"
-            }
-          },
-          "created_at": "2026-12-01T23:19:21.734Z",
-          "sha": "849f2e56333b6e685b278ff5104c802fee841b95",
-          "branch": "main",
-          "status": "completed",
-          "updated_at": "2026-12-01T23:42:23Z",
-          "run_number": 3365,
-          "run_attempt": 1,
-          "event": "push",
-          "conclusion": "failure",
-          "html_url": "https://github.com/HereLiesAz/aive/actions/runs/46768612470",
-          "started_at": "2026-12-01T23:19:18Z"
         }
       ]
     },

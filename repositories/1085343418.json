@@ -4,11 +4,32 @@
     "id": 1085343418,
     "full_name": "HereLiesAz/IDEaz"
   },
-  "updated_at": "2026-12-02T13:17:26.226Z",
+  "updated_at": "2026-12-02T13:20:56.588Z",
   "workflows": {
     ".github/workflows/pr-ci.yml": {
       "name": "PR CI",
       "runs": [
+        {
+          "run_id": 46890505602,
+          "jobs": {
+            "build": {
+              "status": "queued",
+              "conclusion": null,
+              "html_url": "https://github.com/HereLiesAz/IDEaz/actions/runs/46890505602/job/143492991379",
+              "started_at": "2026-12-02T13:20:55Z",
+              "completed_at": null,
+              "steps_completed": 0,
+              "steps_total": 0,
+              "current_step": null
+            }
+          },
+          "reports": {},
+          "created_at": "2026-12-02T13:20:56.588Z",
+          "sha": "5c76554910a7d73c95f18e40b62a0eedff2fdf71",
+          "branch": "claude/no-rail",
+          "status": "queued",
+          "updated_at": "2026-12-02T13:20:56.588Z"
+        },
         {
           "run_id": 46889151912,
           "jobs": {
@@ -665,41 +686,6 @@
           "conclusion": "success",
           "html_url": "https://github.com/HereLiesAz/IDEaz/actions/runs/46627718598",
           "started_at": "2026-12-01T10:33:11Z"
-        },
-        {
-          "run_id": 46625494758,
-          "jobs": {
-            "build": {
-              "status": "completed",
-              "conclusion": "success",
-              "html_url": "https://github.com/HereLiesAz/IDEaz/actions/runs/46625494758/job/142566010761",
-              "started_at": "2026-12-01T10:20:02Z",
-              "completed_at": "2026-12-01T10:25:12Z",
-              "steps_completed": 10,
-              "steps_total": 10,
-              "current_step": null
-            }
-          },
-          "reports": {
-            "build": {
-              "status": "success",
-              "summary": ":app:testDebugUnitTest :app:assembleDebug success",
-              "data": null,
-              "run_attempt": "1",
-              "reported_at": "2026-12-01T10:25:08.813Z"
-            }
-          },
-          "created_at": "2026-12-01T10:20:01.654Z",
-          "sha": "730250dbf0b6481da5f5c42ec1f38a0cc8f94b5c",
-          "branch": "claude/convey-spike",
-          "status": "completed",
-          "updated_at": "2026-12-01T10:25:12Z",
-          "run_number": 120,
-          "run_attempt": 1,
-          "event": "pull_request",
-          "conclusion": "success",
-          "html_url": "https://github.com/HereLiesAz/IDEaz/actions/runs/46625494758",
-          "started_at": "2026-12-01T10:20:00Z"
         }
       ]
     }

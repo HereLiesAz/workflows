@@ -10,11 +10,13 @@ on:
 
 permissions:
   contents: read
-  id-token: write
 
 jobs:
   compare:
     name: Depth Anything vs MiDaS (CPU)
+    permissions:
+      contents: read
+      id-token: write # ci-report authenticates with the run's OIDC token (its action.yml); nothing else needs it
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -22,8 +24,11 @@ jobs:
       - name: Install runtime for public ONNX model comparison
         run: python3 -m pip install --user "onnxruntime>=1.20,<2" "huggingface_hub>=0.24,<2" "numpy>=1.26,<3"
       - name: Verify actual model inputs, outputs and CPU inference
+        id: benchmark
         run: python3 tools/depth/benchmark.py
       - if: always()
-        uses: HereLiesAz/workflows/.github/actions/ci-report@main
+        uses: HereLiesAz/workflows/.github/actions/ci-report@9c386275aee67bfdda7125f426b5d9a0d97f8759 # main as of 2026-12-02; no release tag at this commit, bump deliberately
         with:
-          summary: Depth Anything V2 Small and MiDaS Small public-model CPU inference comparison
+          status: ${{ job.status }}
+          summary: >-
+            Job ${{ job.status }}. Depth Anything V2 Small and MiDaS Small public-model CPU inference comparison: ${{ steps.benchmark.outcome }}

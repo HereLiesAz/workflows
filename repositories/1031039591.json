@@ -4,7 +4,7 @@
     "id": 1031039591,
     "full_name": "HereLiesAz/aive"
   },
-  "updated_at": "2026-12-02T01:49:23.288Z",
+  "updated_at": "2026-12-02T02:45:09.883Z",
   "workflows": {
     ".github/workflows/bitcos-engine.yml": {
       "name": "BITCOS Engine",
@@ -674,6 +674,27 @@
     ".github/workflows/multiplatform.yml": {
       "name": "Build and Deploy",
       "runs": [
+        {
+          "run_id": 46797412283,
+          "jobs": {
+            "Claude connector tests (Node)": {
+              "status": "queued",
+              "conclusion": null,
+              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/46797412283/job/143174831800",
+              "started_at": "2026-12-02T02:45:09Z",
+              "completed_at": null,
+              "steps_completed": 0,
+              "steps_total": 0,
+              "current_step": null
+            }
+          },
+          "reports": {},
+          "created_at": "2026-12-02T02:45:09.883Z",
+          "sha": "94e368bfb62305441d1dddb6e2ce572979694216",
+          "branch": "main",
+          "status": "queued",
+          "updated_at": "2026-12-02T02:45:09.883Z"
+        },
         {
           "run_id": 46785423099,
           "jobs": {
@@ -2794,118 +2815,6 @@
           "conclusion": "failure",
           "html_url": "https://github.com/HereLiesAz/aive/actions/runs/46068313239",
           "started_at": "2026-11-27T21:08:27Z"
-        },
-        {
-          "run_id": 46059605576,
-          "jobs": {
-            "build": {
-              "status": "completed",
-              "conclusion": "failure",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/46059605576/job/140710382257",
-              "started_at": "2026-11-27T19:51:31Z",
-              "completed_at": "2026-11-27T20:07:06Z",
-              "steps_completed": 42,
-              "steps_total": 42,
-              "current_step": null
-            },
-            "Claude connector tests (Node)": {
-              "status": "completed",
-              "conclusion": "success",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/46059605576/job/140710381943",
-              "started_at": "2026-11-27T19:51:31Z",
-              "completed_at": "2026-11-27T19:51:46Z",
-              "steps_completed": 7,
-              "steps_total": 7,
-              "current_step": null
-            },
-            "Desktop installer (windows)": {
-              "status": "completed",
-              "conclusion": "failure",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/46059605576/job/140710435535",
-              "started_at": "2026-11-27T19:51:40Z",
-              "completed_at": "2026-11-27T19:54:49Z",
-              "steps_completed": 16,
-              "steps_total": 16,
-              "current_step": null
-            },
-            "Desktop installer (linux)": {
-              "status": "completed",
-              "conclusion": "success",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/46059605576/job/140710435578",
-              "started_at": "2026-11-27T19:51:39Z",
-              "completed_at": "2026-11-27T19:58:15Z",
-              "steps_completed": 16,
-              "steps_total": 16,
-              "current_step": null
-            },
-            "Resolve four-part version": {
-              "status": "completed",
-              "conclusion": "success",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/46059605576/job/140710382174",
-              "started_at": "2026-11-27T19:51:31Z",
-              "completed_at": "2026-11-27T19:51:37Z",
-              "steps_completed": 5,
-              "steps_total": 5,
-              "current_step": null
-            },
-            "Desktop installer (macos)": {
-              "status": "completed",
-              "conclusion": "success",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/46059605576/job/140710435498",
-              "started_at": "2026-11-27T19:51:40Z",
-              "completed_at": "2026-11-27T20:04:49Z",
-              "steps_completed": 16,
-              "steps_total": 16,
-              "current_step": null
-            },
-            "deploy-pages": {
-              "status": "completed",
-              "conclusion": "success",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/46059605576/job/140716255351",
-              "started_at": "2026-11-27T20:07:11Z",
-              "completed_at": "2026-11-27T20:07:32Z",
-              "steps_completed": 12,
-              "steps_total": 12,
-              "current_step": null
-            },
-            "Publish patch-grouped release": {
-              "status": "completed",
-              "conclusion": "skipped",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/46059605576/job/140716257787",
-              "started_at": "2026-11-27T20:07:06Z",
-              "completed_at": "2026-11-27T20:07:06Z",
-              "steps_completed": 0,
-              "steps_total": 0,
-              "current_step": null
-            }
-          },
-          "reports": {
-            "desktop-packages": {
-              "status": "success",
-              "summary": "",
-              "data": null,
-              "run_attempt": "1",
-              "reported_at": "2026-11-27T20:03:47.773Z"
-            },
-            "build": {
-              "status": "failure",
-              "summary": "",
-              "data": null,
-              "run_attempt": "1",
-              "reported_at": "2026-11-27T20:06:38.881Z"
-            }
-          },
-          "created_at": "2026-11-27T19:51:31.512Z",
-          "sha": "717d3b7c650ce466d4ec599816e0c215b12a7b1f",
-          "branch": "main",
-          "status": "completed",
-          "updated_at": "2026-11-27T20:07:33Z",
-          "run_number": 3349,
-          "run_attempt": 1,
-          "event": "push",
-          "conclusion": "failure",
-          "html_url": "https://github.com/HereLiesAz/aive/actions/runs/46059605576",
-          "started_at": "2026-11-27T19:51:28Z"
         }
       ]
     },

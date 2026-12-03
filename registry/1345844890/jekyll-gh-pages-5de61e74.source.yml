@@ -1,10 +1,15 @@
-# Sample workflow for building and deploying a Jekyll site to GitHub Pages
-name: Deploy Jekyll with GitHub Pages dependencies preinstalled
+# Publishes docs/ (index.md is the landing page; _config.yml sets the theme and link handling) as
+# the repository's GitHub Pages site. This is the only Pages workflow; a second one deploying the
+# same folder used to share its concurrency group and race it.
+name: Deploy docs to GitHub Pages
 
 on:
-  # Runs on pushes targeting the default branch
+  # Runs on pushes to the default branch that change the site
   push:
     branches: ["main"]
+    paths:
+      - "docs/**"
+      - ".github/workflows/jekyll-gh-pages.yml"
 
   # Allows you to run this workflow manually from the Actions tab
   workflow_dispatch:
@@ -30,6 +35,10 @@ jobs:
         uses: actions/checkout@v7
       - name: Setup Pages
         uses: actions/configure-pages@v6
+      # The pages link to source files outside docs/ with ../ paths, which resolve on GitHub but
+      # not on the published site. Rewrite them to GitHub URLs in this checkout only.
+      - name: Point repository links at GitHub
+        run: sed -i -E 's#\]\(\.\./#](https://github.com/HereLiesAz/convey/blob/main/#g' docs/*.md
       - name: Build with Jekyll
         uses: actions/jekyll-build-pages@v1
         with:

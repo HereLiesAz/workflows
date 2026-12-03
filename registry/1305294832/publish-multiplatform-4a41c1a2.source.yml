@@ -1,0 +1,100 @@
+name: Publish multiplatform libraries
+
+# A release of conveyance-core, conveyance-compose and conveyance-auditor: GitHub Packages from
+# macOS (the only host that builds conveyance-core's iOS klibs), then the bare version tag on the
+# released commit, then a JitPack build of that tag.
+#
+# This file is the trigger contract HereLiesAz/workflows runs it by. Once the central sync binds it
+# to the shared Maven Package Publish executor, the sync replaces it with a tracker and the release
+# runs there, reported on the commit as the status named after this file. Until then the job below
+# runs here and does the same, except that only the central run can bump the version.
+#
+# Triggers:
+# - a push to main that changes version.properties releases the version it names;
+# - a manual run with `bump` set (central only) writes the next version to version.properties on
+#   main as a [skip ci] commit and releases that commit. `none` releases the file's value.
+# A version whose tag already exists is not released again: published Maven versions are immutable.
+on:
+  push:
+    branches: [main]
+    paths: [version.properties]
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Version part to raise before releasing (none releases version.properties as it is)
+        required: false
+        default: none
+        type: choice
+        options: [none, patch, minor, major]
+permissions:
+  contents: write
+  packages: write
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: macos-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Resolve the version
+        id: release
+        shell: bash
+        env:
+          BUMP: ${{ inputs.bump || 'none' }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$BUMP" == none ]] || { echo "::error::Only the central release can bump the version; change version.properties on main instead."; exit 1; }
+          version="$(sed -n 's/^version=//p' version.properties | tr -d '\r ')"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::'$version' is not major.minor.patch."; exit 1; }
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$version" > /dev/null 2>&1; then
+            echo "::notice::$version is already tagged; nothing to release."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Install Android SDK platform and build-tools
+        if: steps.release.outputs.skip != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkmanager="$(command -v sdkmanager || ls "${ANDROID_HOME:?ANDROID_HOME is not set}"/cmdline-tools/*/bin/sdkmanager | head -n1)"
+          yes | "$sdkmanager" --licenses > /dev/null || true
+          "$sdkmanager" "platforms;android-37.0" "build-tools;37.0.0"
+      - name: Test and publish
+        if: steps.release.outputs.skip != 'true'
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          RELEASE_VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          set -euo pipefail
+          ./gradlew :conveyance-core:desktopTest :conveyance-compose:desktopTest :conveyance-auditor:test -PpublicationVersion="$RELEASE_VERSION" --stacktrace
+          ./gradlew :conveyance-core:publishAllPublicationsToGitHubPackagesRepository :conveyance-compose:publishAllPublicationsToGitHubPackagesRepository :conveyance-auditor:publishAllPublicationsToGitHubPackagesRepository -PpublicationVersion="$RELEASE_VERSION" --stacktrace
+      - name: Tag the released commit
+        if: steps.release.outputs.skip != 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_VERSION: ${{ steps.release.outputs.version }}
+        run: gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$RELEASE_VERSION" -f sha="$GITHUB_SHA" > /dev/null
+      - name: Build the tag on JitPack
+        if: steps.release.outputs.skip != 'true'
+        shell: bash
+        env:
+          RELEASE_VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          set -uo pipefail
+          for artifact in conveyance-core conveyance-compose conveyance-auditor; do
+            url="https://jitpack.io/com/github/HereLiesAz/Conveyance/$artifact/$RELEASE_VERSION/$artifact-$RELEASE_VERSION.pom"
+            for attempt in $(seq 1 20); do
+              code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 600 "$url")"
+              [[ "$code" == 200 ]] && break
+              echo "JitPack answered $code for $artifact; retrying."
+              sleep 30
+            done
+            [[ "$code" == 200 ]] || { curl -s "https://jitpack.io/com/github/HereLiesAz/Conveyance/$RELEASE_VERSION/build.log" | tail -n 60; echo "::error::JitPack did not serve $artifact $RELEASE_VERSION."; exit 1; }
+          done

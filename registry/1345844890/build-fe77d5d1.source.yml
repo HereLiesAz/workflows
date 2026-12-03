@@ -1,0 +1,87 @@
+name: Build
+
+# The in-repo build and test gate: everything it does is in this file and in the Gradle build, with
+# no external dispatch. AGENTS.md's "Building" section describes the same commands. The last step
+# reports to HereLiesAz/workflows' ci-status ledger, which also declares this file as target CI to
+# the central sync (docs/CI.md).
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write # ci-report authenticates with the run's own OIDC token
+
+concurrency:
+  group: build-${{ github.ref }}
+  # The central Worker cancels superseded runs (HereLiesAz/workflows README, "Duplicate run
+  # cancellation"); the central sync rewrites this to false for registered workflows.
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      # The androidLibrary target compiles against platform 37.0 (jitpack.yml installs the same
+      # two packages). The runner image ships an SDK; this makes sure these two are in it.
+      - name: Install Android SDK platform and build-tools
+        run: |
+          set -euo pipefail
+          sdkmanager="$(command -v sdkmanager || ls "${ANDROID_HOME:?ANDROID_HOME is not set}"/cmdline-tools/*/bin/sdkmanager | head -n1)"
+          yes | "$sdkmanager" --licenses > /dev/null || true
+          "$sdkmanager" "platforms;android-37.0" "build-tools;36.0.0"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      # wasmJs browser tests drive a real headless Chrome through Karma
+      # (convey/karma.config.d/no-sandbox.js). When the runner has none, the wasmJs tests are
+      # skipped by name instead of failing the build, and the step summary says so.
+      - name: Locate Chrome for the wasmJs browser tests
+        id: chrome
+        run: |
+          chrome="$(command -v google-chrome || command -v chromium-browser || command -v chromium || true)"
+          if [ -n "$chrome" ]; then
+            echo "CHROME_BIN=$chrome" >> "$GITHUB_ENV"
+            echo "skip_wasm=" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip_wasm=-x :convey:wasmJsBrowserTest" >> "$GITHUB_OUTPUT"
+            echo "wasmJs browser tests SKIPPED: no Chrome or Chromium binary on this runner." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      # iOS targets need a macOS host; kotlin.native.ignoreDisabledTargets=true (gradle.properties)
+      # makes Gradle skip them on this Linux runner instead of failing.
+      - name: Desktop tests
+        run: ./gradlew :convey:desktopTest --stacktrace
+
+      - name: Build and test the library
+        run: ./gradlew :convey:build ${{ steps.chrome.outputs.skip_wasm }} --stacktrace
+
+      - name: Hotswap tests and dev modules
+        run: ./gradlew :hotswap:test :dev-app:compileKotlinJvm :android-dev-app:assembleDebug --stacktrace
+
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports
+          path: |
+            **/build/reports/tests/
+            **/build/test-results/
+          if-no-files-found: ignore
+
+      - name: Report to the central CI ledger
+        if: always()
+        uses: HereLiesAz/workflows/.github/actions/ci-report@main

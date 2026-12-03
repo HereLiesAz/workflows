@@ -44,7 +44,7 @@ jobs:
           "$sdkmanager" "platforms;android-37.0" "build-tools;36.0.0"
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
 
       # wasmJs browser tests drive a real headless Chrome through Karma
       # (convey/karma.config.d/no-sandbox.js). When the runner has none, the wasmJs tests are

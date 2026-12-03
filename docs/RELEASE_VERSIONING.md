@@ -132,3 +132,27 @@ Only the target repository's **default branch** publishes to Play (any track) or
 state. A build of any other ref, including a dispatch at a feature branch, builds and uploads its
 workflow artifacts but publishes nothing and writes nothing back; its version is computed from the
 default branch's state.
+
+## Maven library releases
+
+A Maven library's version is the version its consumers pin, so it is `MAJOR.MINOR.PATCH`, one
+release per number, never re-published. **Maven Package Publish** (`maven-package-publish.yml`)
+runs a whole release when its purpose profile has a `release` object:
+
+1. Read `version_key` (default `version`) from `version_file` (default `version.properties`) at
+   the triggering commit; a release runs only from `branch` (default `main`).
+2. On a manual dispatch whose `bump_input` is `patch`, `minor` or `major`, write the next value to
+   that file and push it to the branch as `Release X.Y.Z [skip ci]`, refusing when the branch has
+   moved past the requested commit. That commit is the release commit.
+3. If `tag_prefix` + version is already a tag, stop: nothing is published or tagged (a success).
+4. Build and publish with `RELEASE_VERSION` set (`publish_command`).
+5. Only after a successful publish, create the bare tag on the release commit. Tags are never moved.
+6. For each `group:artifact` in `jitpack`, request the tag's POM from JitPack until it is served
+   (`jitpack_wait_minutes`, default 30), so JitPack builds the tag now; a failed JitPack build fails
+   the run with the tail of its build log.
+
+`runs_on: macos-latest` publishes Kotlin Multiplatform libraries whose iOS klibs only build on
+macOS; `setup_android`/`android_packages` install the Android SDK packages the build compiles
+against. Such a repository keeps its single version line, so it is listed in
+`SELF_VERSIONED_REPOSITORIES` (`scripts/sync_repository.py`) and the sync does not add the
+four-part keys to its version file. HereLiesAz/Conveyance is the first such profile.

@@ -1059,6 +1059,9 @@ def _initial_repository_version(gh, repository: str, default_branch: str) -> tup
 SELF_VERSIONED_REPOSITORIES = {
     # RELEASING.md: tools/version.mjs is the only writer; app-release.yml's version job runs it.
     "hereliesaz/azphalt": "tools/version.mjs",
+    # docs/PUBLISHING.md: `version=` (major.minor.patch, the Maven version) is written by a person
+    # or by the release run (maven-package-publish.yml, release.bump_input) and nothing else.
+    "hereliesaz/conveyance": "maven-package-publish.yml release profile",
 }
 
 

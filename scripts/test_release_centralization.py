@@ -863,3 +863,75 @@ _maven_jobs = load_yaml(Path(".github/workflows/maven-package-publish.yml").read
 _maven_steps = _maven_jobs["publish"]["steps"]
 assert [s.get("name") for s in _maven_steps].index("Validate requested Maven release version") < [s.get("name") for s in _maven_steps].index("Publish package")
 print("multiplatform Maven central admission contract ok")
+
+# Conveyance's whole release (bump, macOS publish, tag, JitPack) runs on the shared Maven executor.
+# The resolve step's shell runs against a git fixture and a stub `gh`: no GitHub writes.
+import json as _mjson
+import os as _mos
+import subprocess as _msub
+import tempfile as _mtemp
+_CONVEYANCE_RELEASE = "fcb626db662fd8d35363e93aabc259e7cbefefabb3a5529ffca0dbff68df19b9"
+assert _reviewed_maven_override(_CONVEYANCE_RELEASE) == ".github/workflows/maven-package-publish.yml"
+_crp = _PURPOSE_PROFILES[_CONVEYANCE_RELEASE]
+assert _crp["runs_on"] == "macos-latest" and _crp["setup_android"] is True
+assert _crp["release"]["bump_input"] == "bump" and _crp["release"]["tag_prefix"] == ""
+assert len(_crp["release"]["jitpack"]) == 3
+assert "publication_version_input" not in _crp
+import sync_repository as _msync
+assert "hereliesaz/conveyance" in _msync.SELF_VERSIONED_REPOSITORIES
+_mpublish = _maven_jobs["publish"]
+assert _mpublish["runs-on"] == expression("fromJSON(inputs.purpose_profile_json).runs_on || 'ubuntu-latest'")
+_mnames = [s.get("name") for s in _maven_steps]
+assert _mnames.index("Resolve release version") < _mnames.index("Publish package") < _mnames.index("Tag the released commit") < _mnames.index("Build the tag on JitPack")
+_mby = {s.get("name"): s for s in _maven_steps}
+for _mname in ("Build before publish", "Publish package", "Tag the released commit", "Build the tag on JitPack", "Set up Android SDK"):
+    assert "steps.release.outputs.skip != 'true'" in _mby[_mname]["if"], _mname
+    if "run" in _mby[_mname]:
+        _msub.run(["bash", "-n"], input=_mby[_mname]["run"], text=True, check=True)
+assert "steps.release.outputs.version" in _mby["Publish package"]["env"]["RELEASE_VERSION"]
+_mresolve = _mby["Resolve release version"]["run"]
+_msub.run(["bash", "-n"], input=_mresolve, text=True, check=True)
+with _mtemp.TemporaryDirectory() as _mdir:
+    _mroot = Path(_mdir) / "repo"
+    _mbin = Path(_mdir) / "bin"
+    _mbin.mkdir()
+    _mroot.mkdir()
+    # Stub gh: tag 0.5.4 exists, nothing else does; the branch head is $STUB_HEAD.
+    (_mbin / "gh").write_text(
+        '#!/bin/bash\n'
+        'case "$*" in\n'
+        '  *git/ref/tags/0.5.4*) echo "{}" ;;\n'
+        '  *git/ref/heads/*) echo "$STUB_HEAD" ;;\n'
+        '  *) exit 1 ;;\n'
+        'esac\n', encoding="utf-8")
+    (_mbin / "gh").chmod(0o755)
+    _msub.run(["git", "init", "-q", str(_mroot)], check=True)
+    (_mroot / "version.properties").write_text("# comment\nversion=0.5.5\n", encoding="utf-8")
+    _msub.run(["git", "-C", str(_mroot), "add", "."], check=True)
+    _msub.run(["git", "-C", str(_mroot), "-c", "user.name=f", "-c", "user.email=f@example.invalid", "commit", "-qm", "fixture"], check=True)
+    _msha = _msub.check_output(["git", "-C", str(_mroot), "rev-parse", "HEAD"], text=True).strip()
+
+    def _mrun(**overrides):
+        out = Path(_mdir) / "out"
+        out.write_text("")
+        env = {**_mos.environ, "PATH": f"{_mbin}:{_mos.environ['PATH']}", "PROFILE_JSON": _mjson.dumps(_crp),
+               "TARGET_REPOSITORY": "HereLiesAz/Conveyance", "TARGET_SHA": _msha, "TARGET_REF": "refs/heads/main",
+               "TARGET_EVENT_NAME": "push", "TARGET_INPUTS_JSON": "{}", "STUB_HEAD": _msha,
+               "RUNNER_TEMP": _mdir, "GITHUB_OUTPUT": str(out), **overrides}
+        code = _msub.run(["bash", "-c", _mresolve], cwd=_mroot, env=env, capture_output=True, text=True).returncode
+        return code, dict(line.split("=", 1) for line in out.read_text().splitlines())
+
+    assert _mrun() == (0, {"version": "0.5.5", "tag": "0.5.5", "sha": _msha, "skip": "false"})
+    # A dispatch with bump none releases the file as it is.
+    assert _mrun(TARGET_EVENT_NAME="workflow_dispatch", TARGET_INPUTS_JSON='{"bump":"none"}')[1]["version"] == "0.5.5"
+    # Not the release branch: refused before anything is decided.
+    assert _mrun(TARGET_REF="refs/heads/feature")[0] != 0
+    # A bump after the branch moved is refused before any commit.
+    assert _mrun(TARGET_EVENT_NAME="workflow_dispatch", TARGET_INPUTS_JSON='{"bump":"patch"}', STUB_HEAD="0" * 40)[0] != 0
+    assert _msub.check_output(["git", "-C", str(_mroot), "rev-parse", "HEAD"], text=True).strip() == _msha
+    # An already tagged version is skipped, never published again.
+    (_mroot / "version.properties").write_text("version=0.5.4\n", encoding="utf-8")
+    assert _mrun() == (0, {"version": "0.5.4", "tag": "0.5.4", "sha": _msha, "skip": "true"})
+    (_mroot / "version.properties").write_text("version=0.5\n", encoding="utf-8")
+    assert _mrun()[0] != 0
+print("Conveyance central release profile and resolve step ok")

@@ -1,5 +1,5 @@
 {
-  "last_sync_at": "2026-12-02T10:06:38+00:00",
+  "last_sync_at": "2026-12-03T03:43:58+00:00",
   "repository": {
     "default_branch": "main",
     "full_name": "HereLiesAz/convey",
@@ -8,7 +8,7 @@
     "owner_login": "HereLiesAz"
   },
   "schema": 2,
-  "worker_url_configured": true,
+  "worker_url_configured": false,
   "workflows": {
     ".github/workflows/android-ci.yml": {
       "binding": "repository",
@@ -21,21 +21,31 @@
       "status": "obsolete",
       "updated_at": "2026-09-22T21:19:17+00:00"
     },
+    ".github/workflows/build.yml": {
+      "ci": true,
+      "name": "Build",
+      "reason": "declares CI with the ci-report action; CI runs in the target repository",
+      "registry_source": "registry/1345844890/build-fe77d5d1.source.yml",
+      "required_secrets": [],
+      "source_sha256": "dbe4c43d2f59ab23b1b68c548a049289839bd893ed01be44e00aae2b210fa0da",
+      "status": "local",
+      "updated_at": "2026-12-03T03:43:53+00:00"
+    },
     ".github/workflows/jekyll-gh-pages.yml": {
       "blockers": [
         "job 'deploy' deploys to the runner repository's github-pages environment",
         "job 'deploy' step 1 uses repository-bound action 'actions/deploy-pages@v5'"
       ],
-      "name": "Deploy Jekyll with GitHub Pages dependencies preinstalled",
+      "name": "Deploy docs to GitHub Pages",
       "registry_source": "registry/1345844890/jekyll-gh-pages-5de61e74.source.yml",
-      "source_sha256": "bc38315952dc5a20fa874a45475051dd81a7cdde23084779920690407903ba63",
+      "source_sha256": "100a3a4844d405ab4fe890972022a13f127dea0a151d1605255642b38edc01df",
       "status": "local",
-      "updated_at": "2026-12-02T10:06:34+00:00"
+      "updated_at": "2026-12-03T03:43:54+00:00"
     },
     ".github/workflows/jules-invoke.yml": {
       "binding": "curated",
       "central_workflow": ".github/workflows/jules-dispatch.yml",
-      "name": "▶️ Jules Invoke",
+      "name": "\u25b6\ufe0f Jules Invoke",
       "reason": "workflow file no longer exists in the target repository",
       "registry_source": "registry/1345844890/jules-invoke-b23fc002.source.yml",
       "source_sha256": "cb2a978450da9b6dc82f8527a4ff2dbcde9af37e4e88d99e4409f217826572f0",
@@ -43,7 +53,7 @@
       "updated_at": "2026-09-22T21:19:17+00:00"
     },
     ".github/workflows/jules-review.yml": {
-      "name": "🔎 Jules Review",
+      "name": "\ud83d\udd0e Jules Review",
       "registry_source": "registry/1345844890/jules-review-9f7b6ce5.source.yml",
       "source_sha256": "b170093ab22ff75431fb6ea62d3e4ff1a254c5ba7352ee150e59e8dfa4b6f416",
       "status": "library",
@@ -52,7 +62,7 @@
     ".github/workflows/jules-scheduled-triage.yml": {
       "binding": "curated",
       "central_workflow": ".github/workflows/jules-scheduled-triage.yml",
-      "name": "📋 Jules Scheduled Issue Triage",
+      "name": "\ud83d\udccb Jules Scheduled Issue Triage",
       "reason": "workflow file no longer exists in the target repository",
       "registry_source": "registry/1345844890/jules-scheduled-triage-7b36475f.source.yml",
       "source_sha256": "c5795302751261681062afb2384c0a30807517ee87a9246fcc46f874d0b0f7f1",
@@ -60,7 +70,7 @@
       "updated_at": "2026-09-22T21:19:17+00:00"
     },
     ".github/workflows/jules-triage.yml": {
-      "name": "🔀 Jules Triage",
+      "name": "\ud83d\udd00 Jules Triage",
       "registry_source": "registry/1345844890/jules-triage-5c552504.source.yml",
       "source_sha256": "dd3c04d1b62501e2260474da42dff9fb083431b27c1b21c47b20a0dc8cb8a09c",
       "status": "library",
@@ -77,14 +87,16 @@
       "updated_at": "2026-11-24T00:54:51+00:00"
     },
     ".github/workflows/publish-packages.yml": {
-      "binding": "curated",
-      "central_workflow": ".github/workflows/maven-package-publish.yml",
+      "binding": "shared-variant",
+      "central_workflow": ".github/workflows/convey-publish-packages.yml",
       "centralized": true,
+      "implementation_sha256": "748789adcd882b32f839414999da0c02db813fcd48757c73b8346eace526df4e",
       "name": "Publish to GitHub Packages",
       "registry_source": "registry/1345844890/publish-packages-20eadf1a.source.yml",
-      "source_sha256": "215e8d0a4edb6b84b3bb8540240e82560de074b24b06b424da07771c49b06bc7",
+      "shared_variant": "748789adcd882b32",
+      "source_sha256": "54e20a27d3b54321e8ae47fcb14aa5c6abf949635065a2cb5c94c2e7e8498685",
       "status": "active",
-      "updated_at": "2026-12-02T10:06:37+00:00"
+      "updated_at": "2026-12-03T03:43:56+00:00"
     },
     ".github/workflows/static.yml": {
       "blockers": [

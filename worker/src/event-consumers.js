@@ -1235,7 +1235,14 @@ export const EVENT_CONSUMERS = {
   "1305294832": {
     "repository": "HereLiesAz/Conveyance",
     "events": [
-      "push"
+      "push",
+      "workflow_dispatch"
+    ],
+    "ci": [
+      {
+        "path": ".github/workflows/android-ci.yml",
+        "name": "CI"
+      }
     ]
   },
   "1305372940": {

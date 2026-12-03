@@ -1,0 +1,38 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+# This repository's own CI. The last step reports to HereLiesAz/workflows' ci-status ledger, which
+# also declares this file as target CI to the central workflow sync (AGENTS.md, "Building").
+permissions:
+  contents: read
+  id-token: write # ci-report authenticates with the run's own OIDC token
+concurrency:
+  group: ci-${{ github.ref }}
+  # The central Worker cancels superseded runs; the central sync rewrites this to false.
+  cancel-in-progress: false
+jobs:
+  test:
+    name: Build and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # The lexicon parity test diffs the shipped data against the sibling Kotlin library's blobs.
+      - name: Fetch the sibling Kotlin lexicon data
+        run: |
+          git clone --depth 1 --filter=blob:none --sparse https://github.com/HereLiesAz/convey.git ../convey
+          git -C ../convey sparse-checkout set convey/src/commonMain/kotlin/compose/conveyance/internal
+      # The browser tests drive a real Chromium; the package check packs and installs the tarball.
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - run: npm test
+      - name: Report to the central CI ledger
+        if: always()
+        uses: HereLiesAz/workflows/.github/actions/ci-report@main

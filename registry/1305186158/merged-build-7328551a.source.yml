@@ -200,6 +200,7 @@ jobs:
           scripts/ci/test-rolling-release.sh
           python3 scripts/ci/test_check_r8_keep_rules.py
           python3 scripts/ci/test_merged_build_naming.py
+          python3 scripts/ci/test_gen_notices.py
 
       # A disabled test needs an issue reference on its own line (see scripts/ci/check-ignored-tests.sh).
       - name: No disabled test without an issue

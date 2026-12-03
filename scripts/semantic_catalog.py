@@ -333,6 +333,9 @@ SEMANTIC_WORKFLOWS: Final[dict[str, dict[str, object]]] = {
             # Reviewed multiplatform library publication sources; shared Maven executor.
             "7cb4966f3c65cc1ad094c9d7357912b4a804331f538fd349abc13d7017b4093b",
             "998889580873f8e8b9c8a87a9af03e19bcbbed0660d90ec3205e1b2830e3ba5c",
+            # HereLiesAz/Conveyance:.github/workflows/publish-multiplatform.yml — the whole release of
+            # conveyance-core/-compose/-auditor (optional bump, GitHub Packages from macOS, tag, JitPack).
+            "fcb626db662fd8d35363e93aabc259e7cbefefabb3a5529ffca0dbff68df19b9",
         },
     },
     ".github/workflows/node-package-publish.yml": {
@@ -567,6 +570,14 @@ PURPOSE_PROFILES: Final[dict[str, dict[str, object]]] = {
     # GitHubPackages credentials from GITHUB_ACTOR/GITHUB_TOKEN; TOKEN is the environment's GH_TOKEN.
     "7cb4966f3c65cc1ad094c9d7357912b4a804331f538fd349abc13d7017b4093b": {"tool":"gradle","java_version":"21","publication_version_input":True,"publish_command":"chmod +x gradlew\nexport GITHUB_ACTOR=\"$USERNAME\" GITHUB_TOKEN=\"$TOKEN\" GH_TOKEN=\"$TOKEN\"\n./gradlew :conveyance-core:desktopTest :conveyance-compose:desktopTest -PpublicationVersion=\"$RELEASE_VERSION\"\n./gradlew :conveyance-core:publishAllPublicationsToGitHubPackagesRepository :conveyance-compose:publishAllPublicationsToGitHubPackagesRepository -PpublicationVersion=\"$RELEASE_VERSION\""},
     "998889580873f8e8b9c8a87a9af03e19bcbbed0660d90ec3205e1b2830e3ba5c": {"tool":"gradle","java_version":"21","publication_version_input":True,"publish_command":"chmod +x gradlew\nexport GITHUB_ACTOR=\"$USERNAME\" GITHUB_TOKEN=\"$TOKEN\" GH_TOKEN=\"$TOKEN\"\n./gradlew desktopTest -PpublicationVersion=\"$RELEASE_VERSION\"\n./gradlew publishAllPublicationsToGitHubPackagesRepository -PpublicationVersion=\"$RELEASE_VERSION\""},
+    # HereLiesAz/Conveyance: one run is the whole release. The version is `version=` in
+    # version.properties (major.minor.patch, the Maven and JitPack version, so not the four-part
+    # contract: the repository is listed in sync_repository.SELF_VERSIONED_REPOSITORIES). A push to
+    # main that changes the file releases its value; a dispatch with bump=patch|minor|major first
+    # commits the next value to main ([skip ci]). Already tagged = already released: nothing runs.
+    # macOS: the only host that builds conveyance-core's iOS klibs; a Linux publish would leave the
+    # module metadata advertising iOS variants that were never uploaded. TOKEN is GH_TOKEN, as for convey.
+    "fcb626db662fd8d35363e93aabc259e7cbefefabb3a5529ffca0dbff68df19b9": {"tool":"gradle","java_version":"21","runs_on":"macos-latest","timeout_minutes":120,"setup_android":True,"android_packages":"platforms;android-37.0 build-tools;37.0.0","release":{"version_file":"version.properties","version_key":"version","tag_prefix":"","branch":"main","bump_input":"bump","jitpack":["com.github.HereLiesAz.Conveyance:conveyance-core","com.github.HereLiesAz.Conveyance:conveyance-compose","com.github.HereLiesAz.Conveyance:conveyance-auditor"]},"publish_command":"chmod +x gradlew\nexport GITHUB_ACTOR=\"$USERNAME\" GITHUB_TOKEN=\"$TOKEN\" GH_TOKEN=\"$TOKEN\"\n./gradlew :conveyance-core:desktopTest :conveyance-compose:desktopTest :conveyance-auditor:test -PpublicationVersion=\"$RELEASE_VERSION\" --stacktrace\n./gradlew :conveyance-core:publishAllPublicationsToGitHubPackagesRepository :conveyance-compose:publishAllPublicationsToGitHubPackagesRepository :conveyance-auditor:publishAllPublicationsToGitHubPackagesRepository -PpublicationVersion=\"$RELEASE_VERSION\" --stacktrace"},
     "215e8d0a4edb6b84b3bb8540240e82560de074b24b06b424da07771c49b06bc7": {"tool": "gradle", "java_version": "21", "publish_command": "chmod +x gradlew\nGITHUB_ACTOR=\"$USERNAME\" GITHUB_TOKEN=\"$TOKEN\" ./gradlew :convey:publishAllPublicationsToGitHubPackagesRepository -PconveyVersion=\"$(git rev-parse --short HEAD)\" --no-daemon --stacktrace"},
     # azphalt's PR/push CI: builds and tests the pnpm workspace (Node 24, pnpm via corepack), fails on
     # drifted conformance fixtures, then builds the Compose storefront (Wasm, Android) and runs the

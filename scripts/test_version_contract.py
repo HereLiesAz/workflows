@@ -161,6 +161,8 @@ def main() -> int:
             raise AssertionError(f"self-versioned repository touched GitHub via {name}")
 
     expect(sync_repository._ensure_version_contract(NoWrites(), "HereLiesAz/azphalt", "main", False)["status"], "self-versioned")
+    # Conveyance keeps `version=` (its Maven version); only its central release writes it.
+    expect(sync_repository._ensure_version_contract(NoWrites(), "HereLiesAz/Conveyance", "main", False)["status"], "self-versioned")
     return 0
 
 

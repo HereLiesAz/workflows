@@ -1,5 +1,10 @@
 # Generalized purpose workflow: Maven Package Publish.
 # Build tool, repository destination, signing, and credentials are profiles rather than separate executors.
+# Optional profile keys: runs_on (runner label, default ubuntu-latest; macos-latest for Kotlin
+# Multiplatform libraries whose iOS klibs only build on macOS), timeout_minutes, setup_android with
+# android_packages, and release, which makes the run a whole release of the target's checked-in
+# version: optionally bump it on the release branch, publish it, tag that commit (never moved,
+# never re-published) and build the tag on JitPack. See docs/RELEASE_VERSIONING.md.
 name: Maven Package Publish
 run-name: ${{ inputs.target_repository_name }} · Maven Package Publish
 
@@ -41,7 +46,11 @@ env:
   TARGET_REPOSITORY_OWNER_ID: ${{ inputs.target_repository_owner_id }}
   TARGET_SHA: ${{ inputs.target_sha }}
   TARGET_CHECK_SHA: ${{ inputs.target_check_sha }}
+  TARGET_REF: ${{ inputs.target_ref }}
   TARGET_REF_NAME: ${{ inputs.target_ref_name }}
+  TARGET_REF_TYPE: ${{ inputs.target_ref_type }}
+  TARGET_EVENT_NAME: ${{ inputs.target_event_name }}
+  TARGET_INPUTS_JSON: ${{ inputs.target_inputs_json }}
   TARGET_ACTOR: ${{ inputs.target_actor }}
   PROFILE_JSON: ${{ inputs.purpose_profile_json }}
 
@@ -92,8 +101,8 @@ jobs:
   publish:
     needs: central_check_start
     if: ${{ inputs.target_event_name != 'pull_request' || fromJSON(inputs.target_event_json).pull_request.head.repo.fork != true }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 90
+    runs-on: ${{ fromJSON(inputs.purpose_profile_json).runs_on || 'ubuntu-latest' }}
+    timeout-minutes: ${{ fromJSON(inputs.purpose_profile_json).timeout_minutes || 90 }}
     permissions:
       contents: read
       packages: write
@@ -124,6 +133,70 @@ jobs:
           token: ${{ secrets.GH_TOKEN }}
           persist-credentials: false
 
+      - name: Resolve release version
+        id: release
+        if: ${{ fromJSON(inputs.purpose_profile_json).release != null }}
+        env:
+          GH_TOKEN: ${{ secrets.GH_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Portable to the macOS runner's tools: no sed -i, no mapfile.
+          file="$(jq -r '.release.version_file // "version.properties"' <<<"$PROFILE_JSON")"
+          key="$(jq -r '.release.version_key // "version"' <<<"$PROFILE_JSON")"
+          prefix="$(jq -r '.release.tag_prefix // ""' <<<"$PROFILE_JSON")"
+          branch="$(jq -r '.release.branch // "main"' <<<"$PROFILE_JSON")"
+          bump_input="$(jq -r '.release.bump_input // empty' <<<"$PROFILE_JSON")"
+          [[ "$TARGET_REF" == "refs/heads/$branch" ]] || { echo "::error::A release runs only from $branch, not $TARGET_REF" >&2; exit 1; }
+          read_version() { awk -v k="$key" 'index($0, k "=") == 1 { v = substr($0, length(k) + 2); gsub(/[ \t\r]/, "", v); print v; exit }' "$file"; }
+          version="$(read_version)"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::$file $key='$version' is not major.minor.patch" >&2; exit 1; }
+          bump=none
+          if [[ -n "$bump_input" && "$TARGET_EVENT_NAME" == workflow_dispatch ]]; then
+            bump="$(jq -r --arg k "$bump_input" '.[$k] // "none" | if . == "" then "none" else . end' <<<"$TARGET_INPUTS_JSON")"
+          fi
+          tag_exists() { gh api "repos/$TARGET_REPOSITORY/git/ref/tags/$1" >/dev/null 2>&1; }
+          release_sha="$TARGET_SHA"
+          if [[ "$bump" != none ]]; then
+            IFS=. read -r major minor patch <<<"$version"
+            case "$bump" in
+              patch) next="$major.$minor.$((patch + 1))" ;;
+              minor) next="$major.$((minor + 1)).0" ;;
+              major) next="$((major + 1)).0.0" ;;
+              *) echo "::error::Unknown bump '$bump' (none, patch, minor or major)" >&2; exit 1 ;;
+            esac
+            # The bump commit goes directly on top of the commit this run was requested at; a branch
+            # that has moved since is refused rather than released from a commit nobody chose.
+            head="$(gh api "repos/$TARGET_REPOSITORY/git/ref/heads/$branch" --jq '.object.sha')"
+            [[ "$head" == "$TARGET_SHA" ]] || { echo "::error::$branch moved to $head after this run was requested at $TARGET_SHA; request it again" >&2; exit 1; }
+            ! tag_exists "$prefix$next" || { echo "::error::$prefix$next is already tagged; $file says $version" >&2; exit 1; }
+            awk -v k="$key" -v v="$next" 'index($0, k "=") == 1 && !done { print k "=" v; done = 1; next } { print }' "$file" > "$RUNNER_TEMP/release-version-file"
+            cat "$RUNNER_TEMP/release-version-file" > "$file"
+            [[ "$(read_version)" == "$next" ]] || { echo "::error::could not write $next to $file" >&2; exit 1; }
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add -- "$file"
+            git commit -q -m "Release $next [skip ci]"
+            gh auth setup-git
+            git push "https://github.com/$TARGET_REPOSITORY.git" "HEAD:refs/heads/$branch"
+            release_sha="$(git rev-parse HEAD)"
+            version="$next"
+            echo "Bumped $bump: $file now says $version (commit $release_sha)."
+          fi
+          tag="$prefix$version"
+          skip=false
+          if tag_exists "$tag"; then
+            # Published Maven versions are immutable: an already tagged version is never published again.
+            echo "::notice::$tag is already tagged in $TARGET_REPOSITORY; nothing to release."
+            skip=true
+          fi
+          {
+            echo "version=$version"
+            echo "tag=$tag"
+            echo "sha=$release_sha"
+            echo "skip=$skip"
+          } >> "$GITHUB_OUTPUT"
+
       - name: Set up Java for Gradle/GitHub Packages
         if: ${{ fromJSON(inputs.purpose_profile_json).tool == 'gradle' }}
         uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
@@ -145,12 +218,18 @@ jobs:
           gpg-private-key: ${{ secrets.GPG_PRIVATE_KEY }}
           gpg-passphrase: GPG_PASSPHRASE
 
+      - name: Set up Android SDK
+        if: ${{ fromJSON(inputs.purpose_profile_json).setup_android == true && steps.release.outputs.skip != 'true' }}
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        with:
+          packages: ${{ fromJSON(inputs.purpose_profile_json).android_packages || '' }}
+
       - name: Set up Gradle
         if: ${{ fromJSON(inputs.purpose_profile_json).tool == 'gradle' }}
         uses: gradle/actions/setup-gradle@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6.4.0
 
       - name: Build before publish
-        if: ${{ fromJSON(inputs.purpose_profile_json).build_command != null && fromJSON(inputs.purpose_profile_json).build_command != '' }}
+        if: ${{ fromJSON(inputs.purpose_profile_json).build_command != null && fromJSON(inputs.purpose_profile_json).build_command != '' && steps.release.outputs.skip != 'true' }}
         env:
           JITPACK: ${{ fromJSON(inputs.purpose_profile_json).jitpack && 'true' || '' }}
         shell: bash
@@ -170,9 +249,10 @@ jobs:
           [[ "$RELEASE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Expected major.minor.patch release version"; exit 1; }
 
       - name: Publish package
+        if: ${{ steps.release.outputs.skip != 'true' }}
         env:
           JITPACK: ${{ fromJSON(inputs.purpose_profile_json).jitpack && 'true' || '' }}
-          RELEASE_VERSION: ${{ fromJSON(inputs.target_inputs_json).version }}
+          RELEASE_VERSION: ${{ steps.release.outputs.version || fromJSON(inputs.target_inputs_json).version }}
           USERNAME: ${{ inputs.target_actor }}
           TOKEN: ${{ secrets.GH_TOKEN }}
           MAVEN_USERNAME: ${{ secrets.OSSRH_USERNAME }}
@@ -182,6 +262,53 @@ jobs:
         run: |
           set -euo pipefail
           bash -eo pipefail -c "$(jq -r '.publish_command' <<<"$PROFILE_JSON")"
+
+      - name: Tag the released commit
+        if: ${{ fromJSON(inputs.purpose_profile_json).release != null && steps.release.outputs.skip != 'true' }}
+        env:
+          GH_TOKEN: ${{ secrets.GH_TOKEN }}
+          RELEASE_TAG: ${{ steps.release.outputs.tag }}
+          RELEASE_SHA: ${{ steps.release.outputs.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Only after a successful publish. A tag is created once and never moved.
+          if ! gh api --method POST "repos/$TARGET_REPOSITORY/git/refs" -f ref="refs/tags/$RELEASE_TAG" -f sha="$RELEASE_SHA" >/dev/null; then
+            existing="$(gh api "repos/$TARGET_REPOSITORY/git/ref/tags/$RELEASE_TAG" --jq '.object.sha' 2>/dev/null || true)"
+            [[ "$existing" == "$RELEASE_SHA" ]] || { echo "::error::could not create $RELEASE_TAG at $RELEASE_SHA (it points at '${existing}')" >&2; exit 1; }
+          fi
+          echo "Tagged $RELEASE_SHA as $RELEASE_TAG in $TARGET_REPOSITORY."
+
+      - name: Build the tag on JitPack
+        if: ${{ fromJSON(inputs.purpose_profile_json).release.jitpack != null && steps.release.outputs.skip != 'true' }}
+        env:
+          RELEASE_TAG: ${{ steps.release.outputs.tag }}
+        shell: bash
+        run: |
+          set -uo pipefail
+          # JitPack builds a tag on the first request for one of its artifacts. Request each POM now,
+          # so a consumer never waits on (or times out during) that build, and report a failed build.
+          wait_minutes="$(jq -r '.release.jitpack_wait_minutes // 30' <<<"$PROFILE_JSON")"
+          deadline=$(( $(date +%s) + wait_minutes * 60 ))
+          while IFS= read -r coordinate; do
+            [[ -n "$coordinate" ]] || continue
+            group="${coordinate%%:*}"
+            artifact="${coordinate#*:}"
+            path="${group//.//}"
+            log_url="https://jitpack.io/$path/$RELEASE_TAG/build.log"
+            url="https://jitpack.io/$path/$artifact/$RELEASE_TAG/$artifact-$RELEASE_TAG.pom"
+            while :; do
+              code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 300 "$url")"
+              [[ "$code" == 200 ]] && { echo "JitPack serves $coordinate:$RELEASE_TAG"; break; }
+              if (( $(date +%s) >= deadline )); then
+                echo "::error::JitPack did not serve $coordinate:$RELEASE_TAG within $wait_minutes minutes (last answer $code)." >&2
+                curl -s --max-time 60 "$log_url" | tail -n 80
+                exit 1
+              fi
+              echo "JitPack answered $code for $coordinate:$RELEASE_TAG; waiting."
+              sleep 20
+            done
+          done < <(jq -r '.release.jitpack[]' <<<"$PROFILE_JSON")
 
   central_check_finish:
     if: ${{ always() }}

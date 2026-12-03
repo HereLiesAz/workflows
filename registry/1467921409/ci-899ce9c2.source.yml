@@ -118,6 +118,49 @@ jobs:
             Compose resources in APK: ${{ steps.apkres.outcome }}; APK has no paint catalogue or private fonts: ${{ steps.apkpublic.outcome }};
             Play bundle and R8 mapping: ${{ steps.play.outcome }}; bundle has no paint catalogue or private fonts: ${{ steps.aabpublic.outcome }}
 
+  desktop:
+    name: Desktop build and package
+    permissions:
+      contents: read
+      id-token: write # ci-report OIDC
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: gradle/actions/wrapper-validation@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6.4.0
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6.4.0
+      - name: Compile and test (common code on the desktop JVM)
+        id: test
+        run: ./gradlew :composeApp:desktopTest --no-daemon --stacktrace
+      # Unsigned Linux package: proves the app and its runtime image build. Windows and macOS installers
+      # are built on their own runners by desktop-release.yml.
+      - name: Package (Deb, unsigned)
+        id: deb
+        run: |
+          sudo apt-get update && sudo apt-get install -y fakeroot
+          ./gradlew :desktopApp:packageDeb --no-daemon --stacktrace
+          test -s desktopApp/build/compose/binaries/main/deb/*.deb
+      - name: Package carries the bundled models and no private fonts
+        id: debpublic
+        run: |
+          deb="$(ls desktopApp/build/compose/binaries/main/deb/*.deb)"
+          dpkg-deb -c "$deb" | grep -q 'composeApp-desktop'
+          if dpkg-deb -c "$deb" | grep -Ei 'prodes_stencil|(^|/)cavier'; then echo "::error::private fonts in the package"; exit 1; fi
+          mkdir -p build/deb-check && dpkg-deb -x "$deb" build/deb-check
+          unzip -l build/deb-check/opt/stencil-artist/lib/app/composeApp-desktop-*.jar | grep -q 'models/u2netp.onnx'
+          tools/ci/assert-public-artifacts.sh build/deb-check
+      - if: always()
+        uses: HereLiesAz/workflows/.github/actions/ci-report@9c386275aee67bfdda7125f426b5d9a0d97f8759 # main as of 2026-12-02; no release tag at this commit, bump deliberately
+        with:
+          status: ${{ job.status }}
+          summary: >-
+            Job ${{ job.status }}. Desktop tests: ${{ steps.test.outcome }};
+            Deb package: ${{ steps.deb.outcome }}; package carries models and no private fonts: ${{ steps.debpublic.outcome }}
+
   artist-workflow:
     permissions:
       contents: read

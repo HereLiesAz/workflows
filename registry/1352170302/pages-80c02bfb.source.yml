@@ -14,6 +14,7 @@ on:
       - 'src/**'
       - 'package.json'
       - 'package-lock.json'
+      - 'THIRD_PARTY_NOTICES.md'
       - 'vite.config.ts'
       - 'tsconfig.json'
       - '.github/workflows/pages.yml'
@@ -52,6 +53,8 @@ jobs:
           cp demo/index.html site/index.html
           cp dist/*.js dist/*.css site/
           cp -r demo/fonts site/fonts
+          # The WordNet licence must travel with the lexicon data chunks this site serves.
+          cp THIRD_PARTY_NOTICES.md site/THIRD_PARTY_NOTICES.md
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3

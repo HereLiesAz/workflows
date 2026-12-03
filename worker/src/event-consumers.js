@@ -1539,6 +1539,12 @@ export const EVENT_CONSUMERS = {
     "events": [
       "pull_request",
       "push"
+    ],
+    "ci": [
+      {
+        "path": ".github/workflows/ci.yml",
+        "name": "CI"
+      }
     ]
   },
   "1354246066": {

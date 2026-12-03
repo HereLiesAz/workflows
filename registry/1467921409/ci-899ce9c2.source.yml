@@ -38,7 +38,9 @@ jobs:
         env:
           STENCIL_PHYSICAL_OUTPUT: ${{ github.workspace }}/build/physical-validation
           STENCIL_MATERIAL_OUTPUT: ${{ github.workspace }}/build/material-evaluation
-        run: ./gradlew :core:jvmTest :core:wasmJsNodeTest --no-daemon --stacktrace
+        # --no-build-cache: the tests write the validation kits as a side effect, so a cache hit would skip them
+        # and leave nothing to upload.
+        run: ./gradlew :core:jvmTest :core:wasmJsNodeTest --no-build-cache --no-daemon --stacktrace
       - name: Physical validation kit (digital files only)
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

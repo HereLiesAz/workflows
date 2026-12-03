@@ -1,54 +1,68 @@
-# Publishes convey to GitHub Packages on every push to main, under that commit's own short
-# SHA -- not JitPack. JitPack's coordinate-relocation step rewrites Gradle Module Metadata's
-# `files[].url` for a classified artifact (this module's wasmJs Compose-resources zip,
-# published as `<artifact>-<version>-kotlin_resources.kotlin_resources.zip`) down to a
-# generic `<artifact>-<version>.zip` that doesn't actually exist -- Gradle trusts that
-# metadata and never even requests the real file, so a JitPack-resolved consumer's Compose
-# resources (this library's own bundled Azrienoch font, for instance) silently never get
-# bundled. GitHub Packages publishes exactly what this build produces, with no relocation
-# step to mangle it.
-#
-# Only kotlinMultiplatform (the root module a plain `convey:<version>` coordinate resolves
-# against) and wasmJs (the only target this library's known consumer, Morphont, actually
-# uses) are published -- not android/desktop/ios, which nothing currently depends on through
-# this pipeline and which would otherwise need their own SDK/toolchain setup here for no
-# consumer.
 name: Publish to GitHub Packages
 
+# Releases only: pushing a tag vX.Y.Z publishes that version; a manual run publishes the
+# development build of version.properties's version (X.Y.Z-SNAPSHOT). Nothing publishes on a push to
+# main. JitPack builds tags on its own (see jitpack.yml) and does not need this workflow.
+#
+# macOS host: it is the only one that can build the iOS klibs, so a published version carries
+# every target. A Linux publish would leave the module metadata advertising iOS variants that were
+# never uploaded.
 on:
   push:
-    branches: [main]
-  workflow_dispatch: {}
+    tags: ["v*"]
+  workflow_dispatch:
 
 permissions:
   contents: read
   packages: write
 
-concurrency:
-  group: publish-packages
-  cancel-in-progress: false
-
 jobs:
   publish:
-    runs-on: ubuntu-latest
+    runs-on: macos-latest
+    timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v7
+      - name: Checkout
+        uses: actions/checkout@v7
 
-      - name: Set up JDK
-        uses: actions/setup-java@v5
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: "21"
+
+      - name: Install Android SDK platform and build-tools
+        run: |
+          set -euo pipefail
+          sdkmanager="$(command -v sdkmanager || ls "${ANDROID_HOME:?ANDROID_HOME is not set}"/cmdline-tools/*/bin/sdkmanager | head -n1)"
+          yes | "$sdkmanager" --licenses > /dev/null || true
+          "$sdkmanager" "platforms;android-37.0" "build-tools;36.0.0"
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v6
+        uses: gradle/actions/setup-gradle@v4
+
+      # The tag is an assertion about version.properties, not a second source for the version:
+      # a mismatch means the file was not bumped before tagging, so stop before uploading.
+      - name: Check the tag against version.properties
+        id: version
+        if: github.ref_type == 'tag'
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          part() { sed -n "s/^$1=//p" version.properties | tr -d '[:space:]'; }
+          file_version="$(part versionMajor).$(part versionMinor).$(part versionPatch)"
+          tag_version="${TAG#v}"
+          if [ "$tag_version" != "$file_version" ]; then
+            echo "Tag $TAG does not match version.properties ($file_version). Bump the file, then re-tag." >&2
+            exit 1
+          fi
+          echo "override=-PconveyVersion=$tag_version" >> "$GITHUB_OUTPUT"
+
+      - name: Test
+        run: ./gradlew :convey:desktopTest --stacktrace
 
       - name: Publish
         env:
+          GITHUB_ACTOR: ${{ github.actor }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          ./gradlew \
-            :convey:publishKotlinMultiplatformPublicationToGitHubPackagesRepository \
-            :convey:publishWasmJsPublicationToGitHubPackagesRepository \
-            -PconveyVersion=$(git rev-parse --short HEAD) \
-            --no-daemon --stacktrace
+        run: ./gradlew :convey:publishAllPublicationsToGitHubPackagesRepository ${{ steps.version.outputs.override }} --stacktrace

@@ -21,6 +21,8 @@ jobs:
       - run: npm test
       - run: |
           node --check app/app.mjs
+          node --check app/browser-workspace.mjs
+          node --check extension/composer.mjs
           node --check app/model-worker.mjs
           node --check app/sw.js
           node --check extension/background.mjs
@@ -28,3 +30,25 @@ jobs:
         uses: HereLiesAz/workflows/.github/actions/ci-report@main
         with:
           summary: 'Infinite Prompts regression and syntax checks'
+  wasm-build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: npm run build:browser
+      - run: |
+          test -s app/browser-runtime/vm.html
+          test -s app/browser-runtime/vm/main.js
+          test -s app/browser-runtime/closures/chromium.json
+          test -s app/browser-runtime/runtime.json
+          du -sb app/browser-runtime

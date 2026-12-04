@@ -1399,7 +1399,10 @@ jobs:
           # Open testing (beta) and production may not be ready for an app: never set up, still a
           # draft app, prerequisites unmet, or refused for any other reason. Each optional track
           # gets its own edit, so its failure is a warning that never touches the required tracks
-          # already committed above, nor the other optional track.
+          # already committed above, nor the other optional track. When only optional tracks were
+          # requested (a manual production-only release, say), they are the release: if none of
+          # them takes the bundle, the run fails instead of reporting a release that reached no track.
+          reached=any(spec.get('track') not in OPTIONAL_TRACKS for spec in tracks)
           for spec in tracks:
               if spec.get('track') not in OPTIONAL_TRACKS:
                   continue
@@ -1418,6 +1421,7 @@ jobs:
                   needs_manual_review=commit_edit(edit)
                   verb='Committed pending manual review for' if needs_manual_review else 'Published'
                   print(f'{verb} versionCode {code} to {spec}', flush=True)
+                  reached=True
               except Exception as exc:
                   print(
                       f'::warning::Play track {spec["track"]!r} not published for {package}; skipped: {exc}',
@@ -1428,6 +1432,9 @@ jobs:
                           execute(svc.edits().delete(packageName=package,editId=edit), retries=2)
                       except Exception as cleanup_exc:
                           print(f'Warning: could not discard Play edit {edit}: {cleanup_exc}', flush=True)
+          if not reached:
+              print(f'::error::versionCode {code} reached none of the requested Play tracks {tracks}', flush=True)
+              sys.exit(1)
           PY
 
       # A deferred publish is not a failure, but it must not be silent: file (or update) one open

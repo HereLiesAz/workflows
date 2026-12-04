@@ -86,9 +86,9 @@ test("force-cancels pending, early running; preserves halfway, late and complete
     { id: 98, reason: "pending" },
     { id: 97, reason: "under-halfway" },
   ]);
-  assert.deepEqual(calls.slice(1).map((x) => x.path), [99, 98, 97].map((id) =>
+  assert.deepEqual(calls.filter((x) => x.path.includes("force-cancel")).map((x) => x.path), [99, 98, 97].map((id) =>
     `/repos/HereLiesAz/demo/actions/runs/${id}/force-cancel`));
-  assert.ok(calls.slice(1).every((x) => x.method === "POST"));
+  assert.ok(calls.filter((x) => x.path.includes("force-cancel")).every((x) => x.method === "POST"));
 });
 
 test("missing or unusable success history preserves running work but clears pending", async () => {
@@ -123,4 +123,31 @@ test("failed force-cancel is reported but does not block other duplicates", asyn
   const result = await cancelOlderDuplicates(repo, run(10, "queued"), api, registered);
   assert.deepEqual(result.cancelled, [{ id: 8, reason: "pending" }]);
   assert.equal(result.failures[0].id, 9);
+});
+
+test("syncs of different targets are not duplicates; the same target's are", () => {
+  const sync = { workflow_id: 14, path: ".github/workflows/sync-repository.yml" };
+  const a = duplicateIdentity(central, { ...sync, display_title: "sync · HereLiesAz/demo" }, registered);
+  assert.equal(a, duplicateIdentity(central, { ...sync, display_title: "sync · HereLiesAz/demo" }, registered));
+  assert.notEqual(a, duplicateIdentity(central, { ...sync, display_title: "sync · HereLiesAz/other" }, registered));
+  const reg = { workflow_id: 15, path: ".github/workflows/sync-registry-changes.yml" };
+  assert.notEqual(
+    duplicateIdentity(central, { ...reg, display_title: "registry-sync · HereLiesAz/demo" }, registered),
+    duplicateIdentity(central, { ...reg, display_title: "registry-sync · HereLiesAz/other" }, registered));
+  assert.equal(duplicateIdentity(central, { ...sync, display_title: "" }, registered), null);
+});
+
+test("an older queued duplicate beyond the newest 100 runs is still found and cancelled", async () => {
+  const newest = Array.from({ length: 100 }, (_, i) => run(1000 - i, "completed", 1, { conclusion: "failure" }));
+  const calls = [];
+  const api = async (path) => {
+    calls.push(path);
+    if (path.includes("status=queued")) return { workflow_runs: [run(5, "queued")] };
+    if (path.includes("status=in_progress")) throw Error("rate limited");
+    if (path.endsWith("?per_page=100")) return { workflow_runs: newest };
+    return null;
+  };
+  const result = await cancelOlderDuplicates(repo, run(1001, "queued"), api, registered, Date.parse(stamp(0)));
+  assert.deepEqual(result.cancelled, [{ id: 5, reason: "pending" }]);
+  assert.ok(calls.some((p) => p.endsWith("/runs/5/force-cancel")));
 });

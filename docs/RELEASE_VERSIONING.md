@@ -55,12 +55,20 @@ present remains a hard release failure. This fallback affects only the grouped
 tag; exact-build tags retain their immutable Git-push contract.
 
 Artifact filenames must be collision-safe. The action either requires the four-part version in the
-name or injects it before upload. An existing release asset is never replaced by different bytes.
+name (as a whole version: `1.2.3.40` does not count as `1.2.3.4`) or injects it before upload, and
+refuses two matched files that would publish under one name. An existing release asset is never
+replaced by different bytes; all of a build's assets are checked before the first of them is uploaded.
+
+A new grouped release is created together with its first build's assets, so it is never public while
+empty. The `prerelease` and `make-latest` inputs are passed to GitHub explicitly on every create and
+edit (`--prerelease=true|false`, `--latest=true|false`); a prerelease is never marked Latest. A rerun
+of an older build adds its assets but leaves the title and notes a newer build wrote.
 
 ## Legacy release migration
 
 Older repositories may already have one GitHub Release object per exact build. During a grouped publication, the centralized action can migrate
-those Release objects:
+the Release objects **of the group being published** (publishing `2.0.0.5` migrates `2.0.0.x`, not
+`1.9.9.x`; older lines are migrated only when a build of that line is published again):
 
 1. download each legacy Release's assets;
 2. ensure each asset name contains its exact legacy version;

@@ -118,3 +118,115 @@ assert not any(call[:4] == ("gh", "api", "--method", "POST") and
                "git/refs" in call[4] for call in calls)
 
 print("Grouped release ref fallback: six independent scenarios passed.")
+
+
+def load(*names, **globals_):
+    """Compile the named top-level functions of the real publisher into a namespace."""
+    body = [node for node in source_tree.body
+            if isinstance(node, ast.FunctionDef) and node.name in names]
+    assert {node.name for node in body} == set(names)
+    namespace = {"re": re, "json": json, "subprocess": subprocess, "Path": Path, **globals_}
+    exec(compile(ast.Module(body=body, type_ignores=[]), str(SOURCE), "exec"), namespace)
+    return namespace
+
+
+def raising_fail(message):
+    raise SystemExit(message)
+
+
+# A build version must appear as a whole version, never inside a longer one.
+naming = load("contains_version", "name_with_version")
+contains_version = naming["contains_version"]
+assert contains_version("app-1.2.3.4.apk", "1.2.3.4")
+assert contains_version("app-v1.2.3.4", "1.2.3.4")
+assert contains_version("1.2.3.4", "1.2.3.4")
+assert not contains_version("app-1.2.3.40.apk", "1.2.3.4")
+assert not contains_version("app-11.2.3.4.apk", "1.2.3.4")
+assert not contains_version("app-0.1.2.3.4.apk", "1.2.3.4")
+assert not contains_version("app-1.2.3.4.1.apk", "1.2.3.4")
+assert naming["name_with_version"]("app-1.2.3.40.apk", "1.2.3.4") == "app-1.2.3.40-1.2.3.4.apk"
+
+# Release flags are always explicit, and a prerelease is never asked to be Latest.
+for prerelease, make_latest, expected in (
+    (True, True, ["--prerelease=true", "--latest=false"]),
+    (False, True, ["--prerelease=false", "--latest=true"]),
+    (False, False, ["--prerelease=false", "--latest=false"]),
+):
+    flags = load("release_flags", prerelease=prerelease,
+                 mark_latest=make_latest and not prerelease)["release_flags"]()
+    assert flags == expected, (prerelease, make_latest, flags)
+assert "mark_latest = make_latest and not prerelease" in SOURCE.read_text(encoding="utf-8")
+
+
+# Only a 404 means "no release"; any other lookup failure stops the publisher.
+def lookup(returncode, stderr):
+    class Process:
+        PIPE = subprocess.PIPE
+
+        @staticmethod
+        def run(args, **kwargs):
+            return subprocess.CompletedProcess(args, returncode, '{"assets": []}', stderr)
+
+    namespace = load("release_json", repo="HereLiesAz/illumera", fail=raising_fail)
+    namespace["subprocess"] = Process
+    try:
+        return namespace["release_json"]("0.12.35"), None
+    except SystemExit as exc:
+        return None, str(exc)
+
+
+assert lookup(0, "") == ({"assets": []}, None)
+assert lookup(1, "gh: Not Found (HTTP 404)") == (None, None)
+release, failure = lookup(1, "gh: API rate limit exceeded (HTTP 403)")
+assert release is None and "Could not look up the release for tag 0.12.35" in failure
+
+
+# A rerun of an older build leaves a newer build's title and notes alone.
+def superseded(tags, build="0.12.35.2"):
+    return load(
+        "version_key", "newer_build_published",
+        tag_prefix="", group_version="0.12.35", group_level="patch", build_version=build,
+        git=lambda *args, capture=False: "\n".join(tags),
+    )["newer_build_published"]()
+
+
+assert superseded(["0.12.35.1", "0.12.35.2", "0.12.35.3"])
+assert not superseded(["0.12.35.1", "0.12.35.2"])
+assert not superseded(["0.12.35.2", "0.12.35.10.1"], build="0.12.35.10")
+
+
+# A new group release is created with this build's assets, and a release that a
+# concurrent publisher created first is joined rather than failing the build.
+def create(race):
+    calls = []
+    state = {"exists": False}
+
+    def fake_gh(*args, capture=False):
+        calls.append(args)
+        if args[:2] == ("release", "create"):
+            if race:
+                state["exists"] = True
+                raise subprocess.CalledProcessError(1, args)
+            state["exists"] = True
+        return ""
+
+    namespace = load(
+        "ensure_group_release", "release_flags", "edit_release", "newer_build_published",
+        "version_key",
+        group_tag="0.12.35", group_title="illumera 0.12.35", group_version="0.12.35",
+        group_level="patch", build_version="0.12.35.2", tag_prefix="", repo="HereLiesAz/illumera",
+        prerelease=False, mark_latest=True, assets=[Path("illumera-0.12.35.2.apk")],
+        gh=fake_gh, git=lambda *args, capture=False: "0.12.35.2",
+        release_json=lambda tag: {"assets": []} if state["exists"] else None,
+    )
+    namespace["ensure_group_release"](Path("notes.md"))
+    return calls
+
+
+calls = create(race=False)
+assert len(calls) == 1 and calls[0][:2] == ("release", "create")
+assert calls[0][-3:] == ("--prerelease=false", "--latest=true", "illumera-0.12.35.2.apk")
+calls = create(race=True)
+assert [call[:2] for call in calls] == [("release", "create"), ("release", "edit")]
+
+print("Grouped release publisher: naming, flags, lookup, rerun and creation scenarios passed.")

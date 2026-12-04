@@ -230,3 +230,52 @@ calls = create(race=True)
 assert [call[:2] for call in calls] == [("release", "create"), ("release", "edit")]
 
 print("Grouped release publisher: naming, flags, lookup, rerun and creation scenarios passed.")
+
+
+# ensure_immutable_tag: when the push, the remote lookup and the API creation are all refused, the
+# publisher continues without the build tag, and the local tag it made is deleted so write_notes()
+# (which lists local tags) does not advertise a tag the remote never received.
+immutable = next(node for node in source_tree.body
+                 if isinstance(node, ast.FunctionDef) and node.name == "ensure_immutable_tag")
+immutable_code = compile(ast.Module(body=[immutable], type_ignores=[]), str(SOURCE), "exec")
+
+
+def immutable_scenario(*, push_success=False):
+    calls = []
+
+    def fake_gh(*args, capture=False):
+        calls.append(("gh", *args))
+        raise subprocess.CalledProcessError(403, args)
+
+    class FakeProcess:
+        PIPE = subprocess.PIPE
+        CalledProcessError = subprocess.CalledProcessError
+
+        @staticmethod
+        def run(args, **kwargs):
+            calls.append(("run", *args))
+            if args[0] == "git":
+                return subprocess.CompletedProcess(args, 0 if push_success else 1, "", "refused")
+            return subprocess.CompletedProcess(args, 1, "", "HTTP 404")
+
+    globals_ = {
+        "repo": "HereLiesAz/illumera",
+        "tag_target": lambda tag: None,
+        "git": lambda *args, **kwargs: calls.append(("git", *args)),
+        "gh": fake_gh,
+        "subprocess": FakeProcess,
+        "json": json,
+        "re": re,
+        "fail": lambda message: (_ for _ in ()).throw(SystemExit(message)),
+    }
+    exec(immutable_code, globals_)
+    globals_["ensure_immutable_tag"]("0.12.35.4", COMMIT_SHA, "build 0.12.35.4")
+    return calls
+
+
+calls = immutable_scenario()
+assert ("git", "tag", "-a", "0.12.35.4", COMMIT_SHA, "-m", "build 0.12.35.4") in calls
+assert calls[-1] == ("git", "tag", "-d", "0.12.35.4"), calls
+calls = immutable_scenario(push_success=True)
+assert ("git", "tag", "-d", "0.12.35.4") not in calls
+print("Immutable build tag: an unpublished local tag is removed.")

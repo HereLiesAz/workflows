@@ -253,7 +253,9 @@ def ensure_immutable_tag(tag: str, sha: str, message: str) -> None:
             return
         # GitHub refuses ref creation by an Actions token when the tagged history touches
         # workflow files. The grouped release carries its own tag, so a missing per-build
-        # tag must not block publishing the assets.
+        # tag must not block publishing the assets. The local tag made above never reached
+        # the remote, so it is removed: write_notes() lists local tags and must not advertise it.
+        git("tag", "-d", tag)
         print(
             f"::warning::Could not create build tag {tag}; publishing the grouped release without it.",
             flush=True,

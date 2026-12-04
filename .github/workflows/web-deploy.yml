@@ -13,12 +13,14 @@
 # dispatch inputs, step env/with blocks and the logs. The run therefore takes only the numeric
 # repository id and the commit SHA as inputs, never the repository name; every job resolves the
 # name from the id itself and registers the name and SHA as masks before anything can print them.
-# The Pages project name is derived from the repository id and name here, not accepted as input.
+# The Pages project name is derived from the repository id and name here, not accepted as input;
+# an existing project of the same repository id is reused, so a rename keeps the site.
 # Remaining exposure (see docs/WEB_DEPLOY_SECURITY.md): build output and the stripped logs of a
 # private project's build still run on this public repository's Actions. The build job holds no deploy credential: it runs the project's own
 # install/build scripts, so it only produces an artifact, and the deploy job (which never runs
 # project code) publishes that artifact. Result: commit status `ideaz/web-deploy` on target_sha,
-# whose target_url is the site on success.
+# whose target_url is the site on success. A request this run supersedes (an earlier SHA in its
+# history whose run was replaced or cancelled) is closed with state error, "Superseded by <sha>".
 name: Web Deploy
 run-name: Web Deploy · repository ${{ inputs.target_repository_id }}
 on:
@@ -116,6 +118,35 @@ jobs:
           jq -n --arg context "$STATUS_CONTEXT" --arg target_url "$DETAILS_URL" \
             '{state:"pending",context:$context,description:"Building and publishing centrally.",target_url:$target_url}' \
             | gh api --method POST "repos/${TARGET_REPOSITORY}/statuses/${TARGET_SHA}" --input - >/dev/null
+      # One pending run per repository (the concurrency group below): a newer request replaces a
+      # queued one, and the Worker's duplicate cancellation can stop a started one, so neither ever
+      # reports. The Worker marks each request pending when it accepts it; this run closes every
+      # SHA in its own commit's recent history still pending as superseded by this one. Only
+      # ancestors: a request for an unrelated commit (another branch) is not closed here. Best
+      # effort: failing here never fails the deploy.
+      - name: Close superseded requests
+        env:
+          GH_TOKEN: ${{ secrets.GH_TOKEN }}
+        shell: bash
+        run: |
+          set -uo pipefail
+          close_superseded() {
+            local owner="${TARGET_REPOSITORY%%/*}" name="${TARGET_REPOSITORY#*/}" result old
+            result="$(gh api graphql \
+              -f query='query($owner: String!, $name: String!, $oid: GitObjectID!, $context: String!) {
+                repository(owner: $owner, name: $name) { object(oid: $oid) { ... on Commit {
+                  history(first: 50) { nodes { oid status { context(name: $context) { state } } } }
+                } } } }' \
+              -f owner="$owner" -f name="$name" -f oid="$TARGET_SHA" -f context="$STATUS_CONTEXT" 2>/dev/null)" || return 1
+            while IFS= read -r old; do
+              [[ "$old" =~ ^[0-9a-f]{40}$ && "$old" != "$TARGET_SHA" ]] || continue
+              echo "::add-mask::$old"
+              jq -n --arg context "$STATUS_CONTEXT" --arg description "Superseded by $TARGET_SHA" --arg target_url "$DETAILS_URL" \
+                '{state:"error",context:$context,description:$description,target_url:$target_url}' \
+                | gh api --method POST "repos/${TARGET_REPOSITORY}/statuses/${old}" --input - >/dev/null || return 1
+            done < <(jq -r '.data.repository.object.history.nodes[]? | select(.status.context.state == "PENDING") | .oid' <<<"$result")
+          }
+          close_superseded || echo "::warning::Could not close superseded web deploy requests"
 
   build:
     needs: central_check_start
@@ -238,7 +269,9 @@ jobs:
     permissions:
       contents: read
     outputs:
-      site_url: ${{ steps.publish.outputs.site_url }}
+      # Base64, not the URL: the project name usually contains the masked repository name, and
+      # GitHub drops a job output that contains a masked value, which left SITE_URL empty.
+      site_url_b64: ${{ steps.publish.outputs.site_url_b64 }}
     steps:
       - name: Resolve target (names and SHA are masked)
         env:
@@ -291,12 +324,42 @@ jobs:
           set -euo pipefail
           # Defence in depth: the build job already strips these.
           find site \( -name '_worker.js' -o -name '_routes.json' -o -name functions \) -prune -exec rm -rf -- {} +
-          if ! created="$(npx --yes wrangler@4.150.0 pages project create "$PAGES_PROJECT" --production-branch main 2>&1)"; then
+          # The derived name embeds the repository name, which can change. An existing project of
+          # this repository is found by its stable last segment, the repository ID in base 36
+          # (isPagesProjectOf() in worker/src/web-deploy.js), so a rename keeps the site's URL;
+          # with several, the most recently deployed wins. Only a repository with none gets the
+          # derived name. A failed listing fails the deploy rather than create a second project.
+          existing="$(node -e '
+            const id = process.argv[1];
+            const suffix = Number(id).toString(36);
+            const own = new RegExp("^ideaz(-[a-z0-9]+)*-" + suffix + "$");
+            const base = "https://api.cloudflare.com/client/v4/accounts/" + process.env.CLOUDFLARE_ACCOUNT_ID;
+            (async () => {
+              const found = [];
+              for (let page = 1; page <= 100; page++) {
+                const response = await fetch(base + "/pages/projects?page=" + page + "&per_page=10", {
+                  headers: { Authorization: "Bearer " + process.env.CLOUDFLARE_API_TOKEN },
+                });
+                const body = await response.json().catch(() => null);
+                if (!response.ok || !body?.success) throw new Error("listing Pages projects failed (" + response.status + ")");
+                const projects = body.result || [];
+                for (const p of projects) if (own.test(p.name) && p.name.length <= 58) found.push(p);
+                if (!projects.length || page >= Number(body.result_info?.total_pages || page)) break;
+              }
+              const when = (p) => Date.parse(p.latest_deployment?.created_on || p.created_on || "") || 0;
+              found.sort((a, b) => when(b) - when(a));
+              console.log(found[0]?.name || "");
+            })().catch((error) => { console.error(error.message); process.exit(1); });
+          ' "$TARGET_REPOSITORY_ID")" || { echo "::error::Could not list the Cloudflare Pages projects"; exit 1; }
+          if [[ -n "$existing" ]]; then
+            [[ "$existing" =~ ^ideaz-[a-z0-9]+(-[a-z0-9]+)*$ && ${#existing} -le 58 ]] || { echo "::error::existing Pages project is invalid"; exit 1; }
+            PAGES_PROJECT="$existing"
+          elif ! created="$(npx --yes wrangler@4.150.0 pages project create "$PAGES_PROJECT" --production-branch main 2>&1)"; then
             grep -qi 'already exists' <<<"$created" || { echo "::error::Could not create the Pages project"; exit 1; }
           fi
           npx --yes wrangler@4.150.0 pages deploy site --project-name "$PAGES_PROJECT" --branch main \
             --commit-hash "$TARGET_SHA" --commit-dirty=true
-          echo "site_url=https://${PAGES_PROJECT}.pages.dev" >> "$GITHUB_OUTPUT"
+          echo "site_url_b64=$(printf '%s' "https://${PAGES_PROJECT}.pages.dev" | base64 -w0)" >> "$GITHUB_OUTPUT"
 
   central_check_finish:
     if: ${{ always() && needs.central_check_start.result == 'success' }}
@@ -345,10 +408,15 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GH_TOKEN }}
           DEPLOYED: ${{ needs.deploy.result == 'success' }}
-          SITE_URL: ${{ needs.deploy.outputs.site_url }}
+          SITE_URL_B64: ${{ needs.deploy.outputs.site_url_b64 }}
         shell: bash
         run: |
           set -euo pipefail
+          SITE_URL=""
+          if [[ -n "$SITE_URL_B64" ]]; then
+            SITE_URL="$(base64 -d <<<"$SITE_URL_B64")"
+            echo "::add-mask::$SITE_URL"
+          fi
           if [[ "$DEPLOYED" == "true" && -n "$SITE_URL" ]]; then
             state="success"; description="Published $SITE_URL"; target_url="$SITE_URL"
           else

@@ -33,6 +33,11 @@ such as `0.9.6.412`:
 - grouped GitHub Release/tag: `0.9.6`
 - every later `0.9.6.y` build is added to that same `0.9.6` Release; the next patch starts `0.9.7`
 
+The grouped Release is titled `<app> <MAJOR.MINOR.PATCH>` (for example `Guillotine 0.9.6`), where
+`<app>` is the profile's `app_name` or the repository name. Android profiles carry no other title
+setting: the old `release_title` and `release_title_style` fields were removed, since the grouped
+publisher never read them.
+
 The reusable action:
 
 `.github/actions/patch-grouped-release`
@@ -55,12 +60,26 @@ present remains a hard release failure. This fallback affects only the grouped
 tag; exact-build tags retain their immutable Git-push contract.
 
 Artifact filenames must be collision-safe. The action either requires the four-part version in the
-name or injects it before upload. An existing release asset is never replaced by different bytes.
+name (as a whole version: `1.2.3.40` does not count as `1.2.3.4`) or injects it before upload, and
+refuses two matched files that would publish under one name. An existing release asset is never
+replaced by different bytes; all of a build's assets are checked before the first of them is uploaded.
+
+A new grouped release is created together with its first build's assets, so it is never public while
+empty. The `prerelease` and `make-latest` inputs are passed to GitHub explicitly on every create and
+edit (`--prerelease=true|false`, `--latest=true|false`); a prerelease is never marked Latest. A rerun
+of an older build adds its assets but leaves the title and notes a newer build wrote.
+
+A repository with GitHub's **Immutable releases** setting on cannot add assets to a published release,
+so only the first build of a group can be published there. A later build of the same group fails before
+any tag is created or anything is uploaded, with a message naming the setting; a rerun whose assets are
+all already in the release with identical bytes still succeeds. Turn the setting off to group later
+builds, or publish them under a new patch version.
 
 ## Legacy release migration
 
 Older repositories may already have one GitHub Release object per exact build. During a grouped publication, the centralized action can migrate
-those Release objects:
+the Release objects **of the group being published** (publishing `2.0.0.5` migrates `2.0.0.x`, not
+`1.9.9.x`; older lines are migrated only when a build of that line is published again):
 
 1. download each legacy Release's assets;
 2. ensure each asset name contains its exact legacy version;
@@ -96,7 +115,7 @@ A target repository still owns:
 - build/test commands;
 - platform-specific signing;
 - artifact selection;
-- product-specific artifact names and release title prefix;
+- product-specific artifact names and the release title's app name (`app_name`);
 - product changelog content.
 
 The centralized workflow repository owns:

@@ -13,6 +13,32 @@ configuration; the callback then consumes each `jti` once and answers `409` on r
 eventually consistent, so this narrows replay rather than making it atomic. Until it is bound, the
 short TTL is the only bound on replay.
 
+### Superseded runs
+
+A rerun or retry for the same target commit uploads to the same SHA-derived kernel and reports the
+same commit status, while the earlier run's token stays valid until it expires. With `REMOTE_RUN_JTI`
+bound, `/remote-run/start` records the latest run for each status (key
+`remote-run-latest:<target repository>:<check SHA>:<workflow path>`): the central run id and attempt,
+taken from the caller's verified OIDC token, plus the issued token's `jti` and expiry. A callback
+whose token is not the recorded one, from a run that is not newer, is refused with `409` before
+anything is dispatched, so a late result from an older run cannot overwrite the newer run's status
+or cancel its finalizer. A start for a run older than the recorded one is refused with `409` too. The
+record lives two days past its token's expiry, so a late callback still finds it.
+
+### Runs that never report
+
+A kernel that is killed (timeout, out of memory), never starts, or exhausts its callback retries
+never calls back, and the commit status would stay pending. The Worker's hourly cron (`17 * * * *`,
+`triggers` in `wrangler.jsonc`) lists the `remote-run-latest:` records and, for each still pending
+ten minutes after its token expired, dispatches `remote-run-result.yml` with `remote_state: failure`
+and the description "No result before the run's token expired." (no release is published). A
+record is marked `reported` when its callback is accepted and `expired` once the sweep has failed
+it, so neither is touched again; a dispatch that fails leaves it pending for the next hour.
+
+Both depend on the `REMOTE_RUN_JTI` binding. Without it every callback with a valid token is
+accepted and nothing is swept, as before. KV is eventually consistent, so a start and a callback (or
+two starts) within about a minute of each other can still race.
+
 ## Webhook de-duplication
 
 With a `WEBHOOK_SEEN` KV namespace bound, `/webhook` accepts a given signed body once per day. The

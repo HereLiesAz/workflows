@@ -2,7 +2,12 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  compareRemoteRuns,
   createRemoteRunToken,
+  markRemoteRunReported,
+  recordRemoteRunStart,
+  remoteRunSupersededBy,
+  sweepExpiredRemoteRuns,
   normalizeRemoteRunState,
   sanitizeStatusDescription,
   verifyRemoteRunToken,
@@ -91,4 +96,83 @@ test("a jti stays usable until it is marked, so a failed first attempt can be re
   assert.equal(await remoteRunJtiIsFresh(store, claims), false);
   assert.equal(await remoteRunJtiIsFresh(store, { exp: 2_000 }), false, "no jti: refused when single-use is on");
   assert.equal(await remoteRunJtiIsFresh(undefined, claims), true);
+});
+
+
+function memoryKv() {
+  const data = new Map();
+  return {
+    data,
+    async get(key) { return data.get(key)?.value ?? null; },
+    async put(key, value, options = {}) { data.set(key, { value, metadata: options.metadata, ttl: options.expirationTtl }); },
+    async list({ prefix = "", cursor } = {}) {
+      // Two keys per page, to exercise the cursor.
+      const names = [...data.keys()].filter((k) => k.startsWith(prefix)).sort();
+      const offset = Number(cursor || 0);
+      const keys = names.slice(offset, offset + 2).map((name) => ({ name, metadata: data.get(name).metadata }));
+      const done = offset + 2 >= names.length;
+      return { keys, list_complete: done, cursor: done ? undefined : String(offset + 2) };
+    },
+  };
+}
+
+const RUN = {
+  target_repository: "HereLiesAz/onwordly",
+  target_sha: "b".repeat(40),
+  target_check_sha: "b".repeat(40),
+  source_workflow_path: ".github/workflows/kaggle-experiment.yml",
+  provider: "kaggle",
+  run_ref: "azwashere/x",
+};
+
+test("runs order by central run id (numerically), then attempt", () => {
+  assert.ok(compareRemoteRuns({ central_run_id: "9" }, { central_run_id: "10" }) < 0);
+  assert.ok(compareRemoteRuns({ central_run_id: "10", run_attempt: 2 }, { central_run_id: "10", run_attempt: 1 }) > 0);
+  assert.equal(compareRemoteRuns({ central_run_id: "10" }, { central_run_id: "10", run_attempt: 1 }), 0);
+});
+
+test("the latest start supersedes earlier tokens for the same status only", async () => {
+  const kv = memoryKv();
+  const old = { ...RUN, jti: "old", central_run_id: "5", run_attempt: 1, exp: 2_000 };
+  const fresh = { ...old, jti: "new", run_attempt: 2 };
+  assert.equal(await recordRemoteRunStart(kv, old, 1_000), null);
+  assert.equal(await remoteRunSupersededBy(kv, old), null);
+  assert.equal(await recordRemoteRunStart(kv, fresh, 1_000), null);
+  assert.equal((await remoteRunSupersededBy(kv, old)).jti, "new");
+  assert.equal(await remoteRunSupersededBy(kv, fresh), null);
+  // An older start arriving late changes nothing and reports the newer run.
+  assert.equal((await recordRemoteRunStart(kv, { ...old, jti: "late" }, 1_000)).jti, "new");
+  assert.equal(await remoteRunSupersededBy(kv, fresh), null);
+  // Another workflow on the same commit is a different status.
+  assert.equal(await remoteRunSupersededBy(kv, { ...old, source_workflow_path: ".github/workflows/b.yml" }), null);
+  // Without a binding nothing is recorded or refused.
+  assert.equal(await recordRemoteRunStart(undefined, old), null);
+  assert.equal(await remoteRunSupersededBy(undefined, old), null);
+  // The record outlives the token, so a late callback still finds it.
+  assert.ok([...kv.data.values()][0].ttl > 1_000);
+});
+
+test("the sweep finalizes expired pending runs once and keeps failed finalizations pending", async () => {
+  const kv = memoryKv();
+  const runs = ["a", "b", "c", "d", "e"].map((name, i) => ({
+    ...RUN, source_workflow_path: `.github/workflows/${name}.yml`, jti: name, central_run_id: String(i + 1), exp: 1_000,
+  }));
+  for (const run of runs) await recordRemoteRunStart(kv, run, 500);
+  await markRemoteRunReported(kv, runs[1], 600); // reported: left alone
+  await recordRemoteRunStart(kv, { ...runs[2], jti: "c2", run_attempt: 2, exp: 9_000 }, 600); // superseded by a live attempt
+  await markRemoteRunReported(kv, { ...runs[3], jti: "someone-else" }, 600); // not the recorded token: no effect
+
+  // Inside the grace period after expiry nothing is touched.
+  assert.deepEqual(await sweepExpiredRemoteRuns(kv, async () => assert.fail("too early"), 1_100), []);
+
+  const seen = [];
+  const finalized = await sweepExpiredRemoteRuns(kv, async (record) => {
+    seen.push(record.jti);
+    if (record.jti === "e") throw new Error("GitHub down");
+  }, 5_000);
+  assert.deepEqual(seen.sort(), ["a", "d", "e"]);
+  assert.deepEqual(finalized.map((r) => r.jti).sort(), ["a", "d"]);
+  const again = [];
+  await sweepExpiredRemoteRuns(kv, async (record) => { again.push(record.jti); }, 5_000);
+  assert.deepEqual(again, ["e"], "only the one whose finalization failed is retried");
 });

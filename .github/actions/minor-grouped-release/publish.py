@@ -83,6 +83,8 @@ if asset_name_mode not in {"inject-version", "require-version"}:
     fail("asset-name-mode must be inject-version or require-version")
 
 group_version = ".".join(match.groups()[: 3 if group_level == "patch" else 2])
+# GitHub never lets a prerelease be the Latest release, so a prerelease asks for latest=false.
+mark_latest = make_latest and not prerelease
 build_tag = f"{tag_prefix}{build_version}"
 group_tag = f"{tag_prefix}{group_version}"
 group_title = f"{title_prefix} {group_version}"
@@ -92,8 +94,17 @@ if not raw_assets:
     fail(f"No release assets matched: {asset_glob}")
 
 
+def contains_version(name: str, version: str) -> bool:
+    """True when `version` appears in `name` as a whole version, not inside a longer one.
+
+    A plain substring test would accept 1.2.3.40 or 11.2.3.4 for build 1.2.3.4.
+    """
+    pattern = r"(?<!\d)(?<!\d\.)" + re.escape(version) + r"(?!\.?\d)"
+    return re.search(pattern, name) is not None
+
+
 def name_with_version(name: str, version: str) -> str:
-    if version in name:
+    if contains_version(name, version):
         return name
     for suffix in (".tar.gz", ".tar.xz", ".tar.bz2"):
         if name.endswith(suffix):
@@ -109,16 +120,29 @@ if asset_stage.exists():
     shutil.rmtree(asset_stage)
 asset_stage.mkdir(parents=True, exist_ok=True)
 assets: list[Path] = []
+asset_sources: dict[str, Path] = {}
 for asset in raw_assets:
-    if build_version in asset.name:
-        assets.append(asset)
-        continue
-    if asset_name_mode == "require-version":
+    if contains_version(asset.name, build_version):
+        final_name = asset.name
+    elif asset_name_mode == "require-version":
         fail(
             f"Asset {asset.name!r} does not contain exact build version {build_version}; "
             "refusing a collision-prone grouped release"
         )
-    staged = asset_stage / name_with_version(asset.name, build_version)
+    else:
+        final_name = name_with_version(asset.name, build_version)
+    # Release assets are flat: two matched files with one name would silently publish
+    # only one of them (and staging would overwrite the first copy).
+    if final_name in asset_sources:
+        fail(
+            f"Assets {asset_sources[final_name]} and {asset} would both be published as "
+            f"{final_name!r}; give them distinct names"
+        )
+    asset_sources[final_name] = asset
+    if final_name == asset.name:
+        assets.append(asset)
+        continue
+    staged = asset_stage / final_name
     shutil.copy2(asset, staged)
     assets.append(staged)
 
@@ -229,7 +253,9 @@ def ensure_immutable_tag(tag: str, sha: str, message: str) -> None:
             return
         # GitHub refuses ref creation by an Actions token when the tagged history touches
         # workflow files. The grouped release carries its own tag, so a missing per-build
-        # tag must not block publishing the assets.
+        # tag must not block publishing the assets. The local tag made above never reached
+        # the remote, so it is removed: write_notes() lists local tags and must not advertise it.
+        git("tag", "-d", tag)
         print(
             f"::warning::Could not create build tag {tag}; publishing the grouped release without it.",
             flush=True,
@@ -305,10 +331,14 @@ def release_json(tag: str) -> dict | None:
         ["gh", "api", f"repos/{repo}/releases/tags/{tag}"],
         text=True,
         stdout=subprocess.PIPE,
-        stderr=subprocess.DEVNULL,
+        stderr=subprocess.PIPE,
     )
     if completed.returncode != 0:
-        return None
+        # Only a genuine 404 means "no release"; an auth, rate-limit or server error must not
+        # turn into a create attempt or a silently skipped migration.
+        if "HTTP 404" in (completed.stderr or ""):
+            return None
+        fail(f"Could not look up the release for tag {tag}: {(completed.stderr or '').strip()}")
     return json.loads(completed.stdout)
 
 
@@ -337,7 +367,41 @@ def write_notes(path: Path) -> None:
     path.write_text("\n".join(lines).rstrip() + "\n", encoding="utf-8")
 
 
+def version_key(version: str) -> tuple[int, ...]:
+    return tuple(int(part) for part in version.split("."))
+
+
+def newer_build_published() -> bool:
+    """True when a later exact build of this group is already tagged.
+
+    A rerun of an older build then only adds its own assets; it must not rewrite the
+    release's title, notes or flags with its older metadata.
+    """
+    exact_pattern = re.compile(
+        "^" + re.escape(tag_prefix + group_version) + (r"\.\d+$" if group_level == "patch" else r"\.\d+\.\d+$")
+    )
+    tags = git("tag", "-l", f"{tag_prefix}{group_version}.*", capture=True)
+    current = version_key(build_version)
+    return any(
+        version_key(tag[len(tag_prefix):]) > current
+        for tag in tags.splitlines()
+        if exact_pattern.fullmatch(tag)
+    )
+
+
+def release_flags() -> list[str]:
+    # Explicit values on both create and edit: omitting --latest lets GitHub pick Latest
+    # automatically, and omitting --prerelease never clears an existing prerelease flag.
+    return [
+        f"--prerelease={'true' if prerelease else 'false'}",
+        f"--latest={'true' if mark_latest else 'false'}",
+    ]
+
+
 def edit_release(notes_path: Path) -> None:
+    if newer_build_published():
+        print(f"A newer {group_version} build already updated {group_tag}; keeping its title and notes.")
+        return
     args = [
         "release",
         "edit",
@@ -348,11 +412,8 @@ def edit_release(notes_path: Path) -> None:
         group_title,
         "--notes-file",
         str(notes_path),
+        *release_flags(),
     ]
-    if prerelease:
-        args.append("--prerelease")
-    if make_latest:
-        args.append("--latest")
     gh(*args)
 
 
@@ -360,6 +421,8 @@ def ensure_group_release(notes_path: Path) -> None:
     if release_json(group_tag) is not None:
         edit_release(notes_path)
         return
+    # Create the release together with this build's assets: gh uploads them to a draft and
+    # publishes only once they are all in, so a new group is never public while empty.
     args = [
         "release",
         "create",
@@ -371,12 +434,17 @@ def ensure_group_release(notes_path: Path) -> None:
         group_title,
         "--notes-file",
         str(notes_path),
+        *release_flags(),
+        *(str(asset) for asset in assets),
     ]
-    if prerelease:
-        args.append("--prerelease")
-    if make_latest:
-        args.append("--latest")
-    gh(*args)
+    try:
+        gh(*args)
+    except subprocess.CalledProcessError:
+        # A concurrent publisher of the same group may have created the release first.
+        if release_json(group_tag) is None:
+            raise
+        print(f"Release {group_tag} appeared concurrently; adding this build to it.", flush=True)
+        edit_release(notes_path)
 
 
 def existing_asset(tag: str, name: str) -> dict | None:
@@ -386,32 +454,40 @@ def existing_asset(tag: str, name: str) -> dict | None:
     return next((asset for asset in release.get("assets", []) if asset.get("name") == name), None)
 
 
-def upload_idempotently(tag: str, file: Path) -> None:
+def already_published(tag: str, file: Path) -> bool:
+    """True when `tag` already holds identical bytes under this name; fails on different bytes."""
     local_digest = sha256(file)
     remote = existing_asset(tag, file.name)
-    if remote is not None:
-        digest = str(remote.get("digest") or "")
-        if digest == f"sha256:{local_digest}":
-            print(f"Asset {file.name} already exists with identical SHA-256; keeping it.")
-            return
-        with tempfile.TemporaryDirectory(prefix="minor-release-compare-") as directory:
-            gh(
-                "release",
-                "download",
-                tag,
-                "--repo",
-                repo,
-                "--pattern",
-                file.name,
-                "--dir",
-                directory,
-            )
-            downloaded = Path(directory) / file.name
-            if not downloaded.is_file() or sha256(downloaded) != local_digest:
-                fail(f"Grouped release already contains different bytes for {file.name}")
-        print(f"Asset {file.name} already exists with identical bytes; keeping it.")
-        return
-    gh("release", "upload", tag, str(file), "--repo", repo)
+    if remote is None:
+        return False
+    digest = str(remote.get("digest") or "")
+    if digest == f"sha256:{local_digest}":
+        print(f"Asset {file.name} already exists with identical SHA-256; keeping it.")
+        return True
+    if digest.startswith("sha256:"):
+        fail(f"Grouped release already contains different bytes for {file.name}")
+    with tempfile.TemporaryDirectory(prefix="minor-release-compare-") as directory:
+        gh(
+            "release",
+            "download",
+            tag,
+            "--repo",
+            repo,
+            "--pattern",
+            file.name,
+            "--dir",
+            directory,
+        )
+        downloaded = Path(directory) / file.name
+        if not downloaded.is_file() or sha256(downloaded) != local_digest:
+            fail(f"Grouped release already contains different bytes for {file.name}")
+    print(f"Asset {file.name} already exists with identical bytes; keeping it.")
+    return True
+
+
+def upload_idempotently(tag: str, file: Path) -> None:
+    if not already_published(tag, file):
+        gh("release", "upload", tag, str(file), "--repo", repo)
 
 
 def legacy_release_tags() -> list[str]:
@@ -450,7 +526,7 @@ def migrate_release(tag: str) -> None:
             for file in sorted(Path(directory).iterdir()):
                 if not file.is_file():
                     continue
-                if legacy_version not in file.name:
+                if not contains_version(file.name, legacy_version):
                     renamed = Path(directory) / name_with_version(file.name, legacy_version)
                     file.rename(renamed)
                     file = renamed
@@ -459,6 +535,29 @@ def migrate_release(tag: str) -> None:
     gh("release", "delete", tag, "--repo", repo, "--yes")
 
 
+def refuse_immutable_additions() -> None:
+    """Fail before writing anything when the group release is immutable and this build adds to it.
+
+    With the repository's "Immutable releases" setting on, a published release's assets can no
+    longer change, so a later build of the same group can only be refused. Refusing here, before
+    any tag or upload, avoids leaving a build tag and a half-published release behind. A rerun
+    whose assets are all already there with identical bytes is not an addition and goes ahead.
+    """
+    release = release_json(group_tag)
+    if release is None or not release.get("immutable"):
+        return
+    additions = [asset.name for asset in assets if not already_published(group_tag, asset)]
+    if migrate_legacy and legacy_release_tags():
+        additions.append("assets migrated from legacy build releases")
+    if additions:
+        fail(
+            f"Release {group_tag} is immutable (the repository's \"Immutable releases\" setting), "
+            f"so this build cannot be added to it: {', '.join(additions)}. Turn the setting off "
+            "to group later builds, or release them under a new version."
+        )
+
+
+refuse_immutable_additions()
 ensure_immutable_tag(build_tag, target_sha, f"{title_prefix} {build_version}")
 ensure_group_tag()
 
@@ -472,8 +571,11 @@ with tempfile.TemporaryDirectory(prefix="minor-release-notes-") as directory:
             print(f"Migrating legacy release {legacy_tag} into {group_tag}; preserving its tag.")
             migrate_release(legacy_tag)
 
-    for asset in assets:
-        upload_idempotently(group_tag, asset)
+    # Check every asset against the release before uploading any, so a conflict on one
+    # name never leaves the release holding part of a rejected build.
+    missing = [asset for asset in assets if not already_published(group_tag, asset)]
+    for asset in missing:
+        gh("release", "upload", group_tag, str(asset), "--repo", repo)
 
     write_notes(release_notes)
     edit_release(release_notes)

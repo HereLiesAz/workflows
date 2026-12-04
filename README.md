@@ -122,7 +122,8 @@ IDEaz: write .gitignore → commit → push to the project's own private reposit
    └─ POST /web-deploy {repository, sha}   Authorization: Bearer <the user's GitHub token>
           ▼
 Worker · worker/src/web-deploy.js
-   checks the token can push to the repository (one read, never stored or forwarded),
+   checks the token itself can write to the repository (a read, then a write probe that
+   cannot succeed; never stored or forwarded),
    that the repository is owned by HereLiesAz and reachable by the App, and that the commit exists
           ▼
 web-deploy.yml (workflow_dispatch here)
@@ -134,18 +135,39 @@ web-deploy.yml (workflow_dispatch here)
 commit status `ideaz/web-deploy` on the pushed SHA (target_url = the site), which IDEaz polls
 ~~~
 
+- Every accepted request has a status from the start: the Worker sets `ideaz/web-deploy` to
+  `pending` ("Queued for a central build.") on the SHA before it dispatches. The workflow keeps one
+  pending run per repository, so a third request replaces the second before it starts (and the
+  Worker's duplicate cancellation can stop a started one); the run that does start closes every SHA
+  in its commit's last 50 ancestors still `pending` as `error`, "Superseded by <newer sha>". A
+  superseded request for a commit outside that history (another branch) is not closed. The App
+  needs Commit statuses read and write on the repository; without them the route still dispatches,
+  but neither the queued status nor `site_url`'s rename lookup is available.
+
 - The route answers `202 {ok, repository, sha, status_context, site_url}`; `site_url` is known
   before the build finishes because the Pages project name is derived from the repository
   (`pagesProjectName`: `ideaz-<slug>-<repository id in base 36>`). The workflow re-derives the
   same name from the repository id; it is not a dispatch input.
+- A rename keeps the site. The last segment of the name (the repository id) never changes, so the
+  deploy job lists the Cloudflare account's Pages projects and reuses the one ending in it (the most
+  recently deployed, if several); only a repository with none gets a project under its current
+  name. The Worker has no Cloudflare credential, so for `site_url` it reuses the site of the latest
+  successful `ideaz/web-deploy` status in the commit's last 50 ancestors (`pagesProjectFor`), and
+  falls back to the derived name; the final status's `target_url` is always the real site.
 - This repository is public, so build logs of a private project are world-readable. The run takes
   only opaque inputs and masks names and SHAs, but read
   [docs/WEB_DEPLOY_SECURITY.md](docs/WEB_DEPLOY_SECURITY.md) for the exposure that remains.
 - Cloudflare Pages, not GitHub Pages: GitHub Pages cannot serve a private repository on a free
   plan, and publishing from the repository itself is what used to expose `.env` files and history.
   Only the build output leaves the runner.
-- The caller's GitHub token is sent to this Worker (over HTTPS, for the one permission read) before
-  an unowned repository is refused; it is never stored, logged or forwarded.
+- The caller's GitHub token is sent to this Worker (over HTTPS) and used for two calls: a read of
+  the repository and a write probe, `POST /repos/{owner}/{repo}/git/refs` for
+  `refs/ideaz-web-deploy/write-probe` at the all-zero SHA. The read's `permissions.push` is the
+  user's role, not the token's grant (a read-only fine-grained token of a user who can push still
+  reports `push: true`), so only the probe's `422` (the token passed GitHub's permission check and
+  reached validation) admits the request; `403`/`404` and anything else are refused. The probe can
+  never create a ref: no ref can point at a SHA that names no object, and the name is no branch or
+  tag. The token needs Contents: write. It is never stored, logged or forwarded.
 - Only repositories owned by HereLiesAz are served (the central credentials and App are the owner's);
   anyone else gets `403` and IDEaz says so. The App must be installed on the private repository.
 - This does not register or sync the repository; see the scope note in
@@ -205,6 +227,8 @@ Current curated implementations are:
 - `.github/workflows/catalog-context-backup.yml`
 - `.github/workflows/catalog-clear-cache.yml`
 
+`.github/workflows/jules-scheduled-triage.yml` (Jules Scheduled Issue Triage) reports success once each Jules session has been started, not when it finishes: a session that Jules accepts and later fails or stalls still shows as a successful run. Waiting for every session would hold runners for each session's whole length, so check the issue or the session in Jules for the outcome.
+
 Per-repository source state and bindings are stored under `registry/<repository-id>/`. Equivalent behavior is bound to one purpose-level workflow; repository-specific executors are kept only when the behavior is genuinely unique or still awaiting semantic review.
 
 ## Repository-local scripts and actions
@@ -260,4 +284,4 @@ prevent that, because the attacker controls the file. Only repository settings c
 Every central dispatch (Worker, gateway, sync) targets `ref: main`, so a branch policy of "`main`
 only" does not affect normal operation.
 
-Public app sharing can use `GET /download/<repository-name>` on the gateway. Each request resolves the latest regular GitHub release for a public HereLiesAz repository and redirects to its release APK. Private releases require authentication at GitHub and are unavailable through this route. Redirect responses use `Cache-Control: no-store`.
+Public app sharing can use `GET /download/<repository-name>` on the gateway. Each request resolves the latest regular GitHub release for a public HereLiesAz repository and redirects to its release APK. Private releases require authentication at GitHub and are unavailable through this route. The lookup uses GitHub's unauthenticated API (60 requests an hour per egress IP), so a successful lookup is reused for 60 seconds (`worker/src/release-lookup.js`: in the isolate, and through the Cache API, which only takes effect on a custom domain, not on workers.dev); a new release can take up to a minute to be served, and a failed lookup is not reused. Redirect responses use `Cache-Control: no-store`.

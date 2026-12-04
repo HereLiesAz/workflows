@@ -5,9 +5,10 @@ import { claimOnce } from "./once.js";
 import { receiveTestReport } from "./test-report.js";
 import { EVENT_CONSUMERS } from "./event-consumers.js";
 import { pushDropReason, routingDropReason, webhookDropReason } from "./event-filter.js";
-import { createRemoteRunToken, markRemoteRunJtiUsed, remoteRunJtiIsFresh, newRemoteRunJti, normalizeRemoteRunState, sanitizeStatusDescription, verifyRemoteRunToken } from "./remote-run.js";
+import { createRemoteRunToken, markRemoteRunJtiUsed, markRemoteRunReported, recordRemoteRunStart, remoteRunJtiIsFresh, remoteRunSupersededBy, newRemoteRunJti, normalizeRemoteRunState, sanitizeStatusDescription, sweepExpiredRemoteRuns, verifyRemoteRunToken, REMOTE_RUN_EXPIRED_DESCRIPTION } from "./remote-run.js";
 import { receiveWebDeploy } from "./web-deploy.js";
 import { cancelOlderDuplicates } from "./smart-cancel.js";
+import { latestPublicRelease } from "./release-lookup.js";
 
 const GITHUB_ISSUER = "https://token.actions.githubusercontent.com";
 const GITHUB_JWKS = "https://token.actions.githubusercontent.com/.well-known/jwks";
@@ -124,20 +125,11 @@ export default {
           `<p>Couldn’t start the download.</p><a href="https://github.com/${repository}/releases/latest">Open latest release</a>`,
           { status: 503, headers: { "Cache-Control": "no-store", "Content-Type": "text/html; charset=utf-8" } },
         );
-        // Use GitHub's public endpoint so this public route cannot reveal private assets. A slow,
+        // GitHub's public endpoint, so this public route cannot reveal private assets. A successful
+        // lookup is reused for 60 s (release-lookup.js) to spare the unauthenticated quota; a slow,
         // unreachable or refused lookup is the same retryable 503 as a non-OK answer.
-        let release;
-        try {
-          const response = await fetch(`https://api.github.com/repos/${repository}/releases/latest`, {
-            cache: "no-store",
-            headers: { Accept: "application/vnd.github+json", "User-Agent": "HereLiesAz-app-download" },
-            signal: AbortSignal.timeout(DOWNLOAD_LOOKUP_TIMEOUT_MS),
-          });
-          if (!response.ok) return unavailable();
-          release = await response.json();
-        } catch {
-          return unavailable();
-        }
+        const release = await latestPublicRelease(repository, { timeoutMs: DOWNLOAD_LOOKUP_TIMEOUT_MS });
+        if (!release) return unavailable();
         // GitHub answers with the repository's canonical casing whatever casing the link used, and
         // repository names are case-insensitive, so only the owner/name part is compared that way.
         const prefix = `https://github.com/${repository}/releases/download/`.toLowerCase();
@@ -211,6 +203,10 @@ export default {
       console.error(error);
       return json({ ok: false, error: "Internal gateway error" }, 500);
     }
+  },
+
+  async scheduled(controller, env, ctx) {
+    ctx.waitUntil(sweepRemoteRuns(env).catch((error) => console.error("remote-run sweep failed", error)));
   },
 };
 
@@ -669,6 +665,13 @@ async function issueRemoteRunCallback(request, env, url) {
   if (!/^\d+$/.test(centralRunId)) {
     throw new HttpError(400, "central_run_id is invalid");
   }
+  // The run and attempt that order this token against later runs for the same status come from
+  // the verified OIDC token where it carries them, not from the request body.
+  const oidcRunId = String(claims.run_id || "");
+  if (oidcRunId && oidcRunId !== centralRunId) {
+    throw new HttpError(400, "central_run_id does not match the caller's run");
+  }
+  const runAttempt = /^[1-9]\d{0,5}$/.test(String(claims.run_attempt || "")) ? Number(claims.run_attempt) : 1;
 
   const repo = await githubApi(env, `/repos/${targetRepository}`);
   if (String(repo.owner?.id) !== OWNER_ID ||
@@ -677,7 +680,7 @@ async function issueRemoteRunCallback(request, env, url) {
   }
 
   const now = Math.floor(Date.now() / 1000);
-  const token = await createRemoteRunToken(env.DISPATCH_TOKEN, {
+  const tokenClaims = {
     kind: "remote-compute",
     jti: newRemoteRunJti(),
     provider,
@@ -689,9 +692,17 @@ async function issueRemoteRunCallback(request, env, url) {
     source_workflow_path: sourceWorkflowPath,
     run_ref: runRef,
     central_run_id: centralRunId,
+    run_attempt: runAttempt,
     details_url: detailsUrl,
     publish_release: publishRelease,
-  });
+  };
+  // Recorded before the token exists: a callback from any earlier run for this status is refused
+  // from now on, and the sweep fails this one if its token expires with no result.
+  const newer = await recordRemoteRunStart(env.REMOTE_RUN_JTI, tokenClaims, now);
+  if (newer) {
+    throw new HttpError(409, `A later central run (${newer.central_run_id} attempt ${newer.run_attempt}) already started for this status`);
+  }
+  const token = await createRemoteRunToken(env.DISPATCH_TOKEN, tokenClaims);
 
   return json({
     ok: true,
@@ -699,6 +710,42 @@ async function issueRemoteRunCallback(request, env, url) {
     callback_token: token,
     expires_at: new Date((now + ttl) * 1000).toISOString(),
   }, 201);
+}
+
+async function dispatchRemoteRunResult(env, run, state, description) {
+  await githubApi(
+    env,
+    `/repos/${CENTRAL_REPOSITORY}/actions/workflows/remote-run-result.yml/dispatches`,
+    "POST",
+    {
+      ref: "main",
+      inputs: {
+        target_repository: run.target_repository,
+        target_sha: run.target_sha,
+        target_check_sha: run.target_check_sha,
+        source_workflow_path: run.source_workflow_path,
+        provider: run.provider,
+        run_ref: run.run_ref,
+        remote_state: state,
+        remote_description: description,
+        details_url: run.details_url,
+        publish_release: run.publish_release === true ? "true" : "false",
+      },
+    },
+    true,
+  );
+}
+
+// Hourly (the cron in wrangler.jsonc): a remote run whose kernel died never calls back, so its
+// commit status would stay pending forever. Fail every run still pending after its token expired.
+async function sweepRemoteRuns(env, now = Math.floor(Date.now() / 1000)) {
+  if (!env.REMOTE_RUN_JTI) return [];
+  return sweepExpiredRemoteRuns(env.REMOTE_RUN_JTI, (record) => dispatchRemoteRunResult(
+    env,
+    { ...record, publish_release: false },
+    "failure",
+    REMOTE_RUN_EXPIRED_DESCRIPTION,
+  ), now);
 }
 
 async function receiveRemoteRunCallback(request, env) {
@@ -721,6 +768,12 @@ async function receiveRemoteRunCallback(request, env) {
   if (!(await remoteRunJtiIsFresh(env.REMOTE_RUN_JTI, claims))) {
     throw new HttpError(409, "Remote-run callback token was already used");
   }
+  // A rerun or retry for the same status replaced this run: its late result must not overwrite the
+  // newer run's status (or cancel the newer finalizer through the shared concurrency group).
+  const newer = await remoteRunSupersededBy(env.REMOTE_RUN_JTI, claims);
+  if (newer) {
+    throw new HttpError(409, `Remote run was superseded by central run ${newer.central_run_id} attempt ${newer.run_attempt}`);
+  }
 
   const body = await readJsonBody(request);
   let state;
@@ -735,28 +788,9 @@ async function receiveRemoteRunCallback(request, env) {
     : `${claims.provider} remote run ${claims.run_ref} failed.`;
   const description = sanitizeStatusDescription(body.description, fallback);
 
-  await githubApi(
-    env,
-    `/repos/${CENTRAL_REPOSITORY}/actions/workflows/remote-run-result.yml/dispatches`,
-    "POST",
-    {
-      ref: "main",
-      inputs: {
-        target_repository: claims.target_repository,
-        target_sha: claims.target_sha,
-        target_check_sha: claims.target_check_sha,
-        source_workflow_path: claims.source_workflow_path,
-        provider: claims.provider,
-        run_ref: claims.run_ref,
-        remote_state: state,
-        remote_description: description,
-        details_url: claims.details_url,
-        publish_release: claims.publish_release === true ? "true" : "false",
-      },
-    },
-    true,
-  );
+  await dispatchRemoteRunResult(env, claims, state, description);
   await markRemoteRunJtiUsed(env.REMOTE_RUN_JTI, claims);
+  await markRemoteRunReported(env.REMOTE_RUN_JTI, claims);
 
   return json({
     ok: true,
@@ -925,15 +959,18 @@ async function githubApi(env, path, method = "GET", body = undefined, allowEmpty
 }
 
 // GitHub as the caller of /web-deploy sees it. Returns the status instead of throwing, so the
-// route can tell a bad token from a repository the token cannot reach.
-async function callerGitHubApi(token, path) {
+// route can tell a bad token from a repository the token cannot reach (and read its write probe).
+async function callerGitHubApi(token, path, method = "GET", payload) {
   const response = await fetch(`https://api.github.com${path}`, {
+    method,
     headers: {
       "Accept": "application/vnd.github+json",
       "Authorization": `Bearer ${token}`,
       "User-Agent": "HereLiesAz-workflows-cloudflare-gateway",
       "X-GitHub-Api-Version": API_VERSION,
+      ...(payload === undefined ? {} : { "Content-Type": "application/json" }),
     },
+    ...(payload === undefined ? {} : { body: JSON.stringify(payload) }),
   });
   const body = response.ok ? await response.json() : null;
   return { status: response.status, body };

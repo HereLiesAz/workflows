@@ -6,6 +6,11 @@ are world-readable.
 
 ## Mitigated in code
 
+- A deploy needs a token that can itself write to the repository. `permissions.push` from
+  `GET /repos/{owner}/{repo}` is the user's role, so a read-only fine-grained token of a user who can
+  push would pass that check; the Worker therefore also makes the token attempt a write that cannot
+  succeed (`POST /repos/{owner}/{repo}/git/refs`, ref `refs/ideaz-web-deploy/write-probe`, all-zero
+  SHA) and proceeds only on `422`. `403`/`404` (no write grant) and any other answer are refused.
 - The run name is `Web Deploy · repository <numeric id>`. Dispatch inputs are only the numeric
   repository id and the commit SHA; the repository name and the Pages project name are not inputs.
 - Each job resolves the repository name from the id, then registers the name and the SHA with
@@ -13,7 +18,8 @@ are world-readable.
   is a plain `git fetch` rather than `actions/checkout`, so no step header (`env:`/`with:`) prints them.
 - The Pages project name is derived in the workflow from the repository id and name (same algorithm
   as `pagesProjectName()` in `worker/src/web-deploy.js`), so a dispatcher cannot overwrite another
-  project's site.
+  project's site. An existing project is reused only when its name ends in the same repository id
+  (`isPagesProjectOf()`), which is what keeps the site across a rename.
 - The no-build fallback publishes an allow-list of static types only (html, css, js, images, fonts,
   json, txt, webmanifest, ico, svg), never dotfiles, `node_modules`, or names that look like
   secrets (`secret`, `credential`, `local.properties`, `google-services.json`, keys, ...).

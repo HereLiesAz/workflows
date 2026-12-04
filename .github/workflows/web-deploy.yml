@@ -269,7 +269,9 @@ jobs:
     permissions:
       contents: read
     outputs:
-      site_url: ${{ steps.publish.outputs.site_url }}
+      # Base64, not the URL: the project name usually contains the masked repository name, and
+      # GitHub drops a job output that contains a masked value, which left SITE_URL empty.
+      site_url_b64: ${{ steps.publish.outputs.site_url_b64 }}
     steps:
       - name: Resolve target (names and SHA are masked)
         env:
@@ -357,7 +359,7 @@ jobs:
           fi
           npx --yes wrangler@4.150.0 pages deploy site --project-name "$PAGES_PROJECT" --branch main \
             --commit-hash "$TARGET_SHA" --commit-dirty=true
-          echo "site_url=https://${PAGES_PROJECT}.pages.dev" >> "$GITHUB_OUTPUT"
+          echo "site_url_b64=$(printf '%s' "https://${PAGES_PROJECT}.pages.dev" | base64 -w0)" >> "$GITHUB_OUTPUT"
 
   central_check_finish:
     if: ${{ always() && needs.central_check_start.result == 'success' }}
@@ -406,10 +408,15 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GH_TOKEN }}
           DEPLOYED: ${{ needs.deploy.result == 'success' }}
-          SITE_URL: ${{ needs.deploy.outputs.site_url }}
+          SITE_URL_B64: ${{ needs.deploy.outputs.site_url_b64 }}
         shell: bash
         run: |
           set -euo pipefail
+          SITE_URL=""
+          if [[ -n "$SITE_URL_B64" ]]; then
+            SITE_URL="$(base64 -d <<<"$SITE_URL_B64")"
+            echo "::add-mask::$SITE_URL"
+          fi
           if [[ "$DEPLOYED" == "true" && -n "$SITE_URL" ]]; then
             state="success"; description="Published $SITE_URL"; target_url="$SITE_URL"
           else

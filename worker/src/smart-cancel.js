@@ -41,7 +41,14 @@ export function duplicateIdentity(repository, run, registered = []) {
     const title = String(run.display_title || "").trim();
     return title ? `${repository.id}:${id}:${title}` : null;
   }
-  if (INTERNAL.has(path)) return `${repository.id}:${id}`;
+  if (INTERNAL.has(path)) {
+    // A pull request's validation answers for its own branch only: keyed by workflow alone, a
+    // newer PR run on one branch cancelled every other branch's (and re-runs of them).
+    if (String(run.event || "") !== "pull_request") return `${repository.id}:${id}`;
+    const branch = String(run.head_branch || "");
+    const head = String(run.head_repository?.full_name || repository.full_name).toLowerCase();
+    return branch ? `${repository.id}:${id}:pull_request:${head}:${branch}` : null;
+  }
 
   const title = String(run.display_title || "").trim();
   const web = /^Web Deploy · repository ([0-9]+)$/.exec(title);

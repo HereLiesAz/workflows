@@ -303,8 +303,9 @@ jobs:
           path: ${{ fromJSON(inputs.purpose_profile_json).shared_cache_path }}
           key: ${{ fromJSON(inputs.purpose_profile_json).shared_cache_key }}
 
+      # The dependency only feeds the cached build; an exact cache hit needs no clone.
       - name: Check out optional build dependency
-        if: ${{ fromJSON(inputs.purpose_profile_json).extra_checkout_repository != null && fromJSON(inputs.purpose_profile_json).extra_checkout_repository != '' }}
+        if: ${{ fromJSON(inputs.purpose_profile_json).extra_checkout_repository != null && fromJSON(inputs.purpose_profile_json).extra_checkout_repository != '' && steps.profile-cache.outputs.cache-hit != 'true' }}
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ${{ fromJSON(inputs.purpose_profile_json).extra_checkout_repository }}

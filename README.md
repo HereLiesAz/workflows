@@ -139,6 +139,12 @@ commit status `ideaz/web-deploy` on the pushed SHA (target_url = the site), whic
   before the build finishes because the Pages project name is derived from the repository
   (`pagesProjectName`: `ideaz-<slug>-<repository id in base 36>`). The workflow re-derives the
   same name from the repository id; it is not a dispatch input.
+- A rename keeps the site. The last segment of the name (the repository id) never changes, so the
+  deploy job lists the Cloudflare account's Pages projects and reuses the one ending in it (the most
+  recently deployed, if several); only a repository with none gets a project under its current
+  name. The Worker has no Cloudflare credential, so for `site_url` it reuses the site of the latest
+  successful `ideaz/web-deploy` status in the commit's last 50 ancestors (`pagesProjectFor`), and
+  falls back to the derived name; the final status's `target_url` is always the real site.
 - This repository is public, so build logs of a private project are world-readable. The run takes
   only opaque inputs and masks names and SHAs, but read
   [docs/WEB_DEPLOY_SECURITY.md](docs/WEB_DEPLOY_SECURITY.md) for the exposure that remains.

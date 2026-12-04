@@ -2,6 +2,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  isPagesProjectOf,
+  pagesProjectFor,
   pagesProjectName,
   pagesSiteUrl,
   receiveWebDeploy,
@@ -28,6 +30,7 @@ function fakes({
   caller = { status: 200, body: { ...REPO, permissions: { push: true } } },
   probe = { status: 422, body: null },
   app = REPO,
+  history = [],
 } = {}) {
   const calls = [];
   const callerCalls = [];
@@ -40,6 +43,10 @@ function fakes({
         if (path === `/repos/${REPO.full_name}`) return app;
         if (path.startsWith(`/repos/${REPO.full_name}/commits/`)) return { sha: SHA };
         if (path.endsWith("/dispatches")) return null;
+        if (path === "/graphql") {
+          if (history instanceof Error) throw history;
+          return { data: { repository: { object: { history: { nodes: history } } } } };
+        }
         throw new Error(`unexpected App call ${path}`);
       },
       callerApi: async (token, path, method = "GET", body) => {
@@ -58,6 +65,48 @@ test("pagesProjectName is a valid, distinct, bounded Pages project name", () => 
   assert.match(long, /^[a-z0-9]+(-[a-z0-9]+)*$/);
   assert.match(pagesProjectName("---", 5), /^ideaz-5$/);
   assert.throws(() => pagesProjectName("a", "1; rm"));
+});
+
+test("an existing Pages project is found by its repository-ID suffix, so a rename keeps the URL", () => {
+  const old = pagesProjectName("old-name", REPO.id);
+  assert.equal(old, "ideaz-old-name-21i3v9");
+  assert.ok(isPagesProjectOf(old, REPO.id));
+  assert.ok(isPagesProjectOf(pagesProjectName("", REPO.id), REPO.id));
+  // Another repository's project, even one whose name contains this suffix, is not this one's.
+  assert.ok(!isPagesProjectOf(pagesProjectName("x-21i3v9", 42), REPO.id));
+  assert.ok(!isPagesProjectOf("other-21i3v9", REPO.id));
+  assert.equal(pagesProjectFor("new-name", REPO.id, ["ideaz-a-16", old]), old);
+  assert.equal(pagesProjectFor("new-name", REPO.id, []), pagesProjectName("new-name", REPO.id));
+});
+
+test("site_url names the project of the latest successful deploy after a rename", async () => {
+  const renamed = { ...REPO, name: "new-name", full_name: "HereLiesAz/new-name" };
+  const status = (state, url) => ({ oid: "b".repeat(40), status: { context: { state, targetUrl: url } } });
+  const { deps, calls } = fakes({
+    app: renamed,
+    caller: { status: 200, body: { ...renamed, permissions: { push: true } } },
+    history: [
+      { oid: SHA, status: null },
+      status("FAILURE", "https://github.com/HereLiesAz/workflows/actions/runs/1"),
+      status("SUCCESS", "https://ideaz-somebody-else-16.pages.dev"),
+      status("SUCCESS", "https://ideaz-old-name-21i3v9.pages.dev"),
+    ],
+  });
+  deps.appApi = ((inner) => async (path, ...rest) =>
+    inner(path.replace("new-name", "my-site"), ...rest))(deps.appApi);
+  const response = await receiveWebDeploy(post({ repository: "HereLiesAz/new-name", sha: SHA }), deps);
+  assert.equal(response.status, 202);
+  assert.equal((await response.json()).site_url, "https://ideaz-old-name-21i3v9.pages.dev");
+  const query = calls.find((c) => c.path === "/graphql");
+  assert.equal(query.body.variables.name, "new-name");
+  assert.equal(query.body.variables.context, WEB_DEPLOY_STATUS_CONTEXT);
+});
+
+test("a failed history lookup falls back to the derived project", async () => {
+  const { deps } = fakes({ history: new Error("GitHub API failed (403)") });
+  const response = await receiveWebDeploy(post({ repository: "HereLiesAz/my-site", sha: SHA }), deps);
+  assert.equal(response.status, 202);
+  assert.equal((await response.json()).site_url, pagesSiteUrl(pagesProjectName("my-site", REPO.id)));
 });
 
 test("dispatches the central workflow for a pushed commit and names the status to poll", async () => {
@@ -82,7 +131,7 @@ test("dispatches the central workflow for a pushed commit and names the status t
       body: { ref: WRITE_PROBE_REF, sha: WRITE_PROBE_SHA },
     },
   ]);
-  const dispatch = calls.find((c) => c.method === "POST");
+  const dispatch = calls.find((c) => c.path.endsWith("/dispatches"));
   assert.equal(dispatch.path, `/repos/HereLiesAz/workflows/actions/workflows/${WEB_DEPLOY_WORKFLOW}/dispatches`);
   assert.deepEqual(dispatch.body, {
     ref: "main",
@@ -182,4 +231,8 @@ test("web-deploy.yml takes only opaque inputs and no free-form Pages project", a
   assert.ok(!/pages_project/.test(text), "pages project must be derived, not an input");
   assert.ok(!/wrangler@4(?![.\d])/.test(text), "wrangler must be pinned to an exact version");
   for (const banned of ["_worker.js", "_routes.json", "functions"]) assert.ok(text.includes(banned));
+  // An existing project of the repository is looked up by its ID suffix (isPagesProjectOf), so a
+  // rename does not create a new site.
+  assert.ok(text.includes("/pages/projects?page="), "the deploy lists the account's Pages projects");
+  assert.ok(text.includes('"^ideaz(-[a-z0-9]+)*-" + suffix + "$"'), "same match as isPagesProjectOf");
 });

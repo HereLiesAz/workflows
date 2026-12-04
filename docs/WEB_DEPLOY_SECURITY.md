@@ -18,7 +18,8 @@ are world-readable.
   is a plain `git fetch` rather than `actions/checkout`, so no step header (`env:`/`with:`) prints them.
 - The Pages project name is derived in the workflow from the repository id and name (same algorithm
   as `pagesProjectName()` in `worker/src/web-deploy.js`), so a dispatcher cannot overwrite another
-  project's site.
+  project's site. An existing project is reused only when its name ends in the same repository id
+  (`isPagesProjectOf()`), which is what keeps the site across a rename.
 - The no-build fallback publishes an allow-list of static types only (html, css, js, images, fonts,
   json, txt, webmanifest, ico, svg), never dotfiles, `node_modules`, or names that look like
   secrets (`secret`, `credential`, `local.properties`, `google-services.json`, keys, ...).

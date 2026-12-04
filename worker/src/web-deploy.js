@@ -22,9 +22,10 @@ export const WEB_DEPLOY_WORKFLOW = "web-deploy.yml";
 export const WEB_DEPLOY_STATUS_CONTEXT = "ideaz/web-deploy";
 
 /**
- * The Cloudflare Pages project for a repository: lowercase letters, digits and dashes, at most
- * 58 characters. The repository ID keeps two names that slug alike ("My.App", "my-app") apart,
- * and keeps the project stable across a rename.
+ * The Cloudflare Pages project name for a repository that has none yet: lowercase letters, digits
+ * and dashes, at most 58 characters. The repository ID, in base 36, is always the last dash
+ * segment: it keeps two names that slug alike ("My.App", "my-app") apart and identifies the
+ * repository's project after a rename (see pagesProjectFor).
  */
 export function pagesProjectName(repositoryName, repositoryId) {
   const id = String(repositoryId);
@@ -36,6 +37,25 @@ export function pagesProjectName(repositoryName, repositoryId) {
     .replace(/^-+|-+$/g, "");
   const head = `ideaz-${slug}`.slice(0, MAX_PAGES_PROJECT_CHARS - suffix.length).replace(/-+$/g, "");
   return `${head}${suffix}`;
+}
+
+/** Whether a Pages project name was derived for this repository ID (under any repository name). */
+export function isPagesProjectOf(project, repositoryId) {
+  const suffix = Number(String(repositoryId)).toString(36);
+  return typeof project === "string" && project.length <= MAX_PAGES_PROJECT_CHARS &&
+    new RegExp(`^ideaz(-[a-z0-9]+)*-${suffix}$`).test(project);
+}
+
+/**
+ * The repository's Pages project. The name embeds the repository name, which can change, so an
+ * existing project is found by its stable last segment (the repository ID) instead of re-derived:
+ * a rename keeps its site URL. `known` lists existing project names, most recently deployed first;
+ * the first one of this repository wins. Only a repository with none gets a freshly derived name.
+ * Mirrored in .github/workflows/web-deploy.yml, which lists the account's Pages projects.
+ */
+export function pagesProjectFor(repositoryName, repositoryId, known = []) {
+  const derived = pagesProjectName(repositoryName, repositoryId);
+  return known.find((project) => isPagesProjectOf(project, repositoryId)) || derived;
 }
 
 export function pagesSiteUrl(project) {
@@ -115,7 +135,7 @@ export async function receiveWebDeploy(request, { appApi, callerApi }) {
   // A commit that was never pushed has nothing to build.
   await appApi(`/repos/${repository}/commits/${sha}`);
 
-  const project = pagesProjectName(repo.name, repo.id);
+  const project = pagesProjectFor(repo.name, repo.id, await deployedProjects(appApi, repo, sha));
   await appApi(
     `/repos/${CENTRAL_REPOSITORY}/actions/workflows/${WEB_DEPLOY_WORKFLOW}/dispatches`,
     "POST",
@@ -139,6 +159,45 @@ export async function receiveWebDeploy(request, { appApi, callerApi }) {
     status_context: WEB_DEPLOY_STATUS_CONTEXT,
     site_url: pagesSiteUrl(project),
   }, 202);
+}
+
+// The Worker holds no Cloudflare credential, so it learns the existing project from GitHub: the
+// sites of the latest successful web deploys in this commit's history, newest first. The workflow
+// decides for itself from the Cloudflare account; this only makes site_url match it. A failed
+// lookup costs only that: the derived name is returned, and the final status carries the real site.
+const HISTORY_QUERY = `query($owner: String!, $name: String!, $oid: GitObjectID!, $context: String!) {
+  repository(owner: $owner, name: $name) {
+    object(oid: $oid) {
+      ... on Commit {
+        history(first: 50) { nodes { oid status { context(name: $context) { state targetUrl } } } }
+      }
+    }
+  }
+}`;
+
+async function recentDeployStatuses(appApi, repo, sha) {
+  const result = await appApi("/graphql", "POST", {
+    query: HISTORY_QUERY,
+    variables: { owner: repo.owner.login, name: repo.name, oid: sha, context: WEB_DEPLOY_STATUS_CONTEXT },
+  });
+  if (result?.errors?.length) throw new Error("GitHub GraphQL query failed");
+  return (result?.data?.repository?.object?.history?.nodes || []).map((node) => ({
+    sha: String(node?.oid || "").toLowerCase(),
+    state: String(node?.status?.context?.state || "").toLowerCase(),
+    targetUrl: String(node?.status?.context?.targetUrl || ""),
+  }));
+}
+
+async function deployedProjects(appApi, repo, sha) {
+  try {
+    return (await recentDeployStatuses(appApi, repo, sha))
+      .filter((node) => node.state === "success")
+      .map((node) => /^https:\/\/([a-z0-9-]+)\.pages\.dev\/?$/.exec(node.targetUrl)?.[1])
+      .filter(Boolean);
+  } catch (error) {
+    console.error("Web deploy: could not read earlier deploys; using the derived Pages project", error);
+    return [];
+  }
 }
 
 function isOwned(repo) {

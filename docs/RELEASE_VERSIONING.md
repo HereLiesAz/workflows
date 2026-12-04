@@ -33,6 +33,11 @@ such as `0.9.6.412`:
 - grouped GitHub Release/tag: `0.9.6`
 - every later `0.9.6.y` build is added to that same `0.9.6` Release; the next patch starts `0.9.7`
 
+The grouped Release is titled `<app> <MAJOR.MINOR.PATCH>` (for example `Guillotine 0.9.6`), where
+`<app>` is the profile's `app_name` or the repository name. Android profiles carry no other title
+setting: the old `release_title` and `release_title_style` fields were removed, since the grouped
+publisher never read them.
+
 The reusable action:
 
 `.github/actions/patch-grouped-release`
@@ -110,7 +115,7 @@ A target repository still owns:
 - build/test commands;
 - platform-specific signing;
 - artifact selection;
-- product-specific artifact names and release title prefix;
+- product-specific artifact names and the release title's app name (`app_name`);
 - product changelog content.
 
 The centralized workflow repository owns:

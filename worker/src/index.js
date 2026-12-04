@@ -8,6 +8,7 @@ import { pushDropReason, routingDropReason, webhookDropReason } from "./event-fi
 import { createRemoteRunToken, markRemoteRunJtiUsed, markRemoteRunReported, recordRemoteRunStart, remoteRunJtiIsFresh, remoteRunSupersededBy, newRemoteRunJti, normalizeRemoteRunState, sanitizeStatusDescription, sweepExpiredRemoteRuns, verifyRemoteRunToken, REMOTE_RUN_EXPIRED_DESCRIPTION } from "./remote-run.js";
 import { receiveWebDeploy } from "./web-deploy.js";
 import { cancelOlderDuplicates } from "./smart-cancel.js";
+import { latestPublicRelease } from "./release-lookup.js";
 
 const GITHUB_ISSUER = "https://token.actions.githubusercontent.com";
 const GITHUB_JWKS = "https://token.actions.githubusercontent.com/.well-known/jwks";
@@ -124,20 +125,11 @@ export default {
           `<p>Couldn’t start the download.</p><a href="https://github.com/${repository}/releases/latest">Open latest release</a>`,
           { status: 503, headers: { "Cache-Control": "no-store", "Content-Type": "text/html; charset=utf-8" } },
         );
-        // Use GitHub's public endpoint so this public route cannot reveal private assets. A slow,
+        // GitHub's public endpoint, so this public route cannot reveal private assets. A successful
+        // lookup is reused for 60 s (release-lookup.js) to spare the unauthenticated quota; a slow,
         // unreachable or refused lookup is the same retryable 503 as a non-OK answer.
-        let release;
-        try {
-          const response = await fetch(`https://api.github.com/repos/${repository}/releases/latest`, {
-            cache: "no-store",
-            headers: { Accept: "application/vnd.github+json", "User-Agent": "HereLiesAz-app-download" },
-            signal: AbortSignal.timeout(DOWNLOAD_LOOKUP_TIMEOUT_MS),
-          });
-          if (!response.ok) return unavailable();
-          release = await response.json();
-        } catch {
-          return unavailable();
-        }
+        const release = await latestPublicRelease(repository, { timeoutMs: DOWNLOAD_LOOKUP_TIMEOUT_MS });
+        if (!release) return unavailable();
         // GitHub answers with the repository's canonical casing whatever casing the link used, and
         // repository names are case-insensitive, so only the owner/name part is compared that way.
         const prefix = `https://github.com/${repository}/releases/download/`.toLowerCase();

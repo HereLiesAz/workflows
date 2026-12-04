@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { createHmac, generateKeyPairSync, sign as nodeSign } from "node:crypto";
 import { register } from "node:module";
-import test from "node:test";
+import test, { beforeEach } from "node:test";
 
 register(
   "data:text/javascript," + encodeURIComponent(`
@@ -16,6 +16,10 @@ register(
 );
 const { default: worker } = await import("../src/index.js");
 const { createRemoteRunToken } = await import("../src/remote-run.js");
+const { forgetReleaseLookups, RELEASE_LOOKUP_TTL_SECONDS } = await import("../src/release-lookup.js");
+
+// /download/<repository> keeps a successful release lookup for a minute; each test starts cold.
+beforeEach(() => forgetReleaseLookups());
 
 const ENV = { DISPATCH_TOKEN: "dispatch-secret" };
 const ORIGIN = "https://gateway.test";
@@ -371,14 +375,18 @@ test("the scheduled sweep does nothing without the KV binding", async () => {
   assert.deepEqual(await Promise.all(waits), [[]]);
 });
 
-test("APK sharing resolves the latest public release on every scan", async () => {
+test("APK sharing resolves the latest public release again once the lookup cache expires", async () => {
   const originalFetch = globalThis.fetch;
+  const originalNow = Date.now;
+  let clock = originalNow();
+  Date.now = () => clock;
   const downloads = [
     "https://github.com/HereLiesAz/LeFauxPass/releases/download/3.0.1/app-release.apk",
     "https://github.com/HereLiesAz/LeFauxPass/releases/download/3.0.2/app-release.apk",
   ];
   try {
     for (const download of downloads) {
+      clock += RELEASE_LOOKUP_TTL_SECONDS * 1000 + 1;
       globalThis.fetch = async (url, options) => {
         assert.equal(url, "https://api.github.com/repos/HereLiesAz/LeFauxPass/releases/latest");
         assert.equal(options.cache, "no-store");
@@ -396,6 +404,69 @@ test("APK sharing resolves the latest public release on every scan", async () =>
     }
   } finally {
     globalThis.fetch = originalFetch;
+    Date.now = originalNow;
+  }
+});
+
+test("APK sharing reuses a successful release lookup for 60 s and retries a failed one", async () => {
+  const originalFetch = globalThis.fetch;
+  const download = "https://github.com/HereLiesAz/LeFauxPass/releases/download/3.0.2/app-release.apk";
+  let lookups = 0;
+  let answer = () => new Response(null, { status: 403 });
+  try {
+    globalThis.fetch = async () => { lookups += 1; return answer(); };
+    // A refused lookup (quota exhausted) is not kept: the next scan asks GitHub again.
+    assert.equal((await worker.fetch(new Request(ORIGIN + "/download/LeFauxPass"), {})).status, 503);
+    assert.equal((await worker.fetch(new Request(ORIGIN + "/download/LeFauxPass"), {})).status, 503);
+    assert.equal(lookups, 2);
+    answer = () => Response.json({ assets: [{ name: "app-release.apk", browser_download_url: download }] });
+    for (const path of ["/download/LeFauxPass", "/download/LeFauxPass", "/download/lefauxpass"]) {
+      const response = await worker.fetch(new Request(ORIGIN + path), {});
+      assert.equal(response.status, 302);
+      assert.equal(response.headers.get("Location"), download);
+      // The redirect itself stays uncached; only GitHub's answer is reused.
+      assert.equal(response.headers.get("Cache-Control"), "no-store");
+    }
+    assert.equal(lookups, 3, "one GitHub lookup serves every scan within the minute, whatever the casing");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("APK sharing shares a release lookup across isolates through the Cache API", async () => {
+  const originalFetch = globalThis.fetch;
+  const hadCaches = "caches" in globalThis;
+  const originalCaches = globalThis.caches;
+  const stored = new Map();
+  const download = "https://github.com/HereLiesAz/LeFauxPass/releases/download/3.0.2/app-release.apk";
+  let lookups = 0;
+  try {
+    globalThis.caches = { default: {
+      async match(request) { return stored.get(request.url)?.clone(); },
+      async put(request, response) { stored.set(request.url, response); },
+    } };
+    globalThis.fetch = async () => {
+      lookups += 1;
+      return Response.json({ assets: [{ name: "app-release.apk", browser_download_url: download }], body: "x".repeat(1000) });
+    };
+    assert.equal((await worker.fetch(new Request(ORIGIN + "/download/LeFauxPass"), {})).status, 302);
+    assert.equal(stored.size, 1);
+    const [entry] = stored.values();
+    assert.equal(entry.headers.get("Cache-Control"), `max-age=${RELEASE_LOOKUP_TTL_SECONDS}`);
+    assert.equal((await entry.clone().json()).body, undefined, "only the fields the route reads are cached");
+    forgetReleaseLookups(); // another isolate: no memo, same colo cache
+    const response = await worker.fetch(new Request(ORIGIN + "/download/LeFauxPass"), {});
+    assert.equal(response.status, 302);
+    assert.equal(response.headers.get("Location"), download);
+    assert.equal(lookups, 1);
+    // A cache that throws is a miss, not a failed download.
+    forgetReleaseLookups();
+    globalThis.caches = { default: { async match() { throw new Error("cache down"); }, async put() { throw new Error("cache down"); } } };
+    assert.equal((await worker.fetch(new Request(ORIGIN + "/download/LeFauxPass"), {})).status, 302);
+    assert.equal(lookups, 2);
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (hadCaches) globalThis.caches = originalCaches; else delete globalThis.caches;
   }
 });
 
@@ -410,6 +481,7 @@ test("APK sharing rejects unavailable, prerelease and off-repository downloads",
       { assets: [] },
       { assets: [{ name: "app.apk", browser_download_url: "https://example.com/app.apk" }] },
     ]) {
+      forgetReleaseLookups();
       globalThis.fetch = async () => Response.json(body);
       const response = await worker.fetch(new Request(ORIGIN + "/download/LeFauxPass"), {});
       assert.equal(response.status, 404);
@@ -420,6 +492,7 @@ test("APK sharing rejects unavailable, prerelease and off-repository downloads",
     globalThis.fetch = async () => new Response(null, { status: 404 });
     assert.equal((await worker.fetch(new Request(ORIGIN + "/download/PrivateApp"), {})).status, 503);
     // A lookup that rejects (network failure) or times out is the same retryable 503, not a 500.
+    forgetReleaseLookups();
     globalThis.fetch = async () => { throw new TypeError("network down"); };
     assert.equal((await worker.fetch(new Request(ORIGIN + "/download/LeFauxPass"), {})).status, 503);
     globalThis.fetch = (_url, options) => new Promise((_resolve, reject) => {

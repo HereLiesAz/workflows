@@ -20,6 +20,7 @@ const MAX_PAGES_PROJECT_CHARS = 58;
 
 export const WEB_DEPLOY_WORKFLOW = "web-deploy.yml";
 export const WEB_DEPLOY_STATUS_CONTEXT = "ideaz/web-deploy";
+export const QUEUED_DESCRIPTION = "Queued for a central build.";
 
 /**
  * The Cloudflare Pages project name for a repository that has none yet: lowercase letters, digits
@@ -136,6 +137,23 @@ export async function receiveWebDeploy(request, { appApi, callerApi }) {
   await appApi(`/repos/${repository}/commits/${sha}`);
 
   const project = pagesProjectFor(repo.name, repo.id, await deployedProjects(appApi, repo, sha));
+
+  // Pending from the moment the request is accepted, not from when its run starts: web-deploy.yml
+  // keeps one pending run per repository, so a later request can replace this one before it ever
+  // starts (and the Worker's duplicate cancellation can stop a run that has). The run that
+  // supersedes it then finds this pending status in the new commit's history and closes it as
+  // superseded, so every accepted SHA ends with a terminal status.
+  try {
+    await appApi(`/repos/${repo.full_name}/statuses/${sha}`, "POST", {
+      state: "pending",
+      context: WEB_DEPLOY_STATUS_CONTEXT,
+      description: QUEUED_DESCRIPTION,
+      target_url: `https://github.com/${CENTRAL_REPOSITORY}/actions/workflows/${WEB_DEPLOY_WORKFLOW}`,
+    });
+  } catch (error) {
+    // The run sets its own pending status when it starts; only supersession reporting is lost.
+    console.error("Web deploy: could not set the queued status", error);
+  }
   await appApi(
     `/repos/${CENTRAL_REPOSITORY}/actions/workflows/${WEB_DEPLOY_WORKFLOW}/dispatches`,
     "POST",

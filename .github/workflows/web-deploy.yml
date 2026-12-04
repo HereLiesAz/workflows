@@ -19,7 +19,8 @@
 # private project's build still run on this public repository's Actions. The build job holds no deploy credential: it runs the project's own
 # install/build scripts, so it only produces an artifact, and the deploy job (which never runs
 # project code) publishes that artifact. Result: commit status `ideaz/web-deploy` on target_sha,
-# whose target_url is the site on success.
+# whose target_url is the site on success. A request this run supersedes (an earlier SHA in its
+# history whose run was replaced or cancelled) is closed with state error, "Superseded by <sha>".
 name: Web Deploy
 run-name: Web Deploy · repository ${{ inputs.target_repository_id }}
 on:
@@ -117,6 +118,35 @@ jobs:
           jq -n --arg context "$STATUS_CONTEXT" --arg target_url "$DETAILS_URL" \
             '{state:"pending",context:$context,description:"Building and publishing centrally.",target_url:$target_url}' \
             | gh api --method POST "repos/${TARGET_REPOSITORY}/statuses/${TARGET_SHA}" --input - >/dev/null
+      # One pending run per repository (the concurrency group below): a newer request replaces a
+      # queued one, and the Worker's duplicate cancellation can stop a started one, so neither ever
+      # reports. The Worker marks each request pending when it accepts it; this run closes every
+      # SHA in its own commit's recent history still pending as superseded by this one. Only
+      # ancestors: a request for an unrelated commit (another branch) is not closed here. Best
+      # effort: failing here never fails the deploy.
+      - name: Close superseded requests
+        env:
+          GH_TOKEN: ${{ secrets.GH_TOKEN }}
+        shell: bash
+        run: |
+          set -uo pipefail
+          close_superseded() {
+            local owner="${TARGET_REPOSITORY%%/*}" name="${TARGET_REPOSITORY#*/}" result old
+            result="$(gh api graphql \
+              -f query='query($owner: String!, $name: String!, $oid: GitObjectID!, $context: String!) {
+                repository(owner: $owner, name: $name) { object(oid: $oid) { ... on Commit {
+                  history(first: 50) { nodes { oid status { context(name: $context) { state } } } }
+                } } } }' \
+              -f owner="$owner" -f name="$name" -f oid="$TARGET_SHA" -f context="$STATUS_CONTEXT" 2>/dev/null)" || return 1
+            while IFS= read -r old; do
+              [[ "$old" =~ ^[0-9a-f]{40}$ && "$old" != "$TARGET_SHA" ]] || continue
+              echo "::add-mask::$old"
+              jq -n --arg context "$STATUS_CONTEXT" --arg description "Superseded by $TARGET_SHA" --arg target_url "$DETAILS_URL" \
+                '{state:"error",context:$context,description:$description,target_url:$target_url}' \
+                | gh api --method POST "repos/${TARGET_REPOSITORY}/statuses/${old}" --input - >/dev/null || return 1
+            done < <(jq -r '.data.repository.object.history.nodes[]? | select(.status.context.state == "PENDING") | .oid' <<<"$result")
+          }
+          close_superseded || echo "::warning::Could not close superseded web deploy requests"
 
   build:
     needs: central_check_start

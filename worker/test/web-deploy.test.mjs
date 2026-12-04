@@ -1,11 +1,16 @@
 // node --test worker/test/
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { execFileSync } from "node:child_process";
+import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import {
   isPagesProjectOf,
   pagesProjectFor,
   pagesProjectName,
   pagesSiteUrl,
+  QUEUED_DESCRIPTION,
   receiveWebDeploy,
   WEB_DEPLOY_STATUS_CONTEXT,
   WEB_DEPLOY_WORKFLOW,
@@ -43,6 +48,7 @@ function fakes({
         if (path === `/repos/${REPO.full_name}`) return app;
         if (path.startsWith(`/repos/${REPO.full_name}/commits/`)) return { sha: SHA };
         if (path.endsWith("/dispatches")) return null;
+        if (path.includes("/statuses/")) return {};
         if (path === "/graphql") {
           if (history instanceof Error) throw history;
           return { data: { repository: { object: { history: { nodes: history } } } } };
@@ -146,6 +152,34 @@ test("dispatches the central workflow for a pushed commit and names the status t
   assert.ok(!JSON.stringify(calls).includes("user-token"));
 });
 
+test("an accepted request is marked pending before its run is dispatched", async () => {
+  const { deps, calls } = fakes();
+  const response = await receiveWebDeploy(post({ repository: "HereLiesAz/my-site", sha: SHA }), deps);
+  assert.equal(response.status, 202);
+  const status = calls.findIndex((c) => c.path === `/repos/HereLiesAz/my-site/statuses/${SHA}`);
+  const dispatch = calls.findIndex((c) => c.path.endsWith("/dispatches"));
+  assert.ok(status >= 0 && status < dispatch, "pending is posted before the dispatch");
+  assert.equal(calls[status].method, "POST");
+  assert.deepEqual(calls[status].body, {
+    state: "pending",
+    context: WEB_DEPLOY_STATUS_CONTEXT,
+    description: QUEUED_DESCRIPTION,
+    target_url: `https://github.com/HereLiesAz/workflows/actions/workflows/${WEB_DEPLOY_WORKFLOW}`,
+  });
+});
+
+test("a failed queued status does not stop the dispatch", async () => {
+  const { deps, calls } = fakes();
+  const inner = deps.appApi;
+  deps.appApi = async (path, ...rest) => {
+    if (path.includes("/statuses/")) throw new Error("GitHub API failed (403)");
+    return inner(path, ...rest);
+  };
+  const response = await receiveWebDeploy(post({ repository: "HereLiesAz/my-site", sha: SHA }), deps);
+  assert.equal(response.status, 202);
+  assert.ok(calls.some((c) => c.path.endsWith("/dispatches")));
+});
+
 test("rejects a missing token, bad input and oversized bodies before calling GitHub", async () => {
   const { deps, calls, callerCalls } = fakes();
   assert.equal((await receiveWebDeploy(post({ repository: "HereLiesAz/my-site", sha: SHA }, ""), deps)).status, 401);
@@ -235,4 +269,59 @@ test("web-deploy.yml takes only opaque inputs and no free-form Pages project", a
   // rename does not create a new site.
   assert.ok(text.includes("/pages/projects?page="), "the deploy lists the account's Pages projects");
   assert.ok(text.includes('"^ideaz(-[a-z0-9]+)*-" + suffix + "$"'), "same match as isPagesProjectOf");
+});
+
+function workflowStep(text, name) {
+  const lines = text.split("\n");
+  const start = lines.findIndex((line) => line.trim() === `- name: ${name}`);
+  assert.ok(start >= 0, `step ${name}`);
+  const run = lines.findIndex((line, i) => i > start && line.trim() === "run: |");
+  const indent = lines[run + 1].match(/^ */)[0].length;
+  const body = [];
+  for (let i = run + 1; i < lines.length; i++) {
+    if (lines[i].trim() && lines[i].match(/^ */)[0].length < indent) break;
+    body.push(lines[i].slice(indent));
+  }
+  return body.join("\n");
+}
+
+test("a starting run closes still-pending requests in its history as superseded", () => {
+  const text = readFileSync(new URL("../../.github/workflows/web-deploy.yml", import.meta.url), "utf8");
+  const script = workflowStep(text, "Close superseded requests");
+  const dir = mkdtempSync(join(tmpdir(), "web-deploy-"));
+  const current = "c".repeat(40);
+  const queued = "b".repeat(40);
+  const done = "d".repeat(40);
+  const nodes = [
+    { oid: current, status: { context: { state: "PENDING" } } },
+    { oid: queued, status: { context: { state: "PENDING" } } },
+    { oid: done, status: { context: { state: "SUCCESS" } } },
+    { oid: "e".repeat(40), status: null },
+  ];
+  writeFileSync(join(dir, "graphql.json"), JSON.stringify({ data: { repository: { object: { history: { nodes } } } } }));
+  // A fake gh: answers the history query, records every status it is asked to post.
+  writeFileSync(join(dir, "gh"), `#!/usr/bin/env bash
+if [[ "$2" == graphql ]]; then cat "${dir}/graphql.json"; exit 0; fi
+{ echo "$*"; cat; echo; } >> "${dir}/posts"
+`);
+  chmodSync(join(dir, "gh"), 0o755);
+  writeFileSync(join(dir, "posts"), "");
+  execFileSync("bash", ["-c", script], {
+    env: {
+      PATH: `${dir}:${process.env.PATH}`,
+      TARGET_REPOSITORY: "HereLiesAz/my-site",
+      TARGET_SHA: current,
+      STATUS_CONTEXT: WEB_DEPLOY_STATUS_CONTEXT,
+      DETAILS_URL: "https://github.com/HereLiesAz/workflows/actions/runs/9",
+    },
+  });
+  const posts = readFileSync(join(dir, "posts"), "utf8").trim();
+  const [command, ...payload] = posts.split("\n");
+  assert.equal(command, `api --method POST repos/HereLiesAz/my-site/statuses/${queued} --input -`, posts);
+  assert.deepEqual(JSON.parse(payload.join("\n")), {
+    state: "error",
+    context: WEB_DEPLOY_STATUS_CONTEXT,
+    description: `Superseded by ${current}`,
+    target_url: "https://github.com/HereLiesAz/workflows/actions/runs/9",
+  });
 });

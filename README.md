@@ -135,6 +135,15 @@ web-deploy.yml (workflow_dispatch here)
 commit status `ideaz/web-deploy` on the pushed SHA (target_url = the site), which IDEaz polls
 ~~~
 
+- Every accepted request has a status from the start: the Worker sets `ideaz/web-deploy` to
+  `pending` ("Queued for a central build.") on the SHA before it dispatches. The workflow keeps one
+  pending run per repository, so a third request replaces the second before it starts (and the
+  Worker's duplicate cancellation can stop a started one); the run that does start closes every SHA
+  in its commit's last 50 ancestors still `pending` as `error`, "Superseded by <newer sha>". A
+  superseded request for a commit outside that history (another branch) is not closed. The App
+  needs Commit statuses read and write on the repository; without them the route still dispatches,
+  but neither the queued status nor `site_url`'s rename lookup is available.
+
 - The route answers `202 {ok, repository, sha, status_context, site_url}`; `site_url` is known
   before the build finishes because the Pages project name is derived from the repository
   (`pagesProjectName`: `ideaz-<slug>-<repository id in base 36>`). The workflow re-derives the

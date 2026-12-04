@@ -122,7 +122,8 @@ IDEaz: write .gitignore → commit → push to the project's own private reposit
    └─ POST /web-deploy {repository, sha}   Authorization: Bearer <the user's GitHub token>
           ▼
 Worker · worker/src/web-deploy.js
-   checks the token can push to the repository (one read, never stored or forwarded),
+   checks the token itself can write to the repository (a read, then a write probe that
+   cannot succeed; never stored or forwarded),
    that the repository is owned by HereLiesAz and reachable by the App, and that the commit exists
           ▼
 web-deploy.yml (workflow_dispatch here)
@@ -144,8 +145,14 @@ commit status `ideaz/web-deploy` on the pushed SHA (target_url = the site), whic
 - Cloudflare Pages, not GitHub Pages: GitHub Pages cannot serve a private repository on a free
   plan, and publishing from the repository itself is what used to expose `.env` files and history.
   Only the build output leaves the runner.
-- The caller's GitHub token is sent to this Worker (over HTTPS, for the one permission read) before
-  an unowned repository is refused; it is never stored, logged or forwarded.
+- The caller's GitHub token is sent to this Worker (over HTTPS) and used for two calls: a read of
+  the repository and a write probe, `POST /repos/{owner}/{repo}/git/refs` for
+  `refs/ideaz-web-deploy/write-probe` at the all-zero SHA. The read's `permissions.push` is the
+  user's role, not the token's grant (a read-only fine-grained token of a user who can push still
+  reports `push: true`), so only the probe's `422` (the token passed GitHub's permission check and
+  reached validation) admits the request; `403`/`404` and anything else are refused. The probe can
+  never create a ref: no ref can point at a SHA that names no object, and the name is no branch or
+  tag. The token needs Contents: write. It is never stored, logged or forwarded.
 - Only repositories owned by HereLiesAz are served (the central credentials and App are the owner's);
   anyone else gets `403` and IDEaz says so. The App must be installed on the private repository.
 - This does not register or sync the repository; see the scope note in

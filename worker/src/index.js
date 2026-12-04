@@ -959,15 +959,18 @@ async function githubApi(env, path, method = "GET", body = undefined, allowEmpty
 }
 
 // GitHub as the caller of /web-deploy sees it. Returns the status instead of throwing, so the
-// route can tell a bad token from a repository the token cannot reach.
-async function callerGitHubApi(token, path) {
+// route can tell a bad token from a repository the token cannot reach (and read its write probe).
+async function callerGitHubApi(token, path, method = "GET", payload) {
   const response = await fetch(`https://api.github.com${path}`, {
+    method,
     headers: {
       "Accept": "application/vnd.github+json",
       "Authorization": `Bearer ${token}`,
       "User-Agent": "HereLiesAz-workflows-cloudflare-gateway",
       "X-GitHub-Api-Version": API_VERSION,
+      ...(payload === undefined ? {} : { "Content-Type": "application/json" }),
     },
+    ...(payload === undefined ? {} : { body: JSON.stringify(payload) }),
   });
   const body = response.ok ? await response.json() : null;
   return { status: response.status, body };

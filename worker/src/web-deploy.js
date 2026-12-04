@@ -8,8 +8,9 @@
 // commit without secrets, publishes the output directory to Cloudflare Pages with the central
 // credentials, and reports back as a commit status the app polls.
 //
-// The caller authenticates with its own GitHub token, which is used for exactly one read: the
-// repository as that token sees it, which must grant push. The token is never stored or forwarded.
+// The caller authenticates with its own GitHub token, which is used for two calls: a read of the
+// repository as that token sees it, and a write probe that proves the token itself may write to it
+// (see writeProbe below). The token is never stored or forwarded.
 
 const OWNER_LOGIN = "HereLiesAz";
 const OWNER_ID = "103241502";
@@ -41,12 +42,24 @@ export function pagesSiteUrl(project) {
   return `https://${project}.pages.dev`;
 }
 
+// A write that cannot succeed. `permissions.push` in GET /repos/{owner}/{repo} reports the user's
+// role on the repository, not what the token was granted: a fine-grained token with only
+// Metadata/Contents read still reports push: true for a user who can push. So the token is made to
+// attempt a write instead. GitHub checks the token's grant before it looks at the request, so a
+// token without Contents: write is refused with 403 (or 404), and one with it reaches validation
+// and gets 422, because the SHA names no object: a ref can never point at the all-zero SHA, so the
+// probe cannot create anything. The ref is also outside refs/heads and refs/tags, so even if it
+// could exist it would be no branch or tag and would trigger nothing.
+export const WRITE_PROBE_REF = "refs/ideaz-web-deploy/write-probe";
+export const WRITE_PROBE_SHA = "0".repeat(40);
+
 /**
  * POST /web-deploy {repository: "HereLiesAz/name", sha: "<40 hex>"}
  * Authorization: Bearer <the caller's GitHub token>
  *
  * appApi(path, method, body, allowEmpty) calls GitHub as this Worker's App and throws on failure.
- * callerApi(token, path) calls GitHub with the caller's token and returns {status, body}.
+ * callerApi(token, path, method, body) calls GitHub with the caller's token and returns
+ * {status, body}.
  */
 export async function receiveWebDeploy(request, { appApi, callerApi }) {
   const bearer = request.headers.get("Authorization") || "";
@@ -82,6 +95,16 @@ export async function receiveWebDeploy(request, { appApi, callerApi }) {
       ok: false,
       error: `Central web deploy serves only repositories owned by ${OWNER_LOGIN}`,
     }, 403);
+  }
+  // The user's role allows a push; now prove this token may write. Only 422 (the token reached
+  // validation) counts; anything else, including an unexpected success, fails closed.
+  const probe = await callerApi(match[1], `/repos/${repository}/git/refs`, "POST", {
+    ref: WRITE_PROBE_REF,
+    sha: WRITE_PROBE_SHA,
+  });
+  if (probe.status === 401) return json({ ok: false, error: "GitHub rejected the token" }, 401);
+  if (probe.status !== 422) {
+    return json({ ok: false, error: "The token cannot write to this repository (it needs Contents: write)" }, 403);
   }
 
   // The App's view: same repository, and the App can reach it to build it.

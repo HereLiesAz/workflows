@@ -7,6 +7,8 @@ import {
   receiveWebDeploy,
   WEB_DEPLOY_STATUS_CONTEXT,
   WEB_DEPLOY_WORKFLOW,
+  WRITE_PROBE_REF,
+  WRITE_PROBE_SHA,
 } from "../src/web-deploy.js";
 
 const SHA = "a".repeat(40);
@@ -22,7 +24,11 @@ function post(body, token = "user-token") {
 }
 
 /** GitHub as the App and as the caller, recording every call. */
-function fakes({ caller = { status: 200, body: { ...REPO, permissions: { push: true } } }, app = REPO } = {}) {
+function fakes({
+  caller = { status: 200, body: { ...REPO, permissions: { push: true } } },
+  probe = { status: 422, body: null },
+  app = REPO,
+} = {}) {
   const calls = [];
   const callerCalls = [];
   return {
@@ -36,9 +42,9 @@ function fakes({ caller = { status: 200, body: { ...REPO, permissions: { push: t
         if (path.endsWith("/dispatches")) return null;
         throw new Error(`unexpected App call ${path}`);
       },
-      callerApi: async (token, path) => {
-        callerCalls.push({ token, path });
-        return caller;
+      callerApi: async (token, path, method = "GET", body) => {
+        callerCalls.push(method === "GET" ? { token, path } : { token, path, method, body });
+        return method === "GET" ? caller : probe;
       },
     },
   };
@@ -67,7 +73,15 @@ test("dispatches the central workflow for a pushed commit and names the status t
     status_context: WEB_DEPLOY_STATUS_CONTEXT,
     site_url: pagesSiteUrl(project),
   });
-  assert.deepEqual(callerCalls, [{ token: "user-token", path: "/repos/HereLiesAz/my-site" }]);
+  assert.deepEqual(callerCalls, [
+    { token: "user-token", path: "/repos/HereLiesAz/my-site" },
+    {
+      token: "user-token",
+      path: "/repos/HereLiesAz/my-site/git/refs",
+      method: "POST",
+      body: { ref: WRITE_PROBE_REF, sha: WRITE_PROBE_SHA },
+    },
+  ]);
   const dispatch = calls.find((c) => c.method === "POST");
   assert.equal(dispatch.path, `/repos/HereLiesAz/workflows/actions/workflows/${WEB_DEPLOY_WORKFLOW}/dispatches`);
   assert.deepEqual(dispatch.body, {
@@ -103,6 +117,31 @@ test("refuses a token that cannot push, cannot see the repository, or is invalid
     const { deps, calls } = fakes({ caller });
     const response = await receiveWebDeploy(post({ repository: "HereLiesAz/my-site", sha: SHA }), deps);
     assert.equal(response.status, status);
+    assert.deepEqual(calls, [], "nothing is dispatched");
+  }
+});
+
+test("the write probe can never create a ref", () => {
+  // The all-zero SHA names no object, and the ref is neither a branch nor a tag.
+  assert.equal(WRITE_PROBE_SHA, "0".repeat(40));
+  assert.match(WRITE_PROBE_REF, /^refs\//);
+  assert.doesNotMatch(WRITE_PROBE_REF, /^refs\/(heads|tags)\//);
+});
+
+test("a token whose user can push but which cannot write itself is refused", async () => {
+  // GET /repos reports the user's role (push: true) even for a read-only fine-grained token; only
+  // the write probe's 422 proves the token's own grant. Everything else fails closed.
+  for (const [probe, status] of [
+    [{ status: 403, body: null }, 403],
+    [{ status: 404, body: null }, 403],
+    [{ status: 401, body: null }, 401],
+    [{ status: 201, body: {} }, 403],
+    [{ status: 409, body: null }, 403],
+    [{ status: 500, body: null }, 403],
+  ]) {
+    const { deps, calls } = fakes({ probe });
+    const response = await receiveWebDeploy(post({ repository: "HereLiesAz/my-site", sha: SHA }), deps);
+    assert.equal(response.status, status, `probe ${probe.status}`);
     assert.deepEqual(calls, [], "nothing is dispatched");
   }
 });

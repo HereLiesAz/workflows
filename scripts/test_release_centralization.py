@@ -942,4 +942,39 @@ with _mtemp.TemporaryDirectory() as _mdir:
     assert _mrun() == (0, {"version": "0.5.4", "tag": "0.5.4", "sha": _msha, "skip": "true"})
     (_mroot / "version.properties").write_text("version=0.5\n", encoding="utf-8")
     assert _mrun()[0] != 0
+# The final target status POST in a generated executor retries: three tries with
+# backoff, failing after the third (the pending status before it only warns).
+import os as _sos, subprocess as _ssub, tempfile as _stmp
+_finish_step = doc['jobs']['central_check_finish']['steps'][0]
+assert _finish_step['name'] == 'Complete target status', _finish_step
+with _stmp.TemporaryDirectory() as _sdir:
+    _sbin = Path(_sdir) / 'bin'
+    _sbin.mkdir()
+    _scount = Path(_sdir) / 'count'
+    _ssleeps = Path(_sdir) / 'sleeps'
+    (_sbin / 'gh').write_text(
+        '#!/bin/bash\n'
+        'cat >/dev/null\n'
+        'n=$(( $(cat "$COUNT" 2>/dev/null || echo 0) + 1 )); echo "$n" > "$COUNT"\n'
+        '[[ $n -gt $FAIL_TIMES ]] || { echo "HTTP 403: API rate limit exceeded" >&2; exit 1; }\n'
+        'echo "{}"\n',
+        encoding='utf-8',
+    )
+    (_sbin / 'sleep').write_text('#!/bin/bash\necho "$1" >> "$SLEEPS"\n', encoding='utf-8')
+    for _tool in ('gh', 'sleep'):
+        (_sbin / _tool).chmod(0o755)
+
+    def _status_run(fail_times: int) -> tuple[int, int, list[str]]:
+        for _f in (_scount, _ssleeps):
+            _f.unlink(missing_ok=True)
+        _env = dict(_sos.environ, PATH=f"{_sbin}:{_sos.environ['PATH']}", COUNT=str(_scount), SLEEPS=str(_ssleeps),
+                    FAIL_TIMES=str(fail_times), FAILED='false', STATUS_CONTEXT='ctx', DETAILS_URL='https://example.invalid/run',
+                    TARGET_REPOSITORY='HereLiesAz/fixture', TARGET_CHECK_SHA='0' * 40)
+        _proc = _ssub.run(['bash', '-c', _finish_step['run']], env=_env, capture_output=True, text=True)
+        _sl = _ssleeps.read_text().split() if _ssleeps.exists() else []
+        return _proc.returncode, int(_scount.read_text()), _sl
+
+    assert _status_run(0) == (0, 1, []), _status_run(0)
+    assert _status_run(2) == (0, 3, ['5', '10']), _status_run(2)
+    assert _status_run(3) == (1, 3, ['5', '10']), _status_run(3)
 print("Conveyance central release profile and resolve step ok")

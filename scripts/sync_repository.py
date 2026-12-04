@@ -404,7 +404,20 @@ else
   description="Central workflow completed successfully."
 fi
 payload="$(jq -n --arg state "$state" --arg context "$STATUS_CONTEXT" --arg description "$description" --arg target_url "$DETAILS_URL" '{state:$state,context:$context,description:$description,target_url:$target_url}')"
-gh api --method POST "repos/${TARGET_REPOSITORY}/statuses/${TARGET_CHECK_SHA}" --input - <<<"$payload"''',
+# The final status is what the target repository sees, so a rate-limited or
+# transient refusal is retried: three tries, 5 s then 10 s apart, failing after the third.
+attempt=1
+delay=5
+until output="$(gh api --method POST "repos/${TARGET_REPOSITORY}/statuses/${TARGET_CHECK_SHA}" --input - <<<"$payload" 2>&1)"; do
+  if [[ $attempt -ge 3 ]]; then
+    echo "::error::Could not post target status after $attempt tries: $output"
+    exit 1
+  fi
+  echo "::warning::Could not post target status (try $attempt of 3), retrying in ${delay}s: $output"
+  sleep "$delay"
+  attempt=$((attempt + 1))
+  delay=$((delay * 2))
+done''',
         }
     ]
 

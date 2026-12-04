@@ -258,6 +258,9 @@ jobs:
       - name: Regression-test the single Android versioning rule
         run: python scripts/test_android_version.py
 
+      - name: Regression-test caller-local pinned assets and Pages deploy
+        run: python scripts/test_pinned_assets_pages.py
+
       - name: Regression-test the Worker deploy's Wrangler build guard
         run: python scripts/test_wrangler_build_guard.py
 

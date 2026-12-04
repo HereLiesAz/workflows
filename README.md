@@ -227,6 +227,7 @@ four-part baseline; the shared families do not call it.
 - `sync-repository.yml` — manually scans and binds one target repository to the shared catalog.
 - `gateway.yml` — receives verified dispatches from the Worker and routes them to the registered shared workflow.
 - `web-deploy.yml` — dispatched by the Worker's `/web-deploy` route; builds one commit and publishes its output to Cloudflare Pages.
+- `pinned-asset-vendor.yml` and `pages-actions-deploy.yml` — caller-local reusable workflows a target calls from one admitted caller: vendor pinned binary assets as Git blobs, then build and deploy to the target's own GitHub Pages. See [Pinned assets and GitHub Pages](docs/PINNED_ASSETS_PAGES.md).
 - `validate-controller.yml` also redeploys the Worker (`wrangler deploy --config wrangler.jsonc`) on a push to `main` that changes Worker code, registry triggers or the routing generator. The deployment regenerates the detailed filters from that exact checkout.
 - `validate-controller.yml` — validates controller code and generated workflow behavior.
 - `ci-status-dashboard.yml` — renders the `ci-status` branch dashboard from what target CI reported.

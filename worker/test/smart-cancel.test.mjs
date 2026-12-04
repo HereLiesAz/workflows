@@ -151,3 +151,15 @@ test("an older queued duplicate beyond the newest 100 runs is still found and ca
   assert.deepEqual(result.cancelled, [{ id: 5, reason: "pending" }]);
   assert.ok(calls.some((p) => p.endsWith("/runs/5/force-cancel")));
 });
+
+test("central internal pull-request runs are duplicates only on the same branch", () => {
+  const validate = (branch, event = "pull_request") => ({ workflow_id: 9, event, head_branch: branch,
+    path: ".github/workflows/validate-controller.yml" });
+  const a = duplicateIdentity(central, validate("feature-a"), registered);
+  assert.equal(a, "12:9:pull_request:hereliesaz/workflows:feature-a");
+  assert.equal(duplicateIdentity(central, validate("feature-a"), registered), a);
+  assert.notEqual(duplicateIdentity(central, validate("feature-b"), registered), a);
+  assert.equal(duplicateIdentity(central, validate(""), registered), null);
+  // Pushes to main still collapse to the newest run.
+  assert.equal(duplicateIdentity(central, validate("main", "push"), registered), "12:9");
+});

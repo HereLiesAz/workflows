@@ -48,7 +48,9 @@ older run of the same workflow for the same event on the same branch, so concurr
 requests and `main` never cancel each other. A run without a head branch or event is left
 alone. Centralized multi-tenant workflows instead require recognizable repository+action run
 names; a repository or registry sync is keyed by its run-name, which names its target, so syncs
-of different repositories never cancel each other. Older duplicates are looked for in the newest
+of different repositories never cancel each other. This repository's own controller workflows
+collapse to their newest run, except a pull request's
+run, which supersedes only an older run for the same branch. Older duplicates are looked for in the newest
 100 runs and in every queued and in-progress run, so a busy workflow's older queued run is not
 missed. A title without a reliable origin is left alone. The central gateway
 envelopes carry distinct events and are excluded: cancelling one would silently

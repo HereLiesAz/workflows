@@ -42,8 +42,11 @@ durations (from `run_started_at` to `updated_at`). With at least three,
 it force-cancels only if elapsed runtime is **strictly less than half** their
 arithmetic mean. Without those data, it lets the running job finish.
 
-The worker matches workflows by immutable workflow ID and repository; centralized
-multi-tenant workflows additionally require recognizable repository+action run
+The worker matches a registered repository's local runs by immutable workflow ID,
+repository, event and head ref (head repository and branch): a run supersedes only an
+older run of the same workflow for the same event on the same branch, so concurrent pull
+requests and `main` never cancel each other. A run without a head branch or event is left
+alone. Centralized multi-tenant workflows instead require recognizable repository+action run
 names. A title without a reliable origin is left alone. The central gateway
 envelopes carry distinct events and are excluded: cancelling one would silently
 drop its unmatched event. Self-managed and private repositories without a

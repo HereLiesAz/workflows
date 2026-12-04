@@ -6,7 +6,7 @@ const repo = { id: 42, full_name: "HereLiesAz/demo" };
 const central = { id: 12, full_name: "HereLiesAz/workflows" };
 const stamp = (minutes) => new Date(Date.parse("2026-01-01T12:00:00Z") + minutes * 60_000).toISOString();
 const run = (id, status, elapsed = null, extra = {}) => ({
-  id, workflow_id: 14, status,
+  id, workflow_id: 14, status, event: "pull_request", head_branch: "feature",
   run_started_at: elapsed === null ? null : stamp(-elapsed),
   updated_at: stamp(0),
   ...extra,
@@ -14,10 +14,38 @@ const run = (id, status, elapsed = null, extra = {}) => ({
 const passed = (id, elapsed) => run(id, "completed", elapsed, { conclusion: "success" });
 const registered = [{ id: 42, repository: "HereLiesAz/demo" }, { id: 43, repository: "HereLiesAz/other" }];
 
-test("same local workflow across branches and commits is one action; other workflow is not", () => {
-  assert.equal(duplicateIdentity(repo, run(100, "queued"), registered), "42:14");
-  assert.notEqual(duplicateIdentity(repo, { workflow_id: 15 }, registered), "42:14");
-  assert.equal(duplicateIdentity(repo, { workflow_id: null }, registered), null);
+test("same local workflow, event and head ref across commits is one action", () => {
+  const a = duplicateIdentity(repo, run(100, "queued"), registered);
+  assert.equal(a, "42:14:pull_request:hereliesaz/demo:feature");
+  assert.equal(duplicateIdentity(repo, run(101, "queued"), registered), a);
+  assert.notEqual(duplicateIdentity(repo, run(100, "queued", null, { workflow_id: 15 }), registered), a);
+  assert.equal(duplicateIdentity(repo, { workflow_id: null, event: "push", head_branch: "main" }, registered), null);
+});
+
+test("other branches, events and fork heads are not duplicates; no ref is no identity", () => {
+  const a = duplicateIdentity(repo, run(100, "queued"), registered);
+  assert.notEqual(duplicateIdentity(repo, run(100, "queued", null, { head_branch: "other" }), registered), a);
+  assert.notEqual(duplicateIdentity(repo, run(100, "queued", null, { event: "push" }), registered), a);
+  assert.notEqual(duplicateIdentity(repo, run(100, "queued", null,
+    { head_repository: { full_name: "someone/demo" } }), registered), a);
+  assert.equal(duplicateIdentity(repo, run(100, "queued", null, { head_branch: null }), registered), null);
+  assert.equal(duplicateIdentity(repo, run(100, "queued", null, { event: undefined }), registered), null);
+});
+
+test("a new run never cancels another branch's queued or early running run", async () => {
+  const history = [
+    run(99, "queued", null, { head_branch: "other" }),
+    run(98, "in_progress", 1, { head_branch: "main", event: "push" }),
+    passed(90, 10), passed(89, 20), passed(88, 30),
+  ];
+  const calls = [];
+  const api = async (path) => {
+    calls.push(path);
+    return path.endsWith("?per_page=100") ? { workflow_runs: history } : null;
+  };
+  const result = await cancelOlderDuplicates(repo, run(100, "queued"), api, registered, Date.parse(stamp(0)));
+  assert.deepEqual(result.cancelled, []);
+  assert.equal(calls.filter((s) => s.includes("/force-cancel")).length, 0);
 });
 
 test("central runs preserve target repository, action, and ignore decorative SHA", () => {

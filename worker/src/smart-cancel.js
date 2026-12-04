@@ -19,7 +19,14 @@ export function duplicateIdentity(repository, run, registered = []) {
   if (!Number.isSafeInteger(id) || id <= 0 || !repository?.full_name ||
       !Number.isSafeInteger(Number(repository.id))) return null;
   if (String(repository.full_name).toLowerCase() !== CENTRAL) {
-    return `${repository.id}:${id}`;
+    // A run supersedes only an older run of the same workflow, for the same event, on the same
+    // head ref (repository and branch). Without the ref, a pull request's run cancelled
+    // every other branch's, and main's. No ref: no reliable identity, nothing is cancelled.
+    const branch = String(run.head_branch || "");
+    const event = String(run.event || "");
+    const head = String(run.head_repository?.full_name || repository.full_name).toLowerCase();
+    if (!branch || !event) return null;
+    return `${repository.id}:${id}:${event}:${head}:${branch}`;
   }
   const path = String(run.path || "");
   // The gateway carries distinct events. Dropping a queued event loses its dispatch.

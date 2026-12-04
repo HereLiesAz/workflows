@@ -6,7 +6,7 @@ const repo = { id: 42, full_name: "HereLiesAz/demo" };
 const central = { id: 12, full_name: "HereLiesAz/workflows" };
 const stamp = (minutes) => new Date(Date.parse("2026-01-01T12:00:00Z") + minutes * 60_000).toISOString();
 const run = (id, status, elapsed = null, extra = {}) => ({
-  id, workflow_id: 14, status,
+  id, workflow_id: 14, status, event: "pull_request", head_branch: "feature",
   run_started_at: elapsed === null ? null : stamp(-elapsed),
   updated_at: stamp(0),
   ...extra,
@@ -14,10 +14,38 @@ const run = (id, status, elapsed = null, extra = {}) => ({
 const passed = (id, elapsed) => run(id, "completed", elapsed, { conclusion: "success" });
 const registered = [{ id: 42, repository: "HereLiesAz/demo" }, { id: 43, repository: "HereLiesAz/other" }];
 
-test("same local workflow across branches and commits is one action; other workflow is not", () => {
-  assert.equal(duplicateIdentity(repo, run(100, "queued"), registered), "42:14");
-  assert.notEqual(duplicateIdentity(repo, { workflow_id: 15 }, registered), "42:14");
-  assert.equal(duplicateIdentity(repo, { workflow_id: null }, registered), null);
+test("same local workflow, event and head ref across commits is one action", () => {
+  const a = duplicateIdentity(repo, run(100, "queued"), registered);
+  assert.equal(a, "42:14:pull_request:hereliesaz/demo:feature");
+  assert.equal(duplicateIdentity(repo, run(101, "queued"), registered), a);
+  assert.notEqual(duplicateIdentity(repo, run(100, "queued", null, { workflow_id: 15 }), registered), a);
+  assert.equal(duplicateIdentity(repo, { workflow_id: null, event: "push", head_branch: "main" }, registered), null);
+});
+
+test("other branches, events and fork heads are not duplicates; no ref is no identity", () => {
+  const a = duplicateIdentity(repo, run(100, "queued"), registered);
+  assert.notEqual(duplicateIdentity(repo, run(100, "queued", null, { head_branch: "other" }), registered), a);
+  assert.notEqual(duplicateIdentity(repo, run(100, "queued", null, { event: "push" }), registered), a);
+  assert.notEqual(duplicateIdentity(repo, run(100, "queued", null,
+    { head_repository: { full_name: "someone/demo" } }), registered), a);
+  assert.equal(duplicateIdentity(repo, run(100, "queued", null, { head_branch: null }), registered), null);
+  assert.equal(duplicateIdentity(repo, run(100, "queued", null, { event: undefined }), registered), null);
+});
+
+test("a new run never cancels another branch's queued or early running run", async () => {
+  const history = [
+    run(99, "queued", null, { head_branch: "other" }),
+    run(98, "in_progress", 1, { head_branch: "main", event: "push" }),
+    passed(90, 10), passed(89, 20), passed(88, 30),
+  ];
+  const calls = [];
+  const api = async (path) => {
+    calls.push(path);
+    return path.endsWith("?per_page=100") ? { workflow_runs: history } : null;
+  };
+  const result = await cancelOlderDuplicates(repo, run(100, "queued"), api, registered, Date.parse(stamp(0)));
+  assert.deepEqual(result.cancelled, []);
+  assert.equal(calls.filter((s) => s.includes("/force-cancel")).length, 0);
 });
 
 test("central runs preserve target repository, action, and ignore decorative SHA", () => {
@@ -58,9 +86,9 @@ test("force-cancels pending, early running; preserves halfway, late and complete
     { id: 98, reason: "pending" },
     { id: 97, reason: "under-halfway" },
   ]);
-  assert.deepEqual(calls.slice(1).map((x) => x.path), [99, 98, 97].map((id) =>
+  assert.deepEqual(calls.filter((x) => x.path.includes("force-cancel")).map((x) => x.path), [99, 98, 97].map((id) =>
     `/repos/HereLiesAz/demo/actions/runs/${id}/force-cancel`));
-  assert.ok(calls.slice(1).every((x) => x.method === "POST"));
+  assert.ok(calls.filter((x) => x.path.includes("force-cancel")).every((x) => x.method === "POST"));
 });
 
 test("missing or unusable success history preserves running work but clears pending", async () => {
@@ -95,4 +123,31 @@ test("failed force-cancel is reported but does not block other duplicates", asyn
   const result = await cancelOlderDuplicates(repo, run(10, "queued"), api, registered);
   assert.deepEqual(result.cancelled, [{ id: 8, reason: "pending" }]);
   assert.equal(result.failures[0].id, 9);
+});
+
+test("syncs of different targets are not duplicates; the same target's are", () => {
+  const sync = { workflow_id: 14, path: ".github/workflows/sync-repository.yml" };
+  const a = duplicateIdentity(central, { ...sync, display_title: "sync · HereLiesAz/demo" }, registered);
+  assert.equal(a, duplicateIdentity(central, { ...sync, display_title: "sync · HereLiesAz/demo" }, registered));
+  assert.notEqual(a, duplicateIdentity(central, { ...sync, display_title: "sync · HereLiesAz/other" }, registered));
+  const reg = { workflow_id: 15, path: ".github/workflows/sync-registry-changes.yml" };
+  assert.notEqual(
+    duplicateIdentity(central, { ...reg, display_title: "registry-sync · HereLiesAz/demo" }, registered),
+    duplicateIdentity(central, { ...reg, display_title: "registry-sync · HereLiesAz/other" }, registered));
+  assert.equal(duplicateIdentity(central, { ...sync, display_title: "" }, registered), null);
+});
+
+test("an older queued duplicate beyond the newest 100 runs is still found and cancelled", async () => {
+  const newest = Array.from({ length: 100 }, (_, i) => run(1000 - i, "completed", 1, { conclusion: "failure" }));
+  const calls = [];
+  const api = async (path) => {
+    calls.push(path);
+    if (path.includes("status=queued")) return { workflow_runs: [run(5, "queued")] };
+    if (path.includes("status=in_progress")) throw Error("rate limited");
+    if (path.endsWith("?per_page=100")) return { workflow_runs: newest };
+    return null;
+  };
+  const result = await cancelOlderDuplicates(repo, run(1001, "queued"), api, registered, Date.parse(stamp(0)));
+  assert.deepEqual(result.cancelled, [{ id: 5, reason: "pending" }]);
+  assert.ok(calls.some((p) => p.endsWith("/runs/5/force-cancel")));
 });

@@ -651,6 +651,9 @@ jobs:
           KEYSTORE_PRIVATE: ${{ secrets.KEYSTORE_PRIVATE }}
           KEYSTORE_RSA: ${{ secrets.KEYSTORE_RSA }}
           KEYSTORE_CHAIN: ${{ secrets.KEYSTORE_CHAIN }}
+          # Some environments still hold the certificate chain under its pre-centralization name.
+          CHAIN: ${{ secrets.CHAIN }}
+          CHAIN_SECRET: ${{ fromJSON(inputs.purpose_profile_json).chain_secret || 'KEYSTORE_CHAIN' }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
@@ -665,9 +668,11 @@ jobs:
               ;;
             pem-chain)
               private_key="${KEYSTORE_PRIVATE:-$KEYSTORE_RSA}"
-              test -n "$private_key" && test -n "$KEYSTORE_CHAIN" || { echo "::error::KEYSTORE_PRIVATE/KEYSTORE_RSA and KEYSTORE_CHAIN are required" >&2; exit 1; }
+              # The profile's chain_secret names the chain; the other name is the fallback.
+              if [ "$CHAIN_SECRET" = CHAIN ]; then chain="${CHAIN:-$KEYSTORE_CHAIN}"; else chain="${KEYSTORE_CHAIN:-$CHAIN}"; fi
+              test -n "$private_key" && test -n "$chain" || { echo "::error::KEYSTORE_PRIVATE/KEYSTORE_RSA and KEYSTORE_CHAIN (or CHAIN) are required" >&2; exit 1; }
               printf '%s\n' "$private_key" > private-key.pem
-              printf '%s\n' "$KEYSTORE_CHAIN" > certificate-chain.crt
+              printf '%s\n' "$chain" > certificate-chain.crt
               openssl_args=(-export -in certificate-chain.crt -inkey private-key.pem -out keystore.p12 -name "$KEY_ALIAS" -passout pass:"$KEYSTORE_PASSWORD")
               if [ -n "$KEY_PASSWORD" ]; then openssl_args+=(-passin env:KEY_PASSWORD); fi
               # pem_legacy defaults true: the destination is always a legacy JKS keystore

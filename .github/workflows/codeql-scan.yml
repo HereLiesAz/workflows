@@ -290,14 +290,29 @@ jobs:
             echo "::error::No SARIF files produced in $SARIF_DIR"
             exit 1
           fi
-          for f in "${files[@]}"; do
-            # Deleted PR branches cannot accept SARIF; never attribute the
-            # findings to main or an unrelated surviving branch.
-            upload_ref="$TARGET_REF"
-            if ! gh api "repos/${TARGET_REPOSITORY}/git/ref/${TARGET_REF#refs/}" >/dev/null 2>&1; then
+          # Deleted PR branches cannot accept SARIF; never attribute the findings
+          # to main or an unrelated surviving branch. Only a confirmed 404 means
+          # the ref is gone: any other failure (5xx, auth, network) is retried
+          # and then fails the job, so a missing upload never reads as success.
+          ref_status=""
+          for attempt in 1 2 3; do
+            ref_status="$(gh api -i "repos/${TARGET_REPOSITORY}/git/ref/${TARGET_REF#refs/}" 2>/dev/null | head -n 1 | awk '{print $2}' || true)"
+            case "$ref_status" in 200|404) break ;; esac
+            [ "$attempt" -eq 3 ] || sleep $((attempt * 5))
+          done
+          case "$ref_status" in
+            200) ;;
+            404)
               echo "::warning::Target ref ${TARGET_REF} no longer exists; skipping stale SARIF."
               exit 0
-            fi
+              ;;
+            *)
+              echo "::error::Could not confirm target ref ${TARGET_REF} (HTTP ${ref_status:-no response}); not uploading SARIF."
+              exit 1
+              ;;
+          esac
+          for f in "${files[@]}"; do
+            upload_ref="$TARGET_REF"
             echo "Uploading $f to ${TARGET_REPOSITORY}@${TARGET_SHA} (${upload_ref})"
             sarif_b64="$(gzip -c "$f" | base64 -w0)"
             payload="$(jq -n \

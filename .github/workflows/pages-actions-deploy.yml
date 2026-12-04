@@ -1,0 +1,255 @@
+# workflow-policy: generalized-v1
+# workflow-purpose: Install, test and build a repository's static site at one commit, refuse an output over its size limit, and deploy only that output to the repository's own GitHub Pages through the Pages Actions source.
+#
+# Reusable (workflow_call) and caller-local: actions/deploy-pages publishes only to the repository the
+# run lives in, through its github-pages environment, so this runs in the calling repository and
+# refuses any other target. Admission is the caller's exact blob in REPOSITORY_REVIEWED_WORKFLOW_BLOBS
+# (scripts/sync_repository.py); see docs/PINNED_ASSETS_PAGES.md. For a central deploy that pushes a
+# Pages branch instead, use github-pages-deploy.yml.
+#
+#   policy_secret_preflight  caller identity: target == caller, owner, public, default branch,
+#                            target_ref a commit SHA
+#   build                    contents: read. Runs the repository's install, test and build commands
+#                            and checks the output (index.html, no symlinks or links, size <= max_bytes,
+#                            and max_bytes <= GitHub Pages' 1 GB limit). Uploads only output_directory.
+#   deploy                   pages: write, id-token: write. Runs no repository code; reports the site
+#                            URL and the size actually published.
+# No secret is used. The repository's Pages source must be "GitHub Actions" (Settings > Pages);
+# configure-pages does not create or switch it.
+name: GitHub Pages Actions deploy
+on:
+  workflow_call:
+    inputs:
+      target_repository:
+        description: Repository to publish; must be the calling repository.
+        required: true
+        type: string
+      target_ref:
+        description: Commit SHA to build (for example a vendoring job's output); '' builds the caller's commit.
+        required: false
+        type: string
+        default: ''
+      node_version:
+        description: Node set up for the commands ('' for none).
+        required: false
+        type: string
+        default: ''
+      python_version:
+        description: Python set up for the commands ('' for none).
+        required: false
+        type: string
+        default: ''
+      install_command:
+        description: Installs dependencies at the checkout root.
+        required: true
+        type: string
+      test_command:
+        description: Runs the repository's tests; a failure stops the deploy.
+        required: true
+        type: string
+      build_command:
+        description: Writes the site to output_directory.
+        required: true
+        type: string
+      output_directory:
+        description: Directory, relative to the root, that is published and nothing else.
+        required: true
+        type: string
+      max_bytes:
+        description: Largest site accepted, in bytes (at most 1000000000, GitHub Pages' limit).
+        required: true
+        type: number
+    outputs:
+      page_url:
+        description: URL of the deployed site.
+        value: ${{ jobs.deploy.outputs.page_url }}
+      site_bytes:
+        description: Size of the published output in bytes.
+        value: ${{ jobs.build.outputs.site_bytes }}
+  workflow_dispatch:
+    inputs:
+      target_repository:
+        description: Refused here; call this workflow from the target repository.
+        required: true
+        type: string
+      install_command:
+        required: true
+        type: string
+      test_command:
+        required: true
+        type: string
+      build_command:
+        required: true
+        type: string
+      output_directory:
+        required: true
+        type: string
+      max_bytes:
+        required: true
+        type: number
+
+permissions:
+  contents: read
+
+jobs:
+  policy_secret_preflight:
+    runs-on: ubuntu-latest
+    outputs:
+      ref: ${{ steps.identity.outputs.ref }}
+    steps:
+      - name: Validate caller, owner, branch and commit
+        id: identity
+        env:
+          TARGET: ${{ inputs.target_repository }}
+          TARGET_REF: ${{ inputs.target_ref }}
+          MAX_BYTES: ${{ inputs.max_bytes }}
+          CALLER_ID: ${{ github.event.repository.id }}
+          CALLER_OWNER_ID: ${{ github.event.repository.owner.id }}
+          CALLER_PRIVATE: ${{ github.event.repository.private }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "${TARGET,,}" == "${GITHUB_REPOSITORY,,}" && "$CALLER_ID" == "$GITHUB_REPOSITORY_ID" ]] \
+            || { echo "::error::Call this workflow from ${TARGET} itself; Pages deploys only to the repository it runs in."; exit 1; }
+          [[ "$CALLER_OWNER_ID" == "103241502" ]] || { echo "::error::Repository is not owned by HereLiesAz"; exit 1; }
+          [[ "$CALLER_PRIVATE" == "false" ]] || { echo "::error::Only public repositories are served"; exit 1; }
+          [[ -n "$DEFAULT_BRANCH" && "$GITHUB_REF" == "refs/heads/$DEFAULT_BRANCH" ]] \
+            || { echo "::error::Pages deploys only from the default branch ($DEFAULT_BRANCH), not $GITHUB_REF"; exit 1; }
+          [[ "$MAX_BYTES" =~ ^[0-9]+$ ]] && (( MAX_BYTES > 0 && MAX_BYTES <= 1000000000 )) \
+            || { echo "::error::max_bytes must be between 1 and 1000000000 (GitHub Pages' limit)"; exit 1; }
+          ref="${TARGET_REF:-$GITHUB_SHA}"
+          [[ "$ref" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::target_ref must be a full commit SHA"; exit 1; }
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: policy_secret_preflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    outputs:
+      site_bytes: ${{ steps.check.outputs.site_bytes }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.policy_secret_preflight.outputs.ref }}
+          persist-credentials: false
+
+      # A target_ref the default branch does not contain is not this repository's published history.
+      - name: Check the commit is on the default branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REF: ${{ needs.policy_secret_preflight.outputs.ref }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          # identical or ahead: the branch head is REF or descends from it.
+          status="$(gh api "repos/${GITHUB_REPOSITORY}/compare/${REF}...${GITHUB_REF_NAME}" --jq '.status')"
+          [[ "$status" == "identical" || "$status" == "ahead" ]] \
+            || { echo "::error::$REF is not on ${GITHUB_REF_NAME} (compare: $status)"; exit 1; }
+
+      - if: ${{ inputs.python_version != '' }}
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ inputs.python_version }}
+
+      - if: ${{ inputs.node_version != '' }}
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ inputs.node_version }}
+
+      - name: Install
+        env:
+          COMMAND: ${{ inputs.install_command }}
+        shell: bash
+        run: bash --noprofile --norc -euo pipefail -c "$COMMAND"
+
+      - name: Test
+        env:
+          COMMAND: ${{ inputs.test_command }}
+        shell: bash
+        run: bash --noprofile --norc -euo pipefail -c "$COMMAND"
+
+      - name: Build
+        env:
+          COMMAND: ${{ inputs.build_command }}
+        shell: bash
+        run: bash --noprofile --norc -euo pipefail -c "$COMMAND"
+
+      - name: Check the site and its size
+        id: check
+        env:
+          SITE_DIR: ${{ inputs.output_directory }}
+          MAX_BYTES: ${{ inputs.max_bytes }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os
+          import re
+          import stat
+          from pathlib import Path
+
+          value = os.environ["SITE_DIR"]
+          parts = value.split("/")
+          if not all(re.fullmatch(r"[A-Za-z0-9_-][A-Za-z0-9_.-]*", p) for p in parts) or ".." in parts or parts[0] == ".git":
+              raise SystemExit(f"output_directory must be a plain relative path, got {value!r}")
+          site = Path(value)
+          for path in [site, *site.parents]:
+              if path != Path(".") and path.is_symlink():
+                  raise SystemExit(f"Symlink in the output path: {path}")
+          if not (site / "index.html").is_file():
+              raise SystemExit(f"{site} has no index.html")
+          limit = int(os.environ["MAX_BYTES"])
+          size = files = 0
+          for path in site.rglob("*"):
+              mode = os.lstat(path).st_mode
+              if stat.S_ISLNK(mode):
+                  raise SystemExit(f"Symlink in the site: {path}")
+              if stat.S_ISDIR(mode):
+                  continue
+              if not stat.S_ISREG(mode) or os.lstat(path).st_nlink > 1:
+                  raise SystemExit(f"Not a plain file: {path}")
+              # upload-pages-artifact leaves out dotfiles other than .well-known; they are not published.
+              if any(p.startswith(".") and p != ".well-known" for p in path.relative_to(site).parts):
+                  continue
+              size += os.lstat(path).st_size
+              files += 1
+          if not 0 < size <= limit:
+              raise SystemExit(f"The site is {size:,} bytes; the limit is {limit:,}")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              out.write(f"site_bytes={size}\n")
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
+              summary.write(f"Site: {files:,} files, {size:,} of {limit:,} bytes allowed.\n")
+          PY
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: ${{ inputs.output_directory }}
+          retention-days: 1
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    outputs:
+      page_url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/configure-pages@v6
+      - id: deployment
+        uses: actions/deploy-pages@v5
+      - name: Report the deployment
+        env:
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+          SITE_BYTES: ${{ needs.build.outputs.site_bytes }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "Deployed ${SITE_BYTES} bytes to ${PAGE_URL}" | tee -a "$GITHUB_STEP_SUMMARY"

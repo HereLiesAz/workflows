@@ -1,0 +1,336 @@
+# workflow-policy: generalized-v1
+# workflow-purpose: Commit a repository's pinned, integrity-checked binary assets to its own default branch as ordinary Git blobs, once, from the repository's own vendoring command.
+#
+# Reusable (workflow_call) and caller-local: it runs in the calling repository's Actions context
+# with that repository's GITHUB_TOKEN and refuses any other target. Admission is the caller's exact
+# blob in REPOSITORY_REVIEWED_WORKFLOW_BLOBS (scripts/sync_repository.py); see
+# docs/PINNED_ASSETS_PAGES.md. A dispatch in HereLiesAz/workflows itself is refused by the
+# preflight (the target is not this repository); the dispatch trigger exists for the policy contract.
+#
+# Three jobs, so the target's code never runs next to a write credential:
+#   policy_secret_preflight  caller identity: target == caller, owner, public, default branch
+#   fetch                    contents: read. Runs vendor_command only when vendor_manifest is
+#                            absent, rejects any change outside vendor_path or to a tracked file,
+#                            symlinks, special files and oversized blobs, and hands the new files
+#                            on as an artifact. Never runs again once the manifest is committed,
+#                            so a pinned asset is never silently refreshed.
+#   commit                   contents: write. Runs no target code: re-checks the artifact, adds it
+#                            under vendor_path on the same commit and pushes without force.
+# No secret is used; the push is the caller's GITHUB_TOKEN, so it starts no other workflow and the
+# caller must chain the next job on the `sha` output.
+name: Pinned asset vendor
+on:
+  workflow_call:
+    inputs:
+      target_repository:
+        description: Repository the assets are committed to; must be the calling repository.
+        required: true
+        type: string
+      vendor_command:
+        description: The repository's own vendoring command, run at the checkout root.
+        required: true
+        type: string
+      vendor_path:
+        description: Directory, relative to the root, that the command writes and that is committed.
+        required: true
+        type: string
+      vendor_manifest:
+        description: File inside vendor_path whose presence means the assets are vendored.
+        required: true
+        type: string
+      commit_message:
+        description: Message of the vendoring commit.
+        required: true
+        type: string
+      python_version:
+        description: Python set up for the command ('' for none).
+        required: false
+        type: string
+        default: ''
+      node_version:
+        description: Node set up for the command ('' for none).
+        required: false
+        type: string
+        default: ''
+      max_blob_bytes:
+        description: Largest single file accepted (GitHub refuses 100 MiB and over).
+        required: false
+        type: number
+        default: 99000000
+      max_total_bytes:
+        description: Largest vendored tree accepted in one push (GitHub refuses pushes over 2 GiB).
+        required: false
+        type: number
+        default: 1900000000
+    outputs:
+      sha:
+        description: Commit to build from (the vendoring commit, or the caller's commit when nothing was vendored).
+        value: ${{ jobs.commit.outputs.sha }}
+      vendored:
+        description: "'true' when this run committed assets, 'false' when they were already vendored."
+        value: ${{ jobs.fetch.outputs.vendored }}
+  workflow_dispatch:
+    inputs:
+      target_repository:
+        description: Refused here; call this workflow from the target repository.
+        required: true
+        type: string
+      vendor_command:
+        required: true
+        type: string
+      vendor_path:
+        required: true
+        type: string
+      vendor_manifest:
+        required: true
+        type: string
+      commit_message:
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  policy_secret_preflight:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate caller, owner and default branch
+        env:
+          TARGET: ${{ inputs.target_repository }}
+          CALLER_ID: ${{ github.event.repository.id }}
+          CALLER_OWNER_ID: ${{ github.event.repository.owner.id }}
+          CALLER_PRIVATE: ${{ github.event.repository.private }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "${TARGET,,}" == "${GITHUB_REPOSITORY,,}" && "$CALLER_ID" == "$GITHUB_REPOSITORY_ID" ]] \
+            || { echo "::error::Call this workflow from ${TARGET} itself; it commits only to the repository it runs in."; exit 1; }
+          [[ "$CALLER_OWNER_ID" == "103241502" ]] || { echo "::error::Repository is not owned by HereLiesAz"; exit 1; }
+          [[ "$CALLER_PRIVATE" == "false" ]] || { echo "::error::Only public repositories are served"; exit 1; }
+          [[ -n "$DEFAULT_BRANCH" && "$GITHUB_REF" == "refs/heads/$DEFAULT_BRANCH" ]] \
+            || { echo "::error::Assets are vendored only from the default branch ($DEFAULT_BRANCH), not $GITHUB_REF"; exit 1; }
+          [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::No commit SHA"; exit 1; }
+
+  fetch:
+    needs: policy_secret_preflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    outputs:
+      vendored: ${{ steps.vendor.outputs.vendored }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Validate paths
+        env:
+          VENDOR_PATH: ${{ inputs.vendor_path }}
+          VENDOR_MANIFEST: ${{ inputs.vendor_manifest }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os
+          import re
+          from pathlib import PurePosixPath
+
+          segment = re.compile(r"[A-Za-z0-9_-][A-Za-z0-9_.-]*")
+          def relative(name):
+              value = os.environ[name]
+              parts = value.split("/")
+              if not value or not all(segment.fullmatch(p) for p in parts) or ".." in parts or parts[0] == ".git":
+                  raise SystemExit(f"{name} must be a plain relative path, got {value!r}")
+              return PurePosixPath(value)
+          directory, manifest = relative("VENDOR_PATH"), relative("VENDOR_MANIFEST")
+          if directory == manifest or directory not in manifest.parents:
+              raise SystemExit("vendor_manifest must be a file inside vendor_path")
+          PY
+
+      - if: ${{ inputs.python_version != '' }}
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ inputs.python_version }}
+
+      - if: ${{ inputs.node_version != '' }}
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ inputs.node_version }}
+
+      - name: Vendor missing assets
+        id: vendor
+        env:
+          VENDOR_COMMAND: ${{ inputs.vendor_command }}
+          VENDOR_PATH: ${{ inputs.vendor_path }}
+          VENDOR_MANIFEST: ${{ inputs.vendor_manifest }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if git ls-files --error-unmatch -- "$VENDOR_MANIFEST" >/dev/null 2>&1; then
+            echo "vendored=false" >> "$GITHUB_OUTPUT"
+            echo "Already vendored: \`$VENDOR_MANIFEST\` is committed at ${GITHUB_SHA}. Nothing was fetched or refreshed." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          bash --noprofile --norc -euo pipefail -c "$VENDOR_COMMAND"
+          [[ -f "$VENDOR_MANIFEST" && ! -L "$VENDOR_MANIFEST" ]] || { echo "::error::The vendor command did not write $VENDOR_MANIFEST"; exit 1; }
+          echo "vendored=true" >> "$GITHUB_OUTPUT"
+
+      - name: Check the new files and pack them
+        if: ${{ steps.vendor.outputs.vendored == 'true' }}
+        env:
+          VENDOR_PATH: ${{ inputs.vendor_path }}
+          MAX_BLOB_BYTES: ${{ inputs.max_blob_bytes }}
+          MAX_TOTAL_BYTES: ${{ inputs.max_total_bytes }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Tracked files must be untouched (nothing is refreshed); new files only under vendor_path.
+          tracked="$(git status --porcelain=v1 --untracked-files=no)"
+          [[ -z "$tracked" ]] || { echo "::error::The vendor command changed tracked files:"; echo "$tracked"; exit 1; }
+          git ls-files --others --exclude-standard -z > "$RUNNER_TEMP/new-files"
+          git ls-files --others --ignored --exclude-standard -z -- "$VENDOR_PATH" > "$RUNNER_TEMP/ignored-files"
+          python3 - "$RUNNER_TEMP/new-files" "$RUNNER_TEMP/ignored-files" <<'PY'
+          import os
+          import stat
+          import sys
+          from pathlib import Path, PurePosixPath
+
+          directory = PurePosixPath(os.environ["VENDOR_PATH"])
+          max_blob, max_total = int(os.environ["MAX_BLOB_BYTES"]), int(os.environ["MAX_TOTAL_BYTES"])
+          names = [os.fsdecode(n) for n in Path(sys.argv[1]).read_bytes().split(b"\0") if n]
+          ignored = [os.fsdecode(n) for n in Path(sys.argv[2]).read_bytes().split(b"\0") if n]
+          if ignored:
+              raise SystemExit(f"Files under {directory} are ignored by .gitignore and would not be committed: {ignored[:5]}")
+          if not names:
+              raise SystemExit("The vendor command wrote no new files")
+          total = 0
+          for name in names:
+              path = PurePosixPath(name)
+              if directory not in path.parents:
+                  raise SystemExit(f"The vendor command wrote outside {directory}: {name}")
+              mode = os.lstat(name).st_mode
+              if not stat.S_ISREG(mode):
+                  raise SystemExit(f"Not a regular file: {name}")
+              size = os.lstat(name).st_size
+              if size > max_blob:
+                  raise SystemExit(f"{name} is {size:,} bytes; the largest Git blob accepted is {max_blob:,}")
+              total += size
+          if total > max_total:
+              raise SystemExit(f"The vendored tree is {total:,} bytes; at most {max_total:,} go in one push")
+          for root, dirs, files in os.walk(directory):
+              for entry in dirs + files:
+                  if os.path.islink(os.path.join(root, entry)):
+                      raise SystemExit(f"Symlink in the vendored tree: {os.path.join(root, entry)}")
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
+              summary.write(f"Vendored {len(names)} files, {total:,} bytes, under `{directory}`.\n")
+          PY
+          tar --create --file "$RUNNER_TEMP/vendor.tar" --null --files-from "$RUNNER_TEMP/new-files"
+
+      - if: ${{ steps.vendor.outputs.vendored == 'true' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pinned-assets
+          path: ${{ runner.temp }}/vendor.tar
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
+
+  commit:
+    needs: fetch
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    outputs:
+      sha: ${{ steps.result.outputs.sha }}
+    steps:
+      - if: ${{ needs.fetch.outputs.vendored == 'true' }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - if: ${{ needs.fetch.outputs.vendored == 'true' }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: pinned-assets
+          path: ${{ runner.temp }}/pinned-assets
+
+      # The archive was made by a job that ran the target's code, so it is checked again here
+      # before a single byte of it is written under a job that can push.
+      - name: Unpack and re-check the asset tree
+        if: ${{ needs.fetch.outputs.vendored == 'true' }}
+        env:
+          VENDOR_PATH: ${{ inputs.vendor_path }}
+          VENDOR_MANIFEST: ${{ inputs.vendor_manifest }}
+          MAX_BLOB_BYTES: ${{ inputs.max_blob_bytes }}
+          MAX_TOTAL_BYTES: ${{ inputs.max_total_bytes }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - "$RUNNER_TEMP/pinned-assets/vendor.tar" <<'PY'
+          import os
+          import sys
+          import tarfile
+          from pathlib import PurePosixPath
+
+          directory = PurePosixPath(os.environ["VENDOR_PATH"])
+          max_blob, max_total = int(os.environ["MAX_BLOB_BYTES"]), int(os.environ["MAX_TOTAL_BYTES"])
+          total = 0
+          with tarfile.open(sys.argv[1]) as archive:
+              members = archive.getmembers()
+              for member in members:
+                  path = PurePosixPath(member.name)
+                  if not member.isfile() or path.is_absolute() or ".." in path.parts or directory not in path.parents:
+                      raise SystemExit(f"Refused archive entry: {member.name}")
+                  if os.path.lexists(member.name):
+                      raise SystemExit(f"Would overwrite an existing path: {member.name}")
+                  if member.size > max_blob:
+                      raise SystemExit(f"{member.name} is {member.size:,} bytes; the largest Git blob accepted is {max_blob:,}")
+                  total += member.size
+              if total > max_total:
+                  raise SystemExit(f"The vendored tree is {total:,} bytes; at most {max_total:,} go in one push")
+              if os.environ["VENDOR_MANIFEST"] not in {m.name for m in members}:
+                  raise SystemExit("The archive has no vendor manifest")
+              archive.extractall(filter="data")
+          PY
+
+      - name: Commit and push without force
+        if: ${{ needs.fetch.outputs.vendored == 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VENDOR_PATH: ${{ inputs.vendor_path }}
+          COMMIT_MESSAGE: ${{ inputs.commit_message }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git add -- "$VENDOR_PATH"
+          staged="$(git diff --cached --name-only --no-renames --diff-filter=ACDMRTUXB)"
+          while IFS= read -r path; do
+            [[ -z "$path" || "$path" == "$VENDOR_PATH/"* ]] || { echo "::error::Refusing to commit a path outside $VENDOR_PATH: $path"; exit 1; }
+          done <<<"$staged"
+          [[ -z "$(git diff --cached --name-only --diff-filter=DMRT)" ]] || { echo "::error::Refusing to modify or delete committed files"; exit 1; }
+          [[ -n "$staged" ]] || { echo "::error::Nothing to commit"; exit 1; }
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit --quiet --no-verify -m "$COMMIT_MESSAGE"
+          auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          echo "::add-mask::$auth"
+          # Non-force: a default branch that moved since this run started rejects the push.
+          GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.extraheader GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth" \
+            git push --quiet origin "HEAD:${GITHUB_REF}"
+          echo "Committed $(git rev-parse HEAD) to ${GITHUB_REF#refs/heads/}." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Report the commit to build from
+        id: result
+        env:
+          VENDORED: ${{ needs.fetch.outputs.vendored }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$VENDORED" == "true" ]]; then sha="$(git rev-parse HEAD)"; else sha="$GITHUB_SHA"; fi
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::No commit to report"; exit 1; }
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"

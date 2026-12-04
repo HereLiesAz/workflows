@@ -256,6 +256,10 @@ export const EVENT_CONSUMERS = {
       {
         "path": ".github/workflows/multiplatform.yml",
         "name": "Build and Deploy"
+      },
+      {
+        "path": ".github/workflows/termux-proot-watch.yml",
+        "name": "Termux proot watch"
       }
     ]
   },

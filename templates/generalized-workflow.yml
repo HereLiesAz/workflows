@@ -19,6 +19,10 @@ on:
         description: owner/repository that requested the operation
         required: true
         type: string
+      target_repository_id:
+        description: immutable numeric id of target_repository, checked before any checkout
+        required: true
+        type: string
       target_sha:
         description: immutable source revision to operate on
         required: true
@@ -26,6 +30,10 @@ on:
 
 permissions:
   contents: read
+
+env:
+  TARGET_REPOSITORY: ${{ inputs.target_repository }}
+  TARGET_REPOSITORY_ID: ${{ inputs.target_repository_id }}
 
 jobs:
   policy_secret_preflight:
@@ -42,8 +50,25 @@ jobs:
             exit 1
           }
 
-  run:
+  # Anyone who can dispatch this workflow chooses target_repository. Prove it is the
+  # HereLiesAz-owned repository the caller named, by immutable id, before any of its code
+  # runs next to central secrets (the same gate the generated central workflows use).
+  validate_target:
     needs: policy_secret_preflight
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate immutable target identity
+        env:
+          GH_TOKEN: ${{ secrets.GH_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          repo_json="$(gh api "repos/${TARGET_REPOSITORY}")"
+          [[ "$(jq -r '.id' <<<"$repo_json")" == "$TARGET_REPOSITORY_ID" ]] || { echo "::error::Repository ID mismatch" >&2; exit 1; }
+          [[ "$(jq -r '.owner.id' <<<"$repo_json")" == "103241502" ]] || { echo "::error::Repository is not owned by HereLiesAz" >&2; exit 1; }
+
+  run:
+    needs: validate_target
     runs-on: ubuntu-latest
     steps:
       - name: Check out requested repository

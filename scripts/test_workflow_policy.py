@@ -17,12 +17,22 @@ PURPOSE_RE = re.compile(r"(?m)^# workflow-purpose:\s*(\S.*)$")
 REQUIRED_SECRET_RE = re.compile(
     r"(?m)^# required-secret:\s*([A-Z][A-Z0-9_]*)\s*\|\s*(\S.*)$"
 )
-SECRET_REFERENCE_RE = re.compile(r"secrets\.([A-Za-z_][A-Za-z0-9_]*)")
-HERELIESAZ_REPOSITORY_RE = re.compile(r"\bHereLiesAz/([A-Za-z0-9_.-]+)")
+# Both property-access forms GitHub accepts: secrets.NAME and secrets['NAME'] / secrets["NAME"].
+SECRET_REFERENCE_RE = re.compile(
+    r"secrets(?:\.([A-Za-z_][A-Za-z0-9_]*)|\[\s*(['\"])([A-Za-z_][A-Za-z0-9_]*)\2\s*\])"
+)
+# Any other index (secrets[inputs.name], secrets[format(...)]) names a secret this check cannot see.
+DYNAMIC_SECRET_REFERENCE_RE = re.compile(r"secrets\[\s*(?!['\"][A-Za-z_][A-Za-z0-9_]*['\"]\s*\])")
+# GitHub owner names are case-insensitive: hereliesaz/Repo names the same repository.
+HERELIESAZ_REPOSITORY_RE = re.compile(r"\bHereLiesAz/([A-Za-z0-9_.-]+)", re.IGNORECASE)
 HERELIESAZ_PACKAGE_RE = re.compile(
     r"\b(?:com|org|io)\.hereliesaz\.[A-Za-z0-9_.-]+",
     re.IGNORECASE,
 )
+
+
+def secret_references(text: str) -> set[str]:
+    return {match.group(1) or match.group(3) for match in SECRET_REFERENCE_RE.finditer(text)}
 
 
 def error(errors: list[str], path: Path, message: str) -> None:
@@ -97,7 +107,13 @@ def validate_new_workflow(
             error(errors, path, f"required secret {name} is declared more than once")
         declared[name] = purpose.strip()
 
-    referenced = set(SECRET_REFERENCE_RE.findall(text))
+    referenced = secret_references(text)
+    if DYNAMIC_SECRET_REFERENCE_RE.search(text):
+        error(
+            errors,
+            path,
+            "indexes secrets with a computed name; reference each secret by its literal name",
+        )
     undeclared = sorted(referenced - set(declared))
     if undeclared:
         error(
@@ -219,6 +235,40 @@ def validate_new_workflow(
                 "workflows with required secrets must define job 'policy_secret_preflight'",
             )
             return
+        # The preflight only protects work that waits for it: a job that can use a secret
+        # must depend on policy_secret_preflight, directly or through its other needs.
+        def needs_of(job: Any) -> list[str]:
+            value = job.get("needs") if isinstance(job, dict) else None
+            if isinstance(value, str):
+                return [value]
+            return [str(item) for item in value] if isinstance(value, list) else []
+
+        def waits_for_preflight(job_id: str, seen: frozenset[str] = frozenset()) -> bool:
+            if job_id in seen:
+                return False
+            direct = needs_of(jobs.get(job_id))
+            return "policy_secret_preflight" in direct or any(
+                waits_for_preflight(need, seen | {job_id}) for need in direct
+            )
+
+        workflow_env_uses_secrets = bool(
+            secret_references(json.dumps(doc.get("env") or {}, default=str))
+        )
+        for job_id, job in jobs.items():
+            if job_id == "policy_secret_preflight" or not isinstance(job, dict):
+                continue
+            consumes = (
+                workflow_env_uses_secrets
+                or bool(secret_references(json.dumps(job, default=str)))
+                or "secrets" in job
+            )
+            if consumes and not waits_for_preflight(str(job_id)):
+                error(
+                    errors,
+                    path,
+                    f"job {job_id!r} uses secrets but does not need policy_secret_preflight",
+                )
+
         env = preflight.get("env") or {}
         if not isinstance(env, dict):
             env = {}
@@ -300,6 +350,16 @@ def main() -> int:
         if path.is_file()
     }
 
+    # The catalog is the inventory authors reuse from, so every secret a central workflow
+    # already consumes must be in it, grandfathered workflows included.
+    for workflow_path in sorted(current):
+        text = (ROOT / workflow_path).read_text(encoding="utf-8")
+        for name in sorted(secret_references(text) - set(secret_catalog)):
+            errors.append(
+                f"{workflow_path}: uses secret {name}, which policy/workflow-policy.json's "
+                "secret_catalog does not list"
+            )
+
     policy_governed = current - grandfathered - generated_repository_workflows
     for workflow_path in sorted(policy_governed):
         path = ROOT / workflow_path
@@ -356,6 +416,51 @@ def validate_glee_contract() -> None:
     assert "steps.audit.outcome != 'success'" in failure["if"]
 
 
+def validate_rule_examples() -> None:
+    """The admission rules reject what they promise to reject, on synthetic workflows."""
+    header = (
+        "# workflow-policy: generalized-v1\n"
+        "# workflow-purpose: Example capability used only by this self-test.\n"
+        "# required-secret: GH_TOKEN | Central token used by the example operation.\n"
+    )
+    dispatch = (
+        "on:\n  workflow_dispatch:\n    inputs:\n"
+        "      target_repository:\n        required: true\n        type: string\n"
+    )
+    preflight = (
+        "  policy_secret_preflight:\n    runs-on: ubuntu-latest\n"
+        "    env:\n      REQUIRED_GH_TOKEN: ${{ secrets.GH_TOKEN }}\n"
+        "    steps:\n      - run: echo 'Missing required secret GH_TOKEN"
+        " Central token used by the example operation.'\n"
+    )
+
+    def errors_for(jobs: str, extra_header: str = "") -> list[str]:
+        errors: list[str] = []
+        text = header + extra_header + dispatch + "jobs:\n" + preflight + jobs
+        catalog = {"GH_TOKEN": {"purpose": "Central GitHub token."}}
+        validate_new_workflow(ROOT / "example.yml", text, catalog, errors)
+        return errors
+
+    def job(body: str, needs: str = "    needs: policy_secret_preflight\n") -> str:
+        return "  work:\n" + needs + "    runs-on: ubuntu-latest\n    steps:\n" + body
+
+    use_dot = "      - run: echo ok\n        env:\n          T: ${{ secrets.GH_TOKEN }}\n"
+    assert errors_for(job(use_dot)) == []
+    # A job that uses a secret without waiting for the preflight is refused, also via a chain.
+    assert any("does not need policy_secret_preflight" in e for e in errors_for(job(use_dot, needs="")))
+    chained = job("      - run: echo ok\n") + "  later:\n    needs: work\n    runs-on: ubuntu-latest\n" \
+        "    steps:\n      - run: echo ${{ secrets.GH_TOKEN }}\n"
+    assert errors_for(chained) == []
+    # The bracket form is a reference too: undeclared names in it are caught.
+    bracket = "      - run: echo ${{ secrets['DEPLOY_TOKEN'] }}\n"
+    assert any("DEPLOY_TOKEN" in e for e in errors_for(job(bracket)))
+    assert any("computed name" in e for e in errors_for(job("      - run: echo ${{ secrets[inputs.name] }}\n")))
+    # Owner names are case-insensitive.
+    lowercase_owner = "      - run: gh api repos/hereliesaz/SomeRepo\n"
+    assert any("SomeRepo" in e for e in errors_for(job(lowercase_owner)))
+
+
 if __name__ == "__main__":
     validate_glee_contract()
+    validate_rule_examples()
     raise SystemExit(main())

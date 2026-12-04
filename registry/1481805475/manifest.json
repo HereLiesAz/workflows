@@ -1,5 +1,5 @@
 {
-  "last_sync_at": "2026-12-04T08:52:04+00:00",
+  "last_sync_at": "2026-12-04T09:36:46+00:00",
   "repository": {
     "default_branch": "main",
     "full_name": "HereLiesAz/infinite-prompts",
@@ -8,7 +8,7 @@
     "owner_login": "HereLiesAz"
   },
   "schema": 2,
-  "worker_url_configured": true,
+  "worker_url_configured": false,
   "workflows": {
     ".github/workflows/ci.yml": {
       "ci": true,
@@ -18,7 +18,17 @@
       "required_secrets": [],
       "source_sha256": "3a4388cd521a0758f84818364aa219aa4278ed5bf2c3cc39672583abdc44308c",
       "status": "local",
-      "updated_at": "2026-12-04T08:52:03+00:00"
+      "updated_at": "2026-12-04T09:36:45+00:00"
+    },
+    ".github/workflows/pages.yml": {
+      "blockers": [
+        "'HereLiesAz/workflows/.github/workflows/pinned-asset-vendor.yml@950fc4876df08e887e44eaa2355dae852cabd2ef' declares workflow_call outputs"
+      ],
+      "name": "Pages",
+      "registry_source": "registry/1481805475/pages-80c02bfb.source.yml",
+      "source_sha256": "0b7f8c2b23b05c5eb8877f7abeccb6b0f914bb3a31750de5972f1280a61cb6fc",
+      "status": "local",
+      "updated_at": "2026-12-04T09:36:45+00:00"
     }
   }
 }

@@ -1,0 +1,41 @@
+# Reviewed caller of HereLiesAz/workflows' pinned-asset-vendor.yml and pages-actions-deploy.yml.
+# Admitted by its exact blob in HereLiesAz/workflows scripts/sync_repository.py; any edit needs a
+# new review and admission there first (docs/PINNED_ASSETS_PAGES.md in that repository).
+name: Pages
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  vendor:
+    uses: HereLiesAz/workflows/.github/workflows/pinned-asset-vendor.yml@950fc4876df08e887e44eaa2355dae852cabd2ef
+    permissions:
+      contents: write
+    with:
+      target_repository: ${{ github.repository }}
+      vendor_command: python scripts/model.py vendor
+      vendor_path: vendor/lfm3
+      vendor_manifest: vendor/lfm3/manifest.json
+      commit_message: Vendor pinned LFM3 WebGPU checkpoint
+      python_version: '3.12'
+  pages:
+    needs: vendor
+    uses: HereLiesAz/workflows/.github/workflows/pages-actions-deploy.yml@950fc4876df08e887e44eaa2355dae852cabd2ef
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    with:
+      target_repository: ${{ github.repository }}
+      target_ref: ${{ needs.vendor.outputs.sha }}
+      node_version: '22'
+      python_version: '3.12'
+      install_command: npm install --ignore-scripts --no-audit --no-fund
+      test_command: npm test
+      build_command: npm run build
+      output_directory: dist
+      max_bytes: 1000000000

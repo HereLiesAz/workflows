@@ -41,6 +41,11 @@ CONTROLLER = {
     # dispatched directly to a target-repository manifest entry.
     ".github/workflows/pr-labeler.yml",
     ".github/workflows/version-contract.yml",
+    # Caller-local workflow_call implementations: they run in the calling repository's own Actions
+    # context (its token, its github-pages environment), reached from a caller admitted by exact
+    # blob in sync_repository.REPOSITORY_REVIEWED_WORKFLOW_BLOBS (docs/PINNED_ASSETS_PAGES.md).
+    ".github/workflows/pinned-asset-vendor.yml",
+    ".github/workflows/pages-actions-deploy.yml",
 }
 OBSOLETE_RUNTIME = {
     ".github/workflows/emergency-concurrency-fix.yml",

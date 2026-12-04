@@ -840,6 +840,12 @@ REPOSITORY_REVIEWED_WORKFLOW_BLOBS = {
     "hereliesaz/lefauxpass": {
         ".github/workflows/deploy-pwa.yml": "e26d80137f9832021e5511d4c952d231b9ff74be",
     },
+    # Calls the caller-local pinned-asset-vendor.yml then pages-actions-deploy.yml: the vendoring
+    # commit and the Pages deploy both belong to the target's own token and environment. The
+    # reviewed text is docs/callers/infinite-prompts-pages.yml (scripts/test_pinned_assets_pages.py).
+    "hereliesaz/infinite-prompts": {
+        ".github/workflows/pages.yml": "925051fb45e28eaedce73c30a29beac3b15bb513",
+    },
     "hereliesaz/conveyance-bacterium": {
         ".github/workflows/ci.yml": "8b32d6357f4b1c826d7f9bcea208df7ea29b7a86",
     },

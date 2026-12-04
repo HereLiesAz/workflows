@@ -22,6 +22,8 @@ A new target-repository workflow file is rejected by repository synchronization 
 
 **Reviewed repository-bound workflows.** The controller can admit a reviewed workflow for a specific repository, path, and Git blob. When the workflow requires the target repository's own Actions environment, such as a GitHub Pages deployment, sync records it as local.
 
+A reusable implementation that must run in the target's own context is kept here and called from such an admitted caller; the reviewed caller text lives in `docs/callers/`. See [Pinned assets and GitHub Pages](PINNED_ASSETS_PAGES.md).
+
 A new workflow added to `.github/workflows/` in this repository must:
 
 1. declare `# workflow-policy: generalized-v1`;

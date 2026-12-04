@@ -155,13 +155,6 @@ jobs:
           set -euo pipefail
           [[ -n "${RELEASE_ASSETS_GLOB:-}" ]] || { echo "::error::release_assets_glob is required when release_tag is set"; exit 1; }
 
-          if ! gh api "repos/$TARGET_REPOSITORY/releases/tags/$RELEASE_TAG" >/tmp/release.json 2>/dev/null; then
-            args=(release create "$RELEASE_TAG" --repo "$TARGET_REPOSITORY" --target "$TARGET_SHA" --title "$RELEASE_TITLE" --notes "$RELEASE_NOTES")
-            [[ "$RELEASE_PRERELEASE" == "true" ]] && args+=(--prerelease)
-            gh "${args[@]}"
-            gh api "repos/$TARGET_REPOSITORY/releases/tags/$RELEASE_TAG" >/tmp/release.json
-          fi
-
           mapfile -t assets < <(python3 - <<'PY'
           import glob, os
           pattern = os.environ["RELEASE_ASSETS_GLOB"]
@@ -172,22 +165,57 @@ jobs:
           )
           [[ "${#assets[@]}" -gt 0 ]] || { echo "::error::No files matched $RELEASE_ASSETS_GLOB"; exit 1; }
 
+          # Only a 404 means the release does not exist yet; any other failure (auth, rate
+          # limit, server error) must not turn into a create attempt.
+          if gh api "repos/$TARGET_REPOSITORY/releases/tags/$RELEASE_TAG" >/tmp/release.json 2>/tmp/release.err; then
+            release_exists=true
+          elif grep -q 'HTTP 404' /tmp/release.err; then
+            release_exists=false
+            echo '{"assets":[]}' >/tmp/release.json
+          else
+            echo "::error::Could not look up release $RELEASE_TAG: $(cat /tmp/release.err)"
+            exit 1
+          fi
+
+          # Check every name against the release before changing anything, so a conflict never
+          # leaves part of a rejected output set in an immutable release.
+          declare -A seen=()
+          missing=()
           for path in "${assets[@]}"; do
             name="$(basename "$path")"
+            [[ -z "${seen[$name]:-}" ]] || { echo "::error::Two outputs would publish as $name: ${seen[$name]} and $path"; exit 1; }
+            seen[$name]="$path"
             digest="sha256:$(sha256sum "$path" | awk '{print $1}')"
             current_digest="$(jq -r --arg name "$name" '[.assets[] | select(.name == $name)][0].digest // empty' /tmp/release.json)"
             current_id="$(jq -r --arg name "$name" '[.assets[] | select(.name == $name)][0].id // empty' /tmp/release.json)"
-            if [[ -n "$current_id" ]]; then
-              if [[ "$current_digest" == "$digest" ]]; then
-                echo "Already published: $name ($digest)"
-                continue
-              fi
+            if [[ -z "$current_id" ]]; then
+              missing+=("$path")
+            elif [[ "$current_digest" == "$digest" ]]; then
+              echo "Already published: $name ($digest)"
+            else
               echo "::error::$RELEASE_TAG/$name already exists with digest '${current_digest:-unknown}', expected $digest. Release assets are immutable; bump release_tag."
               exit 1
             fi
+          done
+          [[ "${#missing[@]}" -gt 0 ]] || exit 0
 
-            gh release upload "$RELEASE_TAG" "$path" --repo "$TARGET_REPOSITORY"
-            gh api "repos/$TARGET_REPOSITORY/releases/tags/$RELEASE_TAG" >/tmp/release.json
+          if [[ "$release_exists" == "false" ]]; then
+            # Passing the files to create uploads them while the release is still a draft and
+            # publishes it after, which is the only order a repository with immutable releases
+            # accepts.
+            args=(release create "$RELEASE_TAG" "${missing[@]}" --repo "$TARGET_REPOSITORY" --target "$TARGET_SHA" --title "$RELEASE_TITLE" --notes "$RELEASE_NOTES")
+            [[ "$RELEASE_PRERELEASE" == "true" ]] && args+=(--prerelease)
+            gh "${args[@]}"
+          else
+            for path in "${missing[@]}"; do
+              gh release upload "$RELEASE_TAG" "$path" --repo "$TARGET_REPOSITORY"
+            done
+          fi
+
+          gh api "repos/$TARGET_REPOSITORY/releases/tags/$RELEASE_TAG" >/tmp/release.json
+          for path in "${missing[@]}"; do
+            name="$(basename "$path")"
+            digest="sha256:$(sha256sum "$path" | awk '{print $1}')"
             remote_digest="$(jq -r --arg name "$name" '[.assets[] | select(.name == $name)][0].digest // empty' /tmp/release.json)"
             if [[ -n "$remote_digest" && "$remote_digest" != "$digest" ]]; then
               echo "::error::Published digest mismatch for $name: $remote_digest != $digest"

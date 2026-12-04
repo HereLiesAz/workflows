@@ -215,9 +215,12 @@ The synchronizer blocks a workflow if it tries to use a repo-local script/action
 
 Dependencies that are part of a **shared workflow implementation** should live here alongside the shared workflow instead of being copied into every target repository.
 
-The same rule applies to cross-repository release policy. Shared release families use the reusable
-`four-part-version` and `patch-grouped-release` actions here rather than copying version/tag/release
-shell logic into target repositories.
+The same rule applies to cross-repository release policy. Shared release families publish through the
+reusable `patch-grouped-release` action here rather than copying tag/release shell logic into target
+repositories. Their versions come from the family itself: Android from `version-contract.yml` and
+`android-version`, multi-platform and artifact releases from the purpose profile's prepare or version
+command. `four-part-version` is the reusable derivation for workflows that read a checked-in
+four-part baseline; the shared families do not call it.
 
 ## Controller workflows
 

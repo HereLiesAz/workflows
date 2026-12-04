@@ -205,6 +205,8 @@ Current curated implementations are:
 - `.github/workflows/catalog-context-backup.yml`
 - `.github/workflows/catalog-clear-cache.yml`
 
+`.github/workflows/jules-scheduled-triage.yml` (Jules Scheduled Issue Triage) reports success once each Jules session has been started, not when it finishes: a session that Jules accepts and later fails or stalls still shows as a successful run. Waiting for every session would hold runners for each session's whole length, so check the issue or the session in Jules for the outcome.
+
 Per-repository source state and bindings are stored under `registry/<repository-id>/`. Equivalent behavior is bound to one purpose-level workflow; repository-specific executors are kept only when the behavior is genuinely unique or still awaiting semantic review.
 
 ## Repository-local scripts and actions

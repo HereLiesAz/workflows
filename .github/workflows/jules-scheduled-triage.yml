@@ -6,6 +6,13 @@
 # required-secret: JULES_API_KEY | Authenticates Jules sessions that triage issues in the target repository.
 # required-secret: GH_APP_ID | GitHub App that writes the Check Run mirroring this run onto the target commit.
 # required-secret: GH_PRIVATE_KEY | Private key of that GitHub App, used to mint its installation token.
+#
+# Success means every Jules session was STARTED, not that triage finished. Each matrix job
+# POSTs one session and ends; the session labels the issue later, asynchronously. A session
+# Jules accepts but that then fails, stalls or waits for feedback still reports success here.
+# This is deliberate: polling each session to COMPLETED (as jules-glee.yml does for its one
+# session) would hold up to three runners per scheduled run for the length of every session.
+# Look at the issue, or the session in Jules, to see the outcome.
 name: Jules Scheduled Issue Triage
 run-name: ${{ inputs.target_repository_name }} · Jules Scheduled Issue Triage
 
@@ -283,6 +290,8 @@ jobs:
               requirePlanApproval: false,
               automationMode: "AUTO_CREATE_PR"
             }')"
+          # The job succeeds once Jules accepts the session; it does not wait for the session
+          # to finish (see the header comment).
           # Creating a session is not idempotent: retry only what curl treats as transient
           # (connect timeouts, HTTP 408/429/5xx), never an error after the request may have
           # been accepted, which would start a second agent on the same issue.

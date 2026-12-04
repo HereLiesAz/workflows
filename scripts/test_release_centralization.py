@@ -234,6 +234,14 @@ assert 'Downloaded $downloaded_count of $legacy_asset_count assets' in multi_pla
 assert 'Source run SHA $run_sha does not match target SHA $TARGET_SHA' in multi_platform_release
 assert '--prerelease="$prerelease"' in multi_platform_release
 assert 'git tag -fa "$TAG"' in multi_platform_release  # retained only for explicit force_tag profiles
+# Body templates name $VERSION (Azphalt's does), so every step that renders one exports it.
+_mp_release_steps = {
+    step.get("name"): step
+    for step in load_yaml(multi_platform_release)["jobs"]["release"]["steps"]
+}
+for _name in ("Select release grouping policy", "Update rolling release alias"):
+    assert "envsubst" in _mp_release_steps[_name]["run"], _name
+    assert _mp_release_steps[_name]["env"]["VERSION"] == "${{ needs.prepare.outputs.version }}", _name
 
 
 

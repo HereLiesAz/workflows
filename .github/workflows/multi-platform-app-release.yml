@@ -529,6 +529,8 @@ jobs:
         env:
           TARGET_REPOSITORY_NAME: ${{ inputs.target_repository_name }}
           PREPARED_BUILD_SHA: ${{ needs.prepare.outputs.build_sha }}
+          # body_template and rolling_title may name $VERSION (Azphalt's does).
+          VERSION: ${{ needs.prepare.outputs.version }}
           GH_TOKEN: ${{ secrets.GH_TOKEN }}
         shell: bash
         run: |

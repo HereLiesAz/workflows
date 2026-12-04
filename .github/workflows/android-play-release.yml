@@ -957,6 +957,7 @@ jobs:
           mapping-file: ${{ env.MAPPING_FILE }}
 
       - name: Upload mapping.txt artifact
+        if: ${{ inputs.target_event_name != 'pull_request' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ inputs.target_repository_name }}-${{ env.EFFECTIVE_RELEASE_VERSION_NAME }}-mapping
@@ -964,6 +965,7 @@ jobs:
           if-no-files-found: error
 
       - name: Upload AAB artifact
+        if: ${{ inputs.target_event_name != 'pull_request' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ inputs.target_repository_name }}-release-aab

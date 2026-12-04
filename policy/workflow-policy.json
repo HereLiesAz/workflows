@@ -274,6 +274,48 @@
     },
     "GH_CLIENT_SECRET": {
       "purpose": "GitHub App OAuth client secret reserved for future user-authentication flows."
+    },
+    "OPENAI_API_KEY": {
+      "purpose": "Authenticates requests to the OpenAI API (live runtime verification of a hosted provider)."
+    },
+    "ANTHROPIC_API_KEY": {
+      "purpose": "Authenticates requests to the Anthropic API (live runtime verification of a hosted provider)."
+    },
+    "XAI_API_KEY": {
+      "purpose": "Authenticates requests to the xAI API (live runtime verification of a hosted provider)."
+    },
+    "KAGGLE_API_TOKEN": {
+      "purpose": "Kaggle API token (newer single-token form) used to submit kernels; KAGGLE_TOKEN is its fallback."
+    },
+    "KAGGLE_USERNAME": {
+      "purpose": "Kaggle account slug that owns submitted kernels and datasets, when it cannot be inferred from the token."
+    },
+    "KAGGLE_KEY": {
+      "purpose": "Legacy Kaggle API key, paired with KAGGLE_USERNAME, for accounts without a single API token."
+    },
+    "KAGGLE_JSON": {
+      "purpose": "Complete legacy kaggle.json credentials file content for the Kaggle CLI."
+    },
+    "KEYSTORE_SHA256": {
+      "purpose": "Expected SHA-256 fingerprint of the Android signing certificate, checked against the signed APK/AAB."
+    },
+    "KEYSTORE_SHA1": {
+      "purpose": "Expected SHA-1 fingerprint of the Android signing certificate, checked against the signed APK/AAB."
+    },
+    "KEYSTORE_OWNER": {
+      "purpose": "Expected owner (subject) of the Android signing certificate, checked against the signed APK/AAB."
+    },
+    "R2_ACCOUNT_ID": {
+      "purpose": "Cloudflare account id whose R2 endpoint holds the bucket a workflow reads."
+    },
+    "R2_ACCESS_ID": {
+      "purpose": "S3 access key id of an R2 API token used to read a bucket."
+    },
+    "R2_ACCESS_KEY": {
+      "purpose": "S3 secret access key of an R2 API token used to read a bucket."
+    },
+    "R2_TOKEN": {
+      "purpose": "Optional Cloudflare R2 API token value; the S3 access key pair is what reads the bucket."
     }
   }
 }

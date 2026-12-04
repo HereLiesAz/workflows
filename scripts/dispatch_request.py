@@ -377,10 +377,12 @@ def _event_trigger(
     changed_files: list[str] | None,
 ) -> str | None:
     on_value = source_doc.get("on")
+    # `on: pull_request` and `on: [push, pull_request]` mean the same as a mapping with empty
+    # specs, so they go through the same filters (the default pull_request activity set included).
     if isinstance(on_value, str):
-        return event_name if on_value == event_name else None
-    if isinstance(on_value, list):
-        return event_name if event_name in [str(item) for item in on_value] else None
+        on_value = {on_value: None}
+    elif isinstance(on_value, list):
+        on_value = {str(item): None for item in on_value}
     if not isinstance(on_value, dict):
         return None
 

@@ -252,9 +252,11 @@ test("APK sharing resolves the latest public release on every scan", async () =>
 test("APK sharing rejects unavailable, prerelease and off-repository downloads", async () => {
   const originalFetch = globalThis.fetch;
   try {
+    // Draft and prerelease fixtures carry an otherwise valid APK, so only their guard rejects them.
+    const valid = { name: "app-release.apk", browser_download_url: "https://github.com/HereLiesAz/LeFauxPass/releases/download/3.0.2/app-release.apk" };
     for (const body of [
-      { draft: true, assets: [] },
-      { prerelease: true, assets: [] },
+      { draft: true, assets: [valid] },
+      { prerelease: true, assets: [valid] },
       { assets: [] },
       { assets: [{ name: "app.apk", browser_download_url: "https://example.com/app.apk" }] },
     ]) {
@@ -267,6 +269,39 @@ test("APK sharing rejects unavailable, prerelease and off-repository downloads",
     }
     globalThis.fetch = async () => new Response(null, { status: 404 });
     assert.equal((await worker.fetch(new Request(ORIGIN + "/download/PrivateApp"), {})).status, 503);
+    // A lookup that rejects (network failure) or times out is the same retryable 503, not a 500.
+    globalThis.fetch = async () => { throw new TypeError("network down"); };
+    assert.equal((await worker.fetch(new Request(ORIGIN + "/download/LeFauxPass"), {})).status, 503);
+    globalThis.fetch = (_url, options) => new Promise((_resolve, reject) => {
+      assert.ok(options.signal instanceof AbortSignal, "the lookup has a deadline");
+      options.signal.addEventListener("abort", () => reject(options.signal.reason));
+      queueMicrotask(() => options.signal.dispatchEvent(new Event("abort")));
+    });
+    const stalled = await Promise.race([
+      worker.fetch(new Request(ORIGIN + "/download/LeFauxPass"), {}),
+      new Promise((resolve) => setTimeout(() => resolve(null), 2000)),
+    ]);
+    assert.notEqual(stalled, null);
+    assert.equal(stalled.status, 503);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("APK sharing accepts GitHub's canonical casing and picks the newest of tied uploads", async () => {
+  const originalFetch = globalThis.fetch;
+  try {
+    const base = "https://github.com/HereLiesAz/LeFauxPass/releases/download/3.0.2";
+    globalThis.fetch = async (url) => {
+      assert.equal(url, "https://api.github.com/repos/HereLiesAz/lefauxpass/releases/latest");
+      return Response.json({ assets: [
+        { id: 11, name: "LeFauxPass-3.0.2.1.apk", created_at: "2026-02-01T00:00:00Z", browser_download_url: `${base}/LeFauxPass-3.0.2.1.apk` },
+        { id: 12, name: "LeFauxPass-3.0.2.2.apk", created_at: "2026-02-01T00:00:00Z", browser_download_url: `${base}/LeFauxPass-3.0.2.2.apk` },
+      ] });
+    };
+    const response = await worker.fetch(new Request(ORIGIN + "/download/lefauxpass"), {});
+    assert.equal(response.status, 302);
+    assert.equal(response.headers.get("Location"), `${base}/LeFauxPass-3.0.2.2.apk`);
   } finally {
     globalThis.fetch = originalFetch;
   }

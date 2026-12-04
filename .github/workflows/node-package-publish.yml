@@ -292,7 +292,12 @@ jobs:
                 # unpublished version. Do not turn that into a false failure.
                 # Compare each publishable workspace version with the registry;
                 # only a missing version justifies invoking the publish command.
+                # A version the staged fallback published under its staging tag but never
+                # promoted (an interrupted earlier run) exists in the registry too, so it is
+                # also checked: still on the staging tag and not on latest means promote.
+                staging_tag="$(jq -r '.fallback_staging_tag // "staging"' <<<"$PROFILE_JSON")"
                 unpublished=false
+                unpromoted=false
                 while IFS= read -r manifest; do
                   pkg="$(jq -r '.name // empty' "$manifest")"
                   version="$(jq -r '.version // empty' "$manifest")"
@@ -302,8 +307,20 @@ jobs:
                     unpublished=true
                     break
                   fi
+                  tags="$(npm view "$pkg" dist-tags --registry=https://registry.npmjs.org --json 2>/dev/null || echo '{}')"
+                  if jq -e --arg v "$version" --arg s "$staging_tag" '.[$s] == $v and .latest != $v' <<<"$tags" >/dev/null 2>&1; then
+                    unpromoted=true
+                  fi
                 done < <(find packages -mindepth 2 -maxdepth 3 -name package.json -not -path '*/node_modules/*' 2>/dev/null)
                 if [[ "$unpublished" == false ]]; then
+                  promote="$(jq -r '.fallback_promote // true' <<<"$PROFILE_JSON")"
+                  promote_script="$(jq -r '.fallback_promote_script // empty' <<<"$PROFILE_JSON")"
+                  if [[ "$unpromoted" == true && "$promote" == true && -n "$promote_script" ]]; then
+                    echo "::warning::Every version is published, but some are still only on the '$staging_tag' tag; finishing the interrupted promotion."
+                    export PUBLISH_TAG="$staging_tag"
+                    bash "$promote_script"
+                    exit 0
+                  fi
                   echo "::notice::No unpublished workspace package versions; nothing to publish."
                   exit 0
                 fi

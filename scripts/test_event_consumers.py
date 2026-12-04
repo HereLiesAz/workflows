@@ -107,6 +107,16 @@ audit = YAML(typ="safe").load(sources["a.yml"])
 assert _event_trigger(audit, "pull_request", {"action": "opened"}, None) == "pull_request_target"
 assert _event_trigger(audit, "pull_request", {"action": "synchronize"}, None) is None
 
+# Shorthand triggers get the same default pull_request activity filter as the mapping form.
+for shorthand in ("pull_request", ["push", "pull_request"]):
+    doc = {"on": shorthand}
+    assert _event_trigger(doc, "pull_request", {"action": "opened"}, None) == "pull_request"
+    assert _event_trigger(doc, "pull_request", {"action": "synchronize"}, None) == "pull_request"
+    assert _event_trigger(doc, "pull_request", {"action": "labeled"}, None) is None
+    assert _event_trigger(doc, "pull_request", {"action": "edited"}, None) is None
+assert _event_trigger({"on": ["push", "pull_request"]}, "push", {"ref": "refs/heads/main"}, None) == "push"
+assert _event_trigger({"on": "push"}, "pull_request", {"action": "opened"}, None) is None
+
 # 4. A repository sync replaces only its own row, and retries on a concurrent-write conflict.
 import sync_repository
 from sync_repository_catalog import ApiError

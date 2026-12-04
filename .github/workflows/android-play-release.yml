@@ -303,8 +303,9 @@ jobs:
           path: ${{ fromJSON(inputs.purpose_profile_json).shared_cache_path }}
           key: ${{ fromJSON(inputs.purpose_profile_json).shared_cache_key }}
 
+      # The dependency only feeds the cached build; an exact cache hit needs no clone.
       - name: Check out optional build dependency
-        if: ${{ fromJSON(inputs.purpose_profile_json).extra_checkout_repository != null && fromJSON(inputs.purpose_profile_json).extra_checkout_repository != '' }}
+        if: ${{ fromJSON(inputs.purpose_profile_json).extra_checkout_repository != null && fromJSON(inputs.purpose_profile_json).extra_checkout_repository != '' && steps.profile-cache.outputs.cache-hit != 'true' }}
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ${{ fromJSON(inputs.purpose_profile_json).extra_checkout_repository }}
@@ -651,6 +652,9 @@ jobs:
           KEYSTORE_PRIVATE: ${{ secrets.KEYSTORE_PRIVATE }}
           KEYSTORE_RSA: ${{ secrets.KEYSTORE_RSA }}
           KEYSTORE_CHAIN: ${{ secrets.KEYSTORE_CHAIN }}
+          # Some environments still hold the certificate chain under its pre-centralization name.
+          CHAIN: ${{ secrets.CHAIN }}
+          CHAIN_SECRET: ${{ fromJSON(inputs.purpose_profile_json).chain_secret || 'KEYSTORE_CHAIN' }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
@@ -665,9 +669,11 @@ jobs:
               ;;
             pem-chain)
               private_key="${KEYSTORE_PRIVATE:-$KEYSTORE_RSA}"
-              test -n "$private_key" && test -n "$KEYSTORE_CHAIN" || { echo "::error::KEYSTORE_PRIVATE/KEYSTORE_RSA and KEYSTORE_CHAIN are required" >&2; exit 1; }
+              # The profile's chain_secret names the chain; the other name is the fallback.
+              if [ "$CHAIN_SECRET" = CHAIN ]; then chain="${CHAIN:-$KEYSTORE_CHAIN}"; else chain="${KEYSTORE_CHAIN:-$CHAIN}"; fi
+              test -n "$private_key" && test -n "$chain" || { echo "::error::KEYSTORE_PRIVATE/KEYSTORE_RSA and KEYSTORE_CHAIN (or CHAIN) are required" >&2; exit 1; }
               printf '%s\n' "$private_key" > private-key.pem
-              printf '%s\n' "$KEYSTORE_CHAIN" > certificate-chain.crt
+              printf '%s\n' "$chain" > certificate-chain.crt
               openssl_args=(-export -in certificate-chain.crt -inkey private-key.pem -out keystore.p12 -name "$KEY_ALIAS" -passout pass:"$KEYSTORE_PASSWORD")
               if [ -n "$KEY_PASSWORD" ]; then openssl_args+=(-passin env:KEY_PASSWORD); fi
               # pem_legacy defaults true: the destination is always a legacy JKS keystore
@@ -952,6 +958,7 @@ jobs:
           mapping-file: ${{ env.MAPPING_FILE }}
 
       - name: Upload mapping.txt artifact
+        if: ${{ inputs.target_event_name != 'pull_request' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ inputs.target_repository_name }}-${{ env.EFFECTIVE_RELEASE_VERSION_NAME }}-mapping
@@ -959,6 +966,7 @@ jobs:
           if-no-files-found: error
 
       - name: Upload AAB artifact
+        if: ${{ inputs.target_event_name != 'pull_request' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ inputs.target_repository_name }}-release-aab
@@ -1392,7 +1400,10 @@ jobs:
           # Open testing (beta) and production may not be ready for an app: never set up, still a
           # draft app, prerequisites unmet, or refused for any other reason. Each optional track
           # gets its own edit, so its failure is a warning that never touches the required tracks
-          # already committed above, nor the other optional track.
+          # already committed above, nor the other optional track. When only optional tracks were
+          # requested (a manual production-only release, say), they are the release: if none of
+          # them takes the bundle, the run fails instead of reporting a release that reached no track.
+          reached=any(spec.get('track') not in OPTIONAL_TRACKS for spec in tracks)
           for spec in tracks:
               if spec.get('track') not in OPTIONAL_TRACKS:
                   continue
@@ -1411,6 +1422,7 @@ jobs:
                   needs_manual_review=commit_edit(edit)
                   verb='Committed pending manual review for' if needs_manual_review else 'Published'
                   print(f'{verb} versionCode {code} to {spec}', flush=True)
+                  reached=True
               except Exception as exc:
                   print(
                       f'::warning::Play track {spec["track"]!r} not published for {package}; skipped: {exc}',
@@ -1421,6 +1433,9 @@ jobs:
                           execute(svc.edits().delete(packageName=package,editId=edit), retries=2)
                       except Exception as cleanup_exc:
                           print(f'Warning: could not discard Play edit {edit}: {cleanup_exc}', flush=True)
+          if not reached:
+              print(f'::error::versionCode {code} reached none of the requested Play tracks {tracks}', flush=True)
+              sys.exit(1)
           PY
 
       # A deferred publish is not a failure, but it must not be silent: file (or update) one open

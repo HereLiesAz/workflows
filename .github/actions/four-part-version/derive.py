@@ -35,12 +35,19 @@ if not source:
     if not source:
         fail(f"Version key {source_key!r} not found in {source_file}")
 
-match = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)\.(\d+)", source)
+# MAJOR.MINOR.PATCH are kept as written, so they must be canonical integers: 01.02.03.0 would
+# otherwise be released and tagged as 1.2.3.<build> while the application says 01.02.03.<build>.
+# The source BUILD is replaced by build-number and may be anything numeric.
+COMPONENT = r"(0|[1-9]\d*)"
+match = re.fullmatch(r"\.".join([COMPONENT] * 3) + r"\.(\d+)", source)
 if not match:
-    fail("Source version must be MAJOR.MINOR.PATCH.BUILD")
+    fail(
+        "Source version must be MAJOR.MINOR.PATCH.BUILD with no leading zeros "
+        f"in MAJOR, MINOR or PATCH (got {source!r})"
+    )
 
-if not re.fullmatch(r"\d+", build_number):
-    fail("build-number must be a non-negative integer")
+if not re.fullmatch(r"0|[1-9]\d*", build_number):
+    fail("build-number must be a non-negative integer with no leading zeros")
 if not re.fullmatch(r"\d+", prerelease_major_max):
     fail("prerelease-major-max must be a non-negative integer")
 if environment_variable and not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", environment_variable):

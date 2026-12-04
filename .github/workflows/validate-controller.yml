@@ -258,6 +258,12 @@ jobs:
       - name: Regression-test the single Android versioning rule
         run: python scripts/test_android_version.py
 
+      - name: Regression-test the Worker deploy's Wrangler build guard
+        run: python scripts/test_wrangler_build_guard.py
+
+      - name: Regression-test four-part version derivation
+        run: python scripts/test_four_part_version.py
+
       - name: Check Worker JavaScript
         run: |
           for file in worker/src/*.js; do node --check "$file"; done

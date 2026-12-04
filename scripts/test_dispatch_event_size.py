@@ -13,7 +13,8 @@ big = {
     "ref": "refs/heads/main",
     "head_commit": {"id": "h", "message": "merge"},
     "commits": [
-        {"id": str(i), "message": "c" * 200, "added": [f"f{j}" for j in range(40)], "modified": ["m"] * 40}
+        {"id": str(i), "message": "c" * 200, "added": [f"f{j}" for j in range(40)], "modified": ["m"] * 40,
+         "removed": ["r"] * 40}
         for i in range(400)
     ],
 }
@@ -21,7 +22,13 @@ text = _event_json_for_dispatch(big)
 assert len(text) <= MAX_DISPATCH_EVENT_JSON, len(text)
 out = json.loads(text)
 assert out["head_commit"] == big["head_commit"] and out["ref"] == big["ref"]
-assert all("added" not in c for c in out["commits"])
+# Every kept commit loses all three file lists, at least one commit survives, and only input
+# commits (unchanged apart from the lists) come out.
+assert out["commits"], "the commit list must not be dropped entirely"
+assert all(not {"added", "modified", "removed"} & c.keys() for c in out["commits"])
+by_id = {c["id"]: c for c in big["commits"]}
+assert all(c == {k: v for k, v in by_id[c["id"]].items() if k not in {"added", "modified", "removed"}}
+           for c in out["commits"])
 
 # head_commit file lists and a bloated repository object shrink when commits alone are not enough.
 fat = {

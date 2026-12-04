@@ -98,7 +98,7 @@ exec(compile(open(os.environ["PUBLISHER_SOURCE"]).read(), "publisher", "exec"), 
 '''
 
 
-def run_publisher(error: dict) -> tuple[int, dict[str, str], str, str]:
+def run_publisher(error: dict | None, tracks: list | None = None) -> tuple[int, dict[str, str], str, str]:
     with tempfile.TemporaryDirectory() as tmp:
         tmp_path = Path(tmp)
         (tmp_path / "publisher.py").write_text(heredoc_python(), encoding="utf-8")
@@ -116,7 +116,7 @@ def run_publisher(error: dict) -> tuple[int, dict[str, str], str, str]:
             "PACKAGE_NAME": "com.example.app",
             "AAB_PATH": str(tmp_path / "app.aab"),
             "MAPPING_FILE": str(tmp_path / "mapping.txt"),
-            "TRACKS_JSON": json.dumps([{"track": "internal", "status": "completed"}]),
+            "TRACKS_JSON": json.dumps(tracks or [{"track": "internal", "status": "completed"}]),
             "FAKE_COMMIT_ERROR": json.dumps(error),
             "PUBLISHER_SOURCE": str(tmp_path / "publisher.py"),
             "GITHUB_ENV": str(github_env),
@@ -155,6 +155,15 @@ assert env_out["PLAY_DEFERRED"] == "true", env_out
 code, env_out, _summary, log = run_publisher({"status": 403, "message": "The caller does not have permission"})
 assert code != 0, log
 assert "PLAY_DEFERRED" not in env_out, env_out
+
+# 3b. Optional tracks (beta, production) are best effort beside a required track, but when they
+# are the whole request a release that reached none of them fails. The fake Play lists no tracks.
+code, _env_out, _summary, log = run_publisher(None, [{"track": "internal", "status": "completed"}, {"track": "production", "status": "draft"}])
+assert code == 0, log
+assert "::warning::Play track 'production' not published" in log, log
+code, _env_out, _summary, log = run_publisher(None, [{"track": "production", "status": "completed"}])
+assert code != 0, log
+assert "reached none of the requested Play tracks" in log, log
 
 # 4. The supersede check, against a fake `gh`.
 SHELL = supersede_shell()

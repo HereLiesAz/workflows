@@ -13,6 +13,7 @@ on:
       - 'policy/**'
       - 'templates/**'
       - '.github/ISSUE_TEMPLATE/**'
+      - 'release-requests/**'
   pull_request:
     paths:
       - '.github/workflows/**'
@@ -24,6 +25,7 @@ on:
       - 'policy/**'
       - 'templates/**'
       - '.github/ISSUE_TEMPLATE/**'
+      - 'release-requests/**'
   workflow_dispatch:
 
 permissions:
@@ -263,6 +265,9 @@ jobs:
 
       - name: Regression-test four-part version derivation
         run: python scripts/test_four_part_version.py
+
+      - name: Check release request printf escaping
+        run: python scripts/test_release_requests.py
 
       - name: Check Worker JavaScript
         run: |

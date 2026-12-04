@@ -52,3 +52,24 @@ jobs:
           test -s app/browser-runtime/closures/chromium.json
           test -s app/browser-runtime/runtime.json
           du -sb app/browser-runtime
+  creativity-build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python3 scripts/creativity.py build --test
+      - run: node --test creativity/tests/browser.test.mjs

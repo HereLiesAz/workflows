@@ -13,6 +13,8 @@ const GITHUB_ISSUER = "https://token.actions.githubusercontent.com";
 const GITHUB_JWKS = "https://token.actions.githubusercontent.com/.well-known/jwks";
 const EXPECTED_AUDIENCE = "hereliesaz-workflows";
 const OWNER_LOGIN = "HereLiesAz";
+// /download/<repository> gives up on a GitHub release lookup after this long (the route then answers 503).
+const DOWNLOAD_LOOKUP_TIMEOUT_MS = 8000;
 const OWNER_ID = "103241502";
 const CENTRAL_REPOSITORY = "HereLiesAz/workflows";
 const GATEWAY_WORKFLOW = "gateway.yml";
@@ -118,22 +120,35 @@ export default {
       const downloadRoute = url.pathname.match(/^\/download\/([A-Za-z0-9_.-]{1,100})$/);
       if (request.method === "GET" && downloadRoute) {
         const repository = `${OWNER_LOGIN}/${downloadRoute[1]}`;
-        // Use GitHub's public endpoint so this public route cannot reveal private assets.
-        const response = await fetch(`https://api.github.com/repos/${repository}/releases/latest`, {
-          cache: "no-store",
-          headers: { Accept: "application/vnd.github+json", "User-Agent": "HereLiesAz-app-download" },
-        });
-        if (!response.ok) return new Response(
+        const unavailable = () => new Response(
           `<p>Couldn’t start the download.</p><a href="https://github.com/${repository}/releases/latest">Open latest release</a>`,
           { status: 503, headers: { "Cache-Control": "no-store", "Content-Type": "text/html; charset=utf-8" } },
         );
-        const release = await response.json();
-        const prefix = `https://github.com/${repository}/releases/download/`;
-        const asset = !release.draft && !release.prerelease && [...(release.assets || [])]
-          .sort((a, b) => (Date.parse(b.created_at) || 0) - (Date.parse(a.created_at) || 0))
+        // Use GitHub's public endpoint so this public route cannot reveal private assets. A slow,
+        // unreachable or refused lookup is the same retryable 503 as a non-OK answer.
+        let release;
+        try {
+          const response = await fetch(`https://api.github.com/repos/${repository}/releases/latest`, {
+            cache: "no-store",
+            headers: { Accept: "application/vnd.github+json", "User-Agent": "HereLiesAz-app-download" },
+            signal: AbortSignal.timeout(DOWNLOAD_LOOKUP_TIMEOUT_MS),
+          });
+          if (!response.ok) return unavailable();
+          release = await response.json();
+        } catch {
+          return unavailable();
+        }
+        // GitHub answers with the repository's canonical casing whatever casing the link used, and
+        // repository names are case-insensitive, so only the owner/name part is compared that way.
+        const prefix = `https://github.com/${repository}/releases/download/`.toLowerCase();
+        const asset = !release?.draft && !release?.prerelease && [...(release?.assets || [])]
+          // Newest upload first; the asset id breaks a created_at tie (ids grow with uploads).
+          .sort((a, b) => ((Date.parse(b.created_at) || 0) - (Date.parse(a.created_at) || 0)) ||
+            ((Number(b.id) || 0) - (Number(a.id) || 0)))
           .find((item) =>
           typeof item.name === "string" && /\.apk$/i.test(item.name) && !/debug/i.test(item.name) &&
-          typeof item.browser_download_url === "string" && item.browser_download_url.startsWith(prefix)
+          typeof item.browser_download_url === "string" &&
+          item.browser_download_url.slice(0, prefix.length).toLowerCase() === prefix
         );
         if (!asset) return new Response(
           `<p>No release APK is available.</p><a href="https://github.com/${repository}/releases/latest">Open latest release</a>`,

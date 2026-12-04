@@ -3,8 +3,12 @@
   "name": "workflows",
   "main": "src/index.js",
   "compatibility_date": "2026-09-13",
-  "workers_dev": true
+  "workers_dev": true,
+  // Hourly remote-run expiry sweep; keep in step with the root wrangler.jsonc, which is what deploys.
+  "triggers": { "crons": ["17 * * * *"] }
   // Optional replay protection: create a KV namespace and bind it as WEBHOOK_SEEN, e.g.
   //   "kv_namespaces": [{ "binding": "WEBHOOK_SEEN", "id": "<namespace id>" }]
   // Without it the Worker accepts every validly signed delivery (see src/once.js).
+  // Remote runs use a second namespace bound as REMOTE_RUN_JTI: single-use callback tokens, refusing
+  // callbacks from superseded runs, and the hourly expiry sweep (docs/WORKER_SECURITY.md).
 }

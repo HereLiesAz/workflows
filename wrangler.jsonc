@@ -4,6 +4,11 @@
   "main": "worker/src/index.js",
   "compatibility_date": "2026-09-22",
   "workers_dev": true,
+  // Hourly: fail remote runs still pending after their callback token expired (docs/WORKER_SECURITY.md).
+  // The sweep needs the REMOTE_RUN_JTI KV binding and does nothing without it.
+  "triggers": {
+    "crons": ["17 * * * *"]
+  },
   "secrets": {
     "required": [
       "DISPATCH_TOKEN",

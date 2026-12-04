@@ -221,6 +221,156 @@ test("/remote-run/callback leaves the token's jti unused when the request fails 
 });
 
 
+// ---- superseded runs and the expiry sweep, end to end with a stubbed GitHub ----
+
+function fakeKv() {
+  const data = new Map();
+  return {
+    data,
+    async get(key) { return data.get(key)?.value ?? null; },
+    async put(key, value, options = {}) { data.set(key, { value, metadata: options.metadata }); },
+    async list({ prefix = "" } = {}) {
+      const keys = [...data.keys()].filter((k) => k.startsWith(prefix)).sort().map((name) => ({ name, metadata: data.get(name).metadata }));
+      return { keys, list_complete: true };
+    },
+  };
+}
+
+const APP_KEY = generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey.export({ format: "pem", type: "pkcs8" });
+const TARGET = {
+  target_repository: "HereLiesAz/onwordly",
+  target_sha: "a".repeat(40),
+  target_check_sha: "a".repeat(40),
+  source_workflow_path: ".github/workflows/kaggle-experiment.yml",
+  provider: "kaggle",
+  run_ref: "azwashere/onwordly-experiment-aaaaaaaa",
+  details_url: "https://www.kaggle.com/code/azwashere/onwordly-experiment-aaaaaaaa",
+};
+
+// Routes the Worker's GitHub calls; returns the remote-run-result dispatches it made.
+async function withGitHub(fn) {
+  const dispatches = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, options = {}) => {
+    const u = String(url);
+    if (u.includes("/.well-known/jwks")) return Response.json(JWKS);
+    if (u.endsWith("/app/installations?per_page=100")) return Response.json([{ id: 7, account: { id: 103241502, login: "HereLiesAz" } }]);
+    if (u.endsWith("/app/installations/7/access_tokens")) return Response.json({ token: "inst", expires_at: new Date(Date.now() + 3600e3).toISOString() }, { status: 201 });
+    if (u.endsWith(`/repos/${TARGET.target_repository}`)) return Response.json({ owner: { id: 103241502, login: "HereLiesAz" } });
+    if (u.endsWith("/actions/workflows/remote-run-result.yml/dispatches")) {
+      dispatches.push(JSON.parse(options.body).inputs);
+      return new Response(null, { status: 204 });
+    }
+    throw new Error(`unexpected network call ${u}`);
+  };
+  try {
+    await fn(dispatches);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+}
+
+async function startRun(env, runId, attempt) {
+  const response = await worker.fetch(new Request(`${ORIGIN}/remote-run/start`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${jwt({ claims: { run_id: String(runId), run_attempt: String(attempt) } })}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ ...TARGET, central_run_id: String(runId), ttl_seconds: 600 }),
+  }), env);
+  return response;
+}
+
+function report(env, token, state) {
+  return worker.fetch(new Request(`${ORIGIN}/remote-run/callback`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ state }),
+  }), env);
+}
+
+test("/remote-run/callback refuses a run superseded by a rerun or a later attempt, without touching the status", async () => {
+  await withGitHub(async (dispatches) => {
+    const kv = fakeKv();
+    const env = { ...ENV, GH_APP_ID: "1", GH_PRIVATE_KEY: APP_KEY, REMOTE_RUN_JTI: kv };
+    const first = await startRun(env, 100, 1);
+    assert.equal(first.status, 201, await first.clone().text());
+    const retried = await startRun(env, 100, 2); // "Re-run jobs": same run id, next attempt
+    assert.equal(retried.status, 201);
+    const rerun = await startRun(env, 105, 1); // a new central run for the same commit status
+    assert.equal(rerun.status, 201);
+
+    for (const old of [first, retried]) {
+      const response = await report(env, (await old.json()).callback_token, "success");
+      assert.equal(response.status, 409);
+      assert.match(await errorOf(response), /superseded by central run 105 attempt 1/);
+    }
+    assert.equal(dispatches.length, 0, "a superseded result dispatches no finalizer");
+
+    // An older run whose start reaches the Worker late is refused there too.
+    const late = await startRun(env, 101, 1);
+    assert.equal(late.status, 409);
+    assert.match(await errorOf(late), /later central run \(105 attempt 1\)/);
+
+    const latest = await report(env, (await rerun.json()).callback_token, "failure");
+    assert.equal(latest.status, 202);
+    assert.equal(dispatches.length, 1);
+    assert.equal(dispatches[0].remote_state, "failure");
+  });
+});
+
+test("the scheduled sweep fails a run still pending after its token expired, once", async () => {
+  await withGitHub(async (dispatches) => {
+    const kv = fakeKv();
+    const env = { ...ENV, GH_APP_ID: "1", GH_PRIVATE_KEY: APP_KEY, REMOTE_RUN_JTI: kv };
+    const started = await startRun(env, 200, 1);
+    assert.equal(started.status, 201);
+    const other = { ...TARGET, source_workflow_path: ".github/workflows/other.yml" };
+    // A second, already reported run for another status: the sweep must leave it alone.
+    const reported = await worker.fetch(new Request(`${ORIGIN}/remote-run/start`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${jwt({ claims: { run_id: "201", run_attempt: "1" } })}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ ...other, central_run_id: "201", ttl_seconds: 600 }),
+    }), env);
+    assert.equal(reported.status, 201);
+    assert.equal((await report(env, (await reported.json()).callback_token, "success")).status, 202);
+    dispatches.length = 0;
+
+    // Move every token's expiry an hour into the past.
+    for (const [key, entry] of kv.data) {
+      if (!key.startsWith("remote-run-latest:")) continue;
+      const record = { ...JSON.parse(entry.value), exp: Math.floor(Date.now() / 1000) - 3600 };
+      kv.data.set(key, { value: JSON.stringify(record), metadata: { ...entry.metadata, exp: record.exp } });
+    }
+
+    const sweep = async () => {
+      const waits = [];
+      await worker.scheduled({ cron: "17 * * * *" }, env, { waitUntil: (p) => waits.push(p) });
+      await Promise.all(waits);
+    };
+    await sweep();
+    assert.equal(dispatches.length, 1);
+    assert.deepEqual(dispatches[0], {
+      target_repository: TARGET.target_repository,
+      target_sha: TARGET.target_sha,
+      target_check_sha: TARGET.target_check_sha,
+      source_workflow_path: TARGET.source_workflow_path,
+      provider: "kaggle",
+      run_ref: TARGET.run_ref,
+      remote_state: "failure",
+      remote_description: "No result before the run's token expired.",
+      details_url: TARGET.details_url,
+      publish_release: "false",
+    });
+    await sweep();
+    assert.equal(dispatches.length, 1, "an expired run is failed once");
+  });
+});
+
+test("the scheduled sweep does nothing without the KV binding", async () => {
+  const waits = [];
+  await worker.scheduled({ cron: "17 * * * *" }, ENV, { waitUntil: (p) => waits.push(p) });
+  assert.deepEqual(await Promise.all(waits), [[]]);
+});
+
 test("APK sharing resolves the latest public release on every scan", async () => {
   const originalFetch = globalThis.fetch;
   const downloads = [

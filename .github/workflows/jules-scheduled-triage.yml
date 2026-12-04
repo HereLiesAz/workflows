@@ -283,8 +283,11 @@ jobs:
               requirePlanApproval: false,
               automationMode: "AUTO_CREATE_PR"
             }')"
+          # Creating a session is not idempotent: retry only what curl treats as transient
+          # (connect timeouts, HTTP 408/429/5xx), never an error after the request may have
+          # been accepted, which would start a second agent on the same issue.
           curl --fail-with-body --silent --show-error \
-            --retry 4 --retry-all-errors --retry-delay 2 \
+            --retry 4 --retry-delay 2 \
             -X POST 'https://jules.googleapis.com/v1alpha/sessions' \
             -H 'Content-Type: application/json' \
             -H "X-Goog-Api-Key: ${JULES_API_KEY}" \

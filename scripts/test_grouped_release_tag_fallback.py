@@ -279,3 +279,34 @@ assert calls[-1] == ("git", "tag", "-d", "0.12.35.4"), calls
 calls = immutable_scenario(push_success=True)
 assert ("git", "tag", "-d", "0.12.35.4") not in calls
 print("Immutable build tag: an unpublished local tag is removed.")
+
+
+# An immutable group release refuses a build that would add to it, before anything is written.
+def immutable_refusal(release, published, legacy=()):
+    namespace = load(
+        "refuse_immutable_additions",
+        group_tag="0.12.35",
+        assets=[Path("app-0.12.35.4.apk")],
+        migrate_legacy=bool(legacy),
+        release_json=lambda tag: release,
+        already_published=lambda tag, asset: published,
+        legacy_release_tags=lambda: list(legacy),
+        fail=raising_fail,
+    )
+    try:
+        namespace["refuse_immutable_additions"]()
+        return None
+    except SystemExit as exc:
+        return str(exc)
+
+
+assert immutable_refusal(None, False) is None
+assert immutable_refusal({"immutable": False, "assets": []}, False) is None
+assert immutable_refusal({"immutable": True, "assets": []}, True) is None
+refusal = immutable_refusal({"immutable": True, "assets": []}, False)
+assert refusal and "Immutable releases" in refusal and "app-0.12.35.4.apk" in refusal, refusal
+refusal = immutable_refusal({"immutable": True, "assets": []}, True, legacy=["0.12.35.1"])
+assert refusal and "legacy" in refusal, refusal
+source_text = SOURCE.read_text(encoding="utf-8")
+assert source_text.index("\nrefuse_immutable_additions()") < source_text.index("\nensure_immutable_tag(build_tag")
+print("Immutable group release: additions are refused before any tag or upload.")

@@ -64,6 +64,12 @@ empty. The `prerelease` and `make-latest` inputs are passed to GitHub explicitly
 edit (`--prerelease=true|false`, `--latest=true|false`); a prerelease is never marked Latest. A rerun
 of an older build adds its assets but leaves the title and notes a newer build wrote.
 
+A repository with GitHub's **Immutable releases** setting on cannot add assets to a published release,
+so only the first build of a group can be published there. A later build of the same group fails before
+any tag is created or anything is uploaded, with a message naming the setting; a rerun whose assets are
+all already in the release with identical bytes still succeeds. Turn the setting off to group later
+builds, or publish them under a new patch version.
+
 ## Legacy release migration
 
 Older repositories may already have one GitHub Release object per exact build. During a grouped publication, the centralized action can migrate

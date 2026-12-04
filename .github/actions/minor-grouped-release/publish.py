@@ -535,6 +535,29 @@ def migrate_release(tag: str) -> None:
     gh("release", "delete", tag, "--repo", repo, "--yes")
 
 
+def refuse_immutable_additions() -> None:
+    """Fail before writing anything when the group release is immutable and this build adds to it.
+
+    With the repository's "Immutable releases" setting on, a published release's assets can no
+    longer change, so a later build of the same group can only be refused. Refusing here, before
+    any tag or upload, avoids leaving a build tag and a half-published release behind. A rerun
+    whose assets are all already there with identical bytes is not an addition and goes ahead.
+    """
+    release = release_json(group_tag)
+    if release is None or not release.get("immutable"):
+        return
+    additions = [asset.name for asset in assets if not already_published(group_tag, asset)]
+    if migrate_legacy and legacy_release_tags():
+        additions.append("assets migrated from legacy build releases")
+    if additions:
+        fail(
+            f"Release {group_tag} is immutable (the repository's \"Immutable releases\" setting), "
+            f"so this build cannot be added to it: {', '.join(additions)}. Turn the setting off "
+            "to group later builds, or release them under a new version."
+        )
+
+
+refuse_immutable_additions()
 ensure_immutable_tag(build_tag, target_sha, f"{title_prefix} {build_version}")
 ensure_group_tag()
 

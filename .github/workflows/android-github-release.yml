@@ -729,7 +729,7 @@ jobs:
           fi
 
       - name: Publish patch-grouped GitHub release
-        uses: HereLiesAz/workflows/.github/actions/patch-grouped-release@7597d8c01494b8591b3e49a8da709fba0611267d # main
+        uses: HereLiesAz/workflows/.github/actions/patch-grouped-release@59f2d1fba98581a1d6c110c2b075bab5a2bcf6bf # main
         with:
           github-token: ${{ secrets.GH_TOKEN }}
           target-repository: ${{ inputs.target_repository }}

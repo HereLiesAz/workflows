@@ -413,11 +413,55 @@ jobs:
             if [[ -f "$dir/$candidate" ]]; then config="$dir/$candidate"; break; fi
           done
           [[ -n "$config" ]] || { echo "::error::The target has no wrangler.jsonc, wrangler.json or wrangler.toml"; exit 1; }
-          # A [build] command in the config would run target-controlled shell with the token.
-          if grep -Eq '^[[:space:]]*\[build\]|"build"[[:space:]]*:' "$config"; then
-            echo "::error::The Wrangler config declares a build step; central deploys do not run target build commands with the Cloudflare token. Bundle in the test step or remove it."
-            exit 1
-          fi
+          # A build command in the config would run target-controlled shell with the token. The file
+          # is parsed, not grepped: TOML also spells it `build = { command = ... }`, `build.command`
+          # or `[ build ]`. A config that does not parse is refused too.
+          python3 -I - "$config" <<'PY'
+          import json, re, sys, tomllib
+
+          path = sys.argv[1]
+          text = open(path, encoding="utf-8").read()
+
+
+          def strip_jsonc(source):
+              out, i, n = [], 0, len(source)
+              while i < n:
+                  if source[i] == '"':
+                      j = i + 1
+                      while j < n and source[j] != '"':
+                          j += 2 if source[j] == "\\" else 1
+                      out.append(source[i:j + 1])
+                      i = j + 1
+                  elif source.startswith("//", i):
+                      j = source.find("\n", i)
+                      i = n if j < 0 else j
+                  elif source.startswith("/*", i):
+                      j = source.find("*/", i + 2)
+                      if j < 0:
+                          raise ValueError("unterminated block comment")
+                      i = j + 2
+                  else:
+                      out.append(source[i])
+                      i += 1
+              return re.sub(r",(\s*[}\]])", r"\1", "".join(out))
+
+
+          try:
+              data = tomllib.loads(text) if path.endswith(".toml") else json.loads(strip_jsonc(text))
+          except Exception as exc:
+              print(f"::error::Could not parse the Wrangler config: {exc}")
+              sys.exit(1)
+          if not isinstance(data, dict):
+              print("::error::The Wrangler config is not an object.")
+              sys.exit(1)
+          found = ["build"] if "build" in data else []
+          envs = data.get("env")
+          if isinstance(envs, dict):
+              found += [f"env.{name}.build" for name, env in envs.items() if isinstance(env, dict) and "build" in env]
+          if found:
+              print(f"::error::The Wrangler config declares a build step ({', '.join(found)}); central deploys do not run target build commands with the Cloudflare token. Bundle in the test step or remove it.")
+              sys.exit(1)
+          PY
           export WRANGLER_OUTPUT_FILE_PATH="$RUNNER_TEMP/wrangler-output.ndjson"
           : > "$WRANGLER_OUTPUT_FILE_PATH"
           "$WRANGLER_BIN" deploy --config "$config"

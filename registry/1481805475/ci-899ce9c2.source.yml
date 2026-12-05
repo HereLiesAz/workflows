@@ -73,3 +73,38 @@ jobs:
           python-version: '3.12'
       - run: python3 scripts/creativity.py build --test
       - run: node --test creativity/tests/browser.test.mjs
+  shared-test:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: ./android/gradlew -p shared --no-daemon jvmTest compileKotlinWasmJs
+  android-test:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: ./gradlew --no-daemon :app:testDebugUnitTest -PskipGraph
+        working-directory: android

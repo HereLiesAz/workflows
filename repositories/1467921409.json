@@ -4,11 +4,32 @@
     "id": 1467921409,
     "full_name": "HereLiesAz/stencil-artist"
   },
-  "updated_at": "2026-12-04T12:34:40.418Z",
+  "updated_at": "2026-12-05T02:35:09.256Z",
   "workflows": {
     ".github/workflows/ci.yml": {
       "name": "CI",
       "runs": [
+        {
+          "run_id": 47468406314,
+          "jobs": {
+            "Core tests (JVM and Wasm)": {
+              "status": "queued",
+              "conclusion": null,
+              "html_url": "https://github.com/HereLiesAz/stencil-artist/actions/runs/47468406314/job/145510798345",
+              "started_at": "2026-12-05T02:35:08Z",
+              "completed_at": null,
+              "steps_completed": 0,
+              "steps_total": 0,
+              "current_step": null
+            }
+          },
+          "reports": {},
+          "created_at": "2026-12-05T02:35:09.256Z",
+          "sha": "daa06ad51326866768ad46c8aa8e2baed718c06e",
+          "branch": "ccr-14f6f879-ovc7dn",
+          "status": "queued",
+          "updated_at": "2026-12-05T02:35:09.256Z"
+        },
         {
           "run_id": 47334654389,
           "jobs": {
@@ -1683,67 +1704,6 @@
           "conclusion": "success",
           "html_url": "https://github.com/HereLiesAz/stencil-artist/actions/runs/47217446208",
           "started_at": "2026-12-03T22:26:56Z"
-        },
-        {
-          "run_id": 47217438333,
-          "jobs": {
-            "Desktop build and package": {
-              "status": "completed",
-              "conclusion": "cancelled",
-              "html_url": "https://github.com/HereLiesAz/stencil-artist/actions/runs/47217438333/job/144650546934",
-              "started_at": "2026-12-03T22:26:56Z",
-              "completed_at": "2026-12-03T22:27:04Z",
-              "steps_completed": 4,
-              "steps_total": 12,
-              "current_step": "Run gradle/actions/setup-gradle@3f5f9adaf7d9fecd50b5935e54106014257a94e6"
-            },
-            "Android artist workflow (emulator)": {
-              "status": "in_progress",
-              "conclusion": null,
-              "html_url": "https://github.com/HereLiesAz/stencil-artist/actions/runs/47217438333/job/144650547345",
-              "started_at": "2026-12-03T22:26:57Z",
-              "completed_at": null,
-              "steps_completed": 0,
-              "steps_total": 1,
-              "current_step": "Set up job"
-            },
-            "Android build and lint": {
-              "status": "in_progress",
-              "conclusion": null,
-              "html_url": "https://github.com/HereLiesAz/stencil-artist/actions/runs/47217438333/job/144650547390",
-              "started_at": "2026-12-03T22:26:57Z",
-              "completed_at": null,
-              "steps_completed": 0,
-              "steps_total": 1,
-              "current_step": "Set up job"
-            },
-            "artist-workflow": {
-              "status": "completed",
-              "conclusion": "cancelled",
-              "html_url": "https://github.com/HereLiesAz/stencil-artist/actions/runs/47217438333/job/144650547337",
-              "started_at": "2026-12-03T22:26:57Z",
-              "completed_at": "2026-12-03T22:27:04Z",
-              "steps_completed": 1,
-              "steps_total": 13,
-              "current_step": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
-            },
-            "Core tests (JVM and Wasm)": {
-              "status": "completed",
-              "conclusion": "cancelled",
-              "html_url": "https://github.com/HereLiesAz/stencil-artist/actions/runs/47217438333/job/144650547382",
-              "started_at": "2026-12-03T22:26:56Z",
-              "completed_at": "2026-12-03T22:27:04Z",
-              "steps_completed": 4,
-              "steps_total": 14,
-              "current_step": "Run gradle/actions/setup-gradle@3f5f9adaf7d9fecd50b5935e54106014257a94e6"
-            }
-          },
-          "reports": {},
-          "created_at": "2026-12-03T22:26:55.713Z",
-          "sha": "8c4929f460217ff6412cc0e22b417278e58eb0f3",
-          "branch": "ccr-14f6f879-ovc7dn",
-          "status": "queued",
-          "updated_at": "2026-12-03T22:27:23.153Z"
         }
       ]
     },

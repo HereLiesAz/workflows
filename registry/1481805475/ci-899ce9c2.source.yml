@@ -73,6 +73,8 @@ jobs:
           python-version: '3.12'
       - run: python3 scripts/creativity.py build --test
       - run: node --test creativity/tests/browser.test.mjs
+      - run: python3 scripts/creativity_skill.py build --output build/otherwise
+      - run: node build/otherwise/scripts/rank.test.mjs
   shared-test:
     runs-on: ubuntu-latest
     permissions:

@@ -849,7 +849,7 @@ REPOSITORY_REVIEWED_WORKFLOW_BLOBS = {
     # Rebuilds dist/otherwise.skill and dist/otherwise-<version>.azp from tracked sources and commits
     # them to main with the run's own GITHUB_TOKEN ([skip ci], no force, build and commit in separate jobs).
     "hereliesaz/otherwise": {
-        ".github/workflows/build-dist.yml": "af6f4870f3387f2618f5fc5117df7a340e47c677",
+        ".github/workflows/build-dist.yml": "36375916ef8c4aab5ae082f8415d08cc6599d634",
     },
     "hereliesaz/conveyance-bacterium": {
         ".github/workflows/ci.yml": "8b32d6357f4b1c826d7f9bcea208df7ea29b7a86",

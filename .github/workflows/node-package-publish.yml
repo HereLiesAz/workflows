@@ -160,8 +160,8 @@ jobs:
     environment: ${{ inputs.target_repository_name }}
     env:
       GH_TOKEN: ${{ secrets.GH_TOKEN }}
-      NODE_AUTH_TOKEN: ${{ fromJSON(inputs.purpose_profile_json).token == 'github' && secrets.GH_TOKEN || secrets.NPM_AUTH_TOKEN }}
-      NPM_TOKEN: ${{ secrets.NPM_AUTH_TOKEN }}
+      NODE_AUTH_TOKEN: ${{ fromJSON(inputs.purpose_profile_json).token == 'github' && secrets.GH_TOKEN || secrets.NPM_AUTH_TOKEN || secrets.NPM_TOKEN }}
+      NPM_TOKEN: ${{ secrets.NPM_AUTH_TOKEN || secrets.NPM_TOKEN }}
     steps:
       - name: Wait for earlier package publication for this repository
         env:

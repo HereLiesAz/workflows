@@ -846,6 +846,11 @@ REPOSITORY_REVIEWED_WORKFLOW_BLOBS = {
     "hereliesaz/infinite-prompts": {
         ".github/workflows/pages.yml": "925051fb45e28eaedce73c30a29beac3b15bb513",
     },
+    # Rebuilds dist/otherwise.skill and dist/otherwise-<version>.azp from tracked sources and commits
+    # them to main with the run's own GITHUB_TOKEN ([skip ci], no force, build and commit in separate jobs).
+    "hereliesaz/otherwise": {
+        ".github/workflows/build-dist.yml": "af6f4870f3387f2618f5fc5117df7a340e47c677",
+    },
     "hereliesaz/conveyance-bacterium": {
         ".github/workflows/ci.yml": "8b32d6357f4b1c826d7f9bcea208df7ea29b7a86",
     },

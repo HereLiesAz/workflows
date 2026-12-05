@@ -1,0 +1,15 @@
+# Reviewed target sources
+
+Each file here is the exact text of a workflow a target repository installs so the central controller can bind it. Admission is by sha256 of the file (`scripts/semantic_catalog.py`, `SEMANTIC_WORKFLOWS[...].source_hashes`, with the run profile in `PURPOSE_PROFILES`). The trigger in the file is the contract; the central workflow does the work, and sync replaces the target file with a tracker.
+
+| File | Target | Central workflow |
+| --- | --- | --- |
+| `otherwise-publish-npm.yml` | `HereLiesAz/otherwise` | `node-package-publish.yml` |
+| `otherwise-publish-pypi.yml` | `HereLiesAz/otherwise` | `python-package-publish.yml` |
+| `otherwise-publish-kotlin.yml` | `HereLiesAz/otherwise` | `maven-package-publish.yml` |
+
+Changing a file here changes its hash: update the catalog in the same pull request.
+
+## python-package-publish
+
+Builds each directory in the profile's `package_dirs` (dependencies first) with `python -m build`, checks it with `twine check`, and uploads with `--skip-existing` so a retry is safe. Upload uses PyPI trusted publishing only: the run's OIDC identity is exchanged for a short-lived upload token, so no long-lived PyPI token exists. On pypi.org, each project needs a trusted publisher naming this repository, the workflow file `python-package-publish.yml`, and the environment named after the target repository (for `HereLiesAz/otherwise`: `otherwise`). For a project that does not exist yet, register a pending publisher.

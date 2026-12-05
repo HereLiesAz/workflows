@@ -1785,5 +1785,11 @@ export const EVENT_CONSUMERS = {
         "name": "CI"
       }
     ]
+  },
+  "1484472913": {
+    "repository": "HereLiesAz/otherwise",
+    "events": [
+      "push"
+    ]
   }
 };

@@ -1789,7 +1789,8 @@ export const EVENT_CONSUMERS = {
   "1484472913": {
     "repository": "HereLiesAz/otherwise",
     "events": [
-      "push"
+      "push",
+      "workflow_dispatch"
     ]
   }
 };

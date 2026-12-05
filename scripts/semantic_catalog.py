@@ -333,9 +333,20 @@ SEMANTIC_WORKFLOWS: Final[dict[str, dict[str, object]]] = {
             # Reviewed multiplatform library publication sources; shared Maven executor.
             "7cb4966f3c65cc1ad094c9d7357912b4a804331f538fd349abc13d7017b4093b",
             "998889580873f8e8b9c8a87a9af03e19bcbbed0660d90ec3205e1b2830e3ba5c",
+            # HereLiesAz/otherwise: docs/reviewed-sources/otherwise-publish-kotlin.yml (tag push + dispatch), GitHub Packages only.
+            "2c2dd91424df209158b4f7d54dc3d861840d0fbdd03a3db937e52f908439e7fd",
             # HereLiesAz/Conveyance:.github/workflows/publish-multiplatform.yml — the whole release of
             # conveyance-core/-compose/-auditor (optional bump, GitHub Packages from macOS, tag, JitPack).
             "fcb626db662fd8d35363e93aabc259e7cbefefabb3a5529ffca0dbff68df19b9",
+        },
+    },
+    ".github/workflows/python-package-publish.yml": {
+        "name": "Python Package Publish",
+        "canonical_hash": "224d0192bad804d4457d274e9a0f0860f440e467c700c366d4bf9284af0ca638",
+        "generalized": True,
+        "source_hashes": {
+            # HereLiesAz/otherwise: docs/reviewed-sources/otherwise-publish-pypi.yml (tag push + dispatch), PyPI trusted publishing.
+            "224d0192bad804d4457d274e9a0f0860f440e467c700c366d4bf9284af0ca638",
         },
     },
     ".github/workflows/node-package-publish.yml": {
@@ -345,6 +356,8 @@ SEMANTIC_WORKFLOWS: Final[dict[str, dict[str, object]]] = {
         "source_hashes": {
             "70516095978d4884e183505d261e2485f1b35c7b8835e69d13a726da077ca285",
             "202a3be9eb627b6679ca3723e6f47d154b9c5b0703c517cf79ec7f6f5ff6c89a",
+            # HereLiesAz/otherwise: docs/reviewed-sources/otherwise-publish-npm.yml (tag push + dispatch).
+            "0d8787616d9f45bf57691ca5e5f434a44d8355d318c842746b29c25931332f57",
         },
     },
     ".github/workflows/desktop-package.yml": {
@@ -608,6 +621,13 @@ PURPOSE_PROFILES: Final[dict[str, dict[str, object]]] = {
     },
     "70516095978d4884e183505d261e2485f1b35c7b8835e69d13a726da077ca285": {"mode": "simple", "node_version": "22", "registry_url": "https://npm.pkg.github.com", "scope": "@HereLiesAz", "token": "github", "working_directory": "aznavrail-react", "prepare_command": "corepack enable && yarn install", "build_command": "yarn build", "publish_command": "npm publish"},
     "202a3be9eb627b6679ca3723e6f47d154b9c5b0703c517cf79ec7f6f5ff6c89a": {"mode": "changesets", "node_version": "22", "registry_url": "https://registry.npmjs.org", "scope": "", "token": "npm", "working_directory": ".", "prepare_command": "corepack enable && npm install -g npm@10 && pnpm install --frozen-lockfile", "version_command": "pnpm run version", "publish_command": "pnpm run release", "version_branch": "changeset-release/main", "version_pr_title": "chore: version packages", "fallback_publish_script": "scripts/publish-staged.sh", "fallback_promote_script": "scripts/promote-latest.sh", "fallback_promote": True, "fallback_stage_size": "5", "fallback_stage_cooldown": "120", "fallback_call_cooldown": "30", "fallback_staging_tag": "staging"},
+    # HereLiesAz/otherwise: three npm packages, data first (scripts/publish-npm.sh skips versions already published).
+    # The engine is the Kotlin library compiled to ES modules, so the prepare step builds it with the Gradle wrapper.
+    "0d8787616d9f45bf57691ca5e5f434a44d8355d318c842746b29c25931332f57": {"mode": "simple", "node_version": "22", "registry_url": "https://registry.npmjs.org", "scope": "@hereliesaz", "token": "npm", "working_directory": ".", "prepare_command": "python3 scripts/build_data_packages.py && bash scripts/kotlin-check.sh && node scripts/build-engine.mjs", "publish_command": "bash scripts/publish-npm.sh"},
+    # HereLiesAz/otherwise: PyPI trusted publishing, dependencies first.
+    "224d0192bad804d4457d274e9a0f0860f440e467c700c366d4bf9284af0ca638": {"python_version": "3.12", "working_directory": ".", "prepare_command": "python3 scripts/build_data_packages.py", "package_dirs": ["dist/python/otherwise-engine-data", "dist/python/otherwise-engine-data-swow", "python"], "trusted_publishing": True, "index_url": "https://upload.pypi.org/legacy/", "host": "pypi.org"},
+    # HereLiesAz/otherwise: Kotlin Multiplatform engine and its JVM data artifact to GitHub Packages. JitPack builds the tag itself.
+    "2c2dd91424df209158b4f7d54dc3d861840d0fbdd03a3db937e52f908439e7fd": {"tool": "gradle", "java_version": "21", "jitpack": True, "build_command": "cd kotlin && ./gradlew --no-daemon jvmTest", "publish_command": "chmod +x kotlin/gradlew\nexport GITHUB_ACTOR=\"$USERNAME\" GITHUB_TOKEN=\"$TOKEN\"\ncd kotlin && ./gradlew --no-daemon publishAllPublicationsToGitHubPackagesRepository -PpublicationVersion=\"${GITHUB_REF_NAME#v}\""},
     "ecaa174d3910d20491133343eb12f16cb2979108025efeced85d28a9b6e7c9b1": {"java_version":"21","use_gradle_setup":False,"version_mode":"fixed","fixed_version":"1.0.0","cancel_in_progress":True,"release_mode":"none","matrix":{"include":[{"os":"ubuntu-latest","artifact":"hashkitty-linux-installer","path":"installer_output/*.deb","prepare":"sudo apt-get update && sudo apt-get install -y fakeroot","build":"cd hashkitty-java && chmod +x gradlew && ./gradlew clean installDist; cd ..; printf 'main-class=hashkitty.java.server.ServerApp\\n' > server.properties; \"$JAVA_HOME/bin/jpackage\" --name hashkitty --input hashkitty-java/app/build/install/app/lib --main-jar app.jar --main-class hashkitty.java.App --app-version \"$DESKTOP_VERSION\" --dest installer_output --type deb --add-launcher server=server.properties --java-options '-Djava.library.path=$APPDIR' --verbose"},{"os":"windows-latest","artifact":"hashkitty-windows-installer","path":"installer_output/*.exe","prepare":"","build":"cd hashkitty-java && ./gradlew clean installDist; cd ..; printf 'main-class=hashkitty.java.server.ServerApp\\n' > server.properties; \"$JAVA_HOME/bin/jpackage\" --name hashkitty --input hashkitty-java/app/build/install/app/lib --main-jar app.jar --main-class hashkitty.java.App --app-version \"$DESKTOP_VERSION\" --dest installer_output --type exe --win-dir-chooser --win-menu --win-shortcut --add-launcher server=server.properties --verbose"}]}},
     "acc1dc959c04a0f3c4c42f8768b3aa469dfd5a449d0a02584cb2a98641f8d14b": {"java_version":"21","use_gradle_setup":True,"version_mode":"none","cancel_in_progress":True,"release_mode":"none","matrix":{"include":[{"os":"ubuntu-latest","artifact":"desktop-linux-deb","path":"desktop/build/compose/binaries/main/deb/*.deb","prepare":"","build":"chmod +x gradlew && ./gradlew :desktop:packageDeb --build-cache --stacktrace"},{"os":"macos-latest","artifact":"desktop-macos-dmg","path":"desktop/build/compose/binaries/main/dmg/*.dmg","prepare":"","build":"chmod +x gradlew && ./gradlew :desktop:packageDmg --build-cache --stacktrace"},{"os":"windows-latest","artifact":"desktop-windows-msi","path":"desktop/build/compose/binaries/main/msi/*.msi","prepare":"","build":"./gradlew :desktop:packageMsi --build-cache --stacktrace"}]}},
     "c6251f2b6b5fe71bea894085048df9338151bc914505f23dbd5f8f37c4721190": {"java_version":"21","use_gradle_setup":True,"version_mode":"none","cancel_in_progress":False,"release_mode":"guillotine","release_title":"","release_body":"Guillotine desktop installers. Unsigned builds: on macOS use Open from the context menu; on Windows use More info → Run anyway if SmartScreen blocks the installer; on Linux install the downloaded .deb with apt.","matrix":{"include":[{"os":"ubuntu-latest","artifact":"guillotine-desktop-linux-deb","path":"desktop/build/compose/binaries/main/deb/*.deb","prepare":"","build":"chmod +x gradlew && ./gradlew :desktop:packageDeb --build-cache --stacktrace"},{"os":"macos-latest","artifact":"guillotine-desktop-macos-dmg","path":"desktop/build/compose/binaries/main/dmg/*.dmg","prepare":"","build":"chmod +x gradlew && ./gradlew :desktop:packageDmg --build-cache --stacktrace"},{"os":"windows-latest","artifact":"guillotine-desktop-windows-msi","path":"desktop/build/compose/binaries/main/msi/*.msi","prepare":"","build":"./gradlew :desktop:packageMsi --build-cache --stacktrace"}]}},

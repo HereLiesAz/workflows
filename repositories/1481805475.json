@@ -4,7 +4,7 @@
     "id": 1481805475,
     "full_name": "HereLiesAz/infinite-prompts"
   },
-  "updated_at": "2026-12-06T08:29:50.109Z",
+  "updated_at": "2026-12-06T08:29:51.292Z",
   "workflows": {
     ".github/workflows/ci.yml": {
       "name": "CI",
@@ -74,14 +74,14 @@
           "run_id": 47628114395,
           "jobs": {
             "shared-test": {
-              "status": "in_progress",
-              "conclusion": null,
+              "status": "completed",
+              "conclusion": "cancelled",
               "html_url": "https://github.com/HereLiesAz/infinite-prompts/actions/runs/47628114395/job/146014156248",
               "started_at": "2026-12-06T08:29:08Z",
-              "completed_at": null,
-              "steps_completed": 1,
-              "steps_total": 5,
-              "current_step": "Run actions/checkout@v4"
+              "completed_at": "2026-12-06T08:29:46Z",
+              "steps_completed": 3,
+              "steps_total": 6,
+              "current_step": "Run ./android/gradlew -p shared --no-daemon jvmTest compileKotlinWasmJs"
             },
             "wasm-build": {
               "status": "completed",
@@ -147,7 +147,7 @@
           "sha": "f2f27848fc3a0065804bc82b5407a87c5a37702d",
           "branch": "claude/project-thread-m2a1xl",
           "status": "in_progress",
-          "updated_at": "2026-12-06T08:29:50.109Z",
+          "updated_at": "2026-12-06T08:29:51.292Z",
           "run_number": 64,
           "run_attempt": 1,
           "event": "pull_request",

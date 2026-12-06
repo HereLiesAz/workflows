@@ -264,9 +264,10 @@ jobs:
           fetch-depth: 0
           repository: ${{ inputs.target_repository }}
           ref: ${{ inputs.target_sha }}
-          # Illumera embeds two pinned native VPN source submodules. Other repos
-          # retain the existing no-submodule checkout behavior.
-          submodules: ${{ inputs.target_repository_name == 'illumera' && 'true' || 'false' }}
+          # Illumera embeds two pinned native VPN source submodules. Aive embeds
+          # hereliesaz/otherwise (and its nested submodules) at external/otherwise.
+          # Other repos retain the existing no-submodule checkout behavior.
+          submodules: ${{ inputs.target_repository_name == 'illumera' && 'true' || (inputs.target_repository_name == 'aive' && 'recursive' || 'false') }}
           token: ${{ steps.target-token.outputs.token }}
           persist-credentials: false
 

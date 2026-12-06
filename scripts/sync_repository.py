@@ -846,6 +846,16 @@ REPOSITORY_REVIEWED_WORKFLOW_BLOBS = {
     "hereliesaz/infinite-prompts": {
         ".github/workflows/pages.yml": "925051fb45e28eaedce73c30a29beac3b15bb513",
     },
+    # Calls the caller-local pinned-asset-vendor.yml alone: commits the Azrienoch font release pinned in
+    # fonts/azrienoch.pin.json (tag and SHA-256 per asset) under vendor/azrienoch, so the vendored font is
+    # a verified release asset and never a hand copy. One reviewed text for both repositories:
+    # docs/callers/azrienoch-vendor.yml (scripts/test_pinned_assets_pages.py).
+    "hereliesaz/convey": {
+        ".github/workflows/vendor-azrienoch.yml": "66f77bdf7533cee86ef9aa17b9906008f3f2e15a",
+    },
+    "hereliesaz/convey-web": {
+        ".github/workflows/vendor-azrienoch.yml": "66f77bdf7533cee86ef9aa17b9906008f3f2e15a",
+    },
     # Rebuilds dist/otherwise.skill and dist/otherwise-<version>.azp from tracked sources and commits
     # them to main with the run's own GITHUB_TOKEN ([skip ci], no force, build and commit in separate jobs).
     "hereliesaz/otherwise": {

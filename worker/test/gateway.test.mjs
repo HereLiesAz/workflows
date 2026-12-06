@@ -246,6 +246,7 @@ function fakeKv() {
     data,
     async get(key) { return data.get(key)?.value ?? null; },
     async put(key, value, options = {}) { data.set(key, { value, metadata: options.metadata }); },
+    async delete(key) { data.delete(key); },
     async list({ prefix = "" } = {}) {
       const keys = [...data.keys()].filter((k) => k.startsWith(prefix)).sort().map((name) => ({ name, metadata: data.get(name).metadata }));
       return { keys, list_complete: true };
@@ -541,4 +542,14 @@ test("APK sharing accepts GitHub's canonical casing and picks the newest of tied
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+test("/webhook gives back its replay claim when the delivery then fails, so a redelivery is not a duplicate", async () => {
+  const kv = fakeKv();
+  const env = { ...ENV, WEBHOOK_SEEN: kv };
+  const body = JSON.stringify({ repository: { full_name: "x/y", id: 1, owner: { id: 2, login: "someone-else" } } });
+  const send = () => worker.fetch(webhook(body, { "X-GitHub-Event": "issues", "X-Hub-Signature-256": signBody(body) }), env);
+  assert.equal((await send()).status, 403);
+  assert.equal(kv.data.size, 0, "the failed delivery's claim is released");
+  assert.equal((await send()).status, 403, "the redelivery is processed again, not answered duplicate");
 });

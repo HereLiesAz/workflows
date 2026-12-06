@@ -51,14 +51,20 @@ def main() -> int:
         if not repository or not repository_id:
             continue
 
-        repo = gh.repo(repository)
-        if repo.get("archived") is True:
+        # One deleted, renamed or unreachable repository must not stop every later one from
+        # getting this tick: record it, keep going, and fail the run at the end.
+        try:
+            repo = gh.repo(repository)
+            if repo.get("archived") is True:
+                continue
+            default_branch = str(repo.get("default_branch") or repository_meta.get("default_branch") or "main")
+            commit = gh.json("GET", f"/repos/{repository}/commits/{default_branch}")
+            target_sha = str((commit or {}).get("sha") or "")
+            if not target_sha:
+                raise RuntimeError(f"Could not resolve {repository}:{default_branch}")
+        except Exception as error:  # noqa: BLE001
+            results.append({"status": "failed", "repository": repository, "error": str(error)})
             continue
-        default_branch = str(repo.get("default_branch") or repository_meta.get("default_branch") or "main")
-        commit = gh.json("GET", f"/repos/{repository}/commits/{default_branch}")
-        target_sha = str((commit or {}).get("sha") or "")
-        if not target_sha:
-            raise RuntimeError(f"Could not resolve {repository}:{default_branch}")
 
         for source_workflow_path, entry in sorted((manifest.get("workflows") or {}).items()):
             if not isinstance(entry, dict) or entry.get("status") != "active":
@@ -96,17 +102,25 @@ def main() -> int:
                 "source_workflow_path": source_workflow_path,
                 "source_sha256": str(entry.get("source_sha256") or ""),
             }
-            results.append(
-                _dispatch_entry(
-                    gh,
-                    request,
-                    repository,
-                    repository_id,
-                    source_workflow_path,
-                    entry,
-                    "schedule",
+            try:
+                results.append(
+                    _dispatch_entry(
+                        gh,
+                        request,
+                        repository,
+                        repository_id,
+                        source_workflow_path,
+                        entry,
+                        "schedule",
+                    )
                 )
-            )
+            except Exception as error:  # noqa: BLE001
+                results.append({
+                    "status": "failed",
+                    "repository": repository,
+                    "source_workflow_path": source_workflow_path,
+                    "error": str(error),
+                })
 
     print(
         json.dumps(
@@ -120,7 +134,7 @@ def main() -> int:
             sort_keys=True,
         )
     )
-    return 0
+    return 1 if any(item.get("status") == "failed" for item in results) else 0
 
 
 if __name__ == "__main__":

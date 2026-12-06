@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import argparse
-import fnmatch
 import json
 import os
 import re
@@ -279,6 +278,35 @@ def _patterns(value: object) -> list[str]:
     return []
 
 
+def _glob_match(value: str, pattern: str) -> bool:
+    """GitHub's filter glob: `*` stays inside one path segment, `**` crosses `/` (and `**/` may be empty),
+    `?` makes the previous character optional, `+` repeats it; `[...]` is a character class."""
+    out: list[str] = []
+    i = 0
+    while i < len(pattern):
+        c = pattern[i]
+        if c == "*":
+            if pattern.startswith("**", i):
+                i += 2
+                if pattern.startswith("/", i):
+                    i += 1
+                    out.append("(?:.*/)?")
+                else:
+                    out.append(".*")
+                continue
+            out.append("[^/]*")
+        elif c in "?+" and out:
+            out.append(c)
+        elif c == "[" and "]" in pattern[i + 1:]:
+            end = pattern.index("]", i + 1)
+            out.append("[" + pattern[i + 1:end].replace("\\", "\\\\") + "]")
+            i = end
+        else:
+            out.append(re.escape(c))
+        i += 1
+    return re.fullmatch("".join(out), value) is not None
+
+
 def _ordered_match(value: str, patterns: list[str]) -> bool:
     positives = [p for p in patterns if p and not p.startswith("!")]
     matched = not positives
@@ -287,13 +315,13 @@ def _ordered_match(value: str, patterns: list[str]) -> bool:
             continue
         negate = raw.startswith("!")
         pattern = raw[1:] if negate else raw
-        if fnmatch.fnmatchcase(value, pattern):
+        if _glob_match(value, pattern):
             matched = not negate
     return matched
 
 
 def _any_match(value: str, patterns: list[str]) -> bool:
-    return any(fnmatch.fnmatchcase(value, p) for p in patterns if p)
+    return any(_glob_match(value, p) for p in patterns if p)
 
 
 def _is_rate_limit_error(exc: Exception) -> bool:
@@ -446,6 +474,10 @@ def _event_trigger(
 
     paths = _patterns(spec.get("paths"))
     paths_ignore = _patterns(spec.get("paths-ignore"))
+    # GitHub does not evaluate `paths` for a tag push; the filter only narrows branch pushes.
+    tag_push = event_name == "push" and str(event.get("ref") or "").startswith("refs/tags/")
+    if tag_push:
+        paths, paths_ignore = [], []
     if paths and changed_files is not None:
         if not changed_files or not any(_ordered_match(path, paths) for path in changed_files):
             return None

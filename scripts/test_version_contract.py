@@ -108,7 +108,13 @@ def main() -> int:
         Version(3, 4, 99, 99),
         "fix: change existing behavior",
     )
-    expect((version, bump), (Version(3, 4, 6, 1), "patch"))
+    expect((version, bump), (Version(3, 4, 99, 1), "patch"))  # hand-edited patch is honoured
+
+    version, bump = classify_next(previous, "old", "new", Version(3, 4, 2, 9), "fix: stale source")
+    expect((version, bump), (Version(3, 4, 6, 1), "patch"))  # a lower source patch never lowers it
+
+    version, bump = classify_next(previous, "old", "new", Version(3, 4, 99, 1), "feat: wins over patch edit")
+    expect((version, bump), (Version(3, 5, 0, 1), "minor"))
 
     version, bump = classify_next(
         previous,

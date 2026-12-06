@@ -245,6 +245,18 @@ jobs:
       - name: Regression-test canonical version contract
         run: python scripts/test_version_contract.py
 
+      - name: Regression-test the target-workflow expression rewriter
+        run: python scripts/test_rewrite_expressions.py
+
+      - name: Regression-test scheduled routing isolation and write retries
+        run: python scripts/test_schedule_isolation.py
+
+      - name: Regression-test the Jules dispatch author gate
+        run: python scripts/test_jules_dispatch_gate.py
+
+      - name: Regression-test trigger filter globs
+        run: python scripts/test_dispatch_globs.py
+
       - name: Check Worker event-consumer map is current and has no routing gaps
         run: python scripts/test_event_consumers.py
 

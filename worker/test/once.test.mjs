@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { claimOnce } from "../src/once.js";
+import { claimOnce, releaseOnce } from "../src/once.js";
 
 function fakeKv() {
   const data = new Map();
@@ -9,6 +9,7 @@ function fakeKv() {
     puts: [],
     async get(key) { return data.has(key) ? data.get(key) : null; },
     async put(key, value, options) { data.set(key, value); this.puts.push([key, options]); },
+    async delete(key) { data.delete(key); },
   };
 }
 
@@ -34,4 +35,13 @@ test("without a KV binding every call is the first", async () => {
 test("a KV failure fails open", async () => {
   const broken = { async get() { throw new Error("kv down"); }, async put() { throw new Error("kv down"); } };
   assert.equal(await claimOnce(broken, "x", 60), true);
+});
+
+test("a released claim can be taken again; a broken or missing store never throws", async () => {
+  const kv = fakeKv();
+  assert.equal(await claimOnce(kv, "k", 60), true);
+  await releaseOnce(kv, "k");
+  assert.equal(await claimOnce(kv, "k", 60), true);
+  await releaseOnce(undefined, "k");
+  await releaseOnce({ async delete() { throw new Error("kv down"); } }, "k");
 });

@@ -51,6 +51,19 @@ test("/webhook rejects a missing, malformed, wrong-secret or tampered signature"
   }
 });
 
+test("/webhook refuses an oversized body before reading or verifying it, declared or not", async () => {
+  const big = "x".repeat(5 * 1024 * 1024 + 1);
+  const declared = webhook(big, { "Content-Length": String(big.length) });
+  assert.equal((await worker.fetch(declared, ENV)).status, 413);
+  const chunked = new Request(`${ORIGIN}/webhook`, {
+    method: "POST",
+    headers: { "X-GitHub-Event": "ping" },
+    body: new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode(big)); c.close(); } }),
+    duplex: "half",
+  });
+  assert.equal((await worker.fetch(chunked, ENV)).status, 413);
+});
+
 test("/webhook accepts the derived-secret signature and answers a ping", async () => {
   const body = JSON.stringify({ zen: "Design for failure." });
   const response = await worker.fetch(webhook(body, { "X-Hub-Signature-256": signBody(body) }), ENV);

@@ -31,6 +31,9 @@ assert v.render_recorded("versionCode=90\nversionName=1.2.3.9\n", 58, "") == "ve
 assert v.render_recorded("versionCode=57\nversionName=1.2.3.9\nversionBuild=9\n", 58) == \
     "versionCode=58\nversionName=1.2.3.9\nversionBuild=9\n", "code-only record leaves the name alone"
 
+lowered = v.render_recorded("versionCode=20\nversionName=1.0.0.5\nversionBuild=5\n", 10, "1.0.0.3")
+assert lowered == "versionCode=20\nversionName=1.0.0.5\nversionBuild=5\n", "an older record lowers no field"
+
 # QuicLoc's existing file is app/version.properties, not the root contract.
 # Gradle increments VERSION_C and VERSION_D once on each assemble/bundle.
 legacy = v.parse_properties("VERSION_A=1\nVERSION_B=3\nVERSION_C=25\nVERSION_D=2035\n")

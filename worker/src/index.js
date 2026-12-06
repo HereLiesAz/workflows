@@ -37,8 +37,6 @@ let azphaltPublishTokenCache = "";
 let azphaltPublishTokenExpiresAt = 0;
 let nolawalletIdTokenCache = "";
 let nolawalletIdTokenExpiresAt = 0;
-let graffuxStrokeDataTokenCache = "";
-let graffuxStrokeDataTokenExpiresAt = 0;
 // GitHub API traffic uses short-lived App installation tokens, never DISPATCH_TOKEN.
 
 /**
@@ -64,27 +62,6 @@ export class RepositoryTokens extends WorkerEntrypoint {
     return {
       token: azphaltPublishTokenCache,
       expiresAt: new Date(azphaltPublishTokenExpiresAt * 1000).toISOString(),
-    };
-  }
-
-  /**
-   * For the `graffux` Worker's stroke relay (HereLiesAz/Graffux workers/stroke-relay): it commits
-   * opted-in training sessions to the `stroke-data` branch of HereLiesAz/Graffux. Contents only, on
-   * that one repository, so the relay holds no GitHub secret and a leaked token is short-lived.
-   */
-  async graffuxStrokeDataToken() {
-    const now = Math.floor(Date.now() / 1000);
-    if (!graffuxStrokeDataTokenCache || now >= graffuxStrokeDataTokenExpiresAt - 300) {
-      const minted = await mintInstallationToken(this.env, {
-        repositories: ["Graffux"],
-        permissions: { contents: "write" },
-      });
-      graffuxStrokeDataTokenCache = minted.token;
-      graffuxStrokeDataTokenExpiresAt = minted.expiresAt;
-    }
-    return {
-      token: graffuxStrokeDataTokenCache,
-      expiresAt: new Date(graffuxStrokeDataTokenExpiresAt * 1000).toISOString(),
     };
   }
 
@@ -907,11 +884,33 @@ function exactClaim(body, claims, key) {
 }
 
 async function readRawBody(request) {
-  const rawBody = await request.text();
-  if (new TextEncoder().encode(rawBody).byteLength > MAX_REQUEST_JSON_BYTES) {
+  const declared = Number(request.headers.get("content-length"));
+  if (Number.isFinite(declared) && declared > MAX_REQUEST_JSON_BYTES) {
     throw new HttpError(413, "Request payload is too large");
   }
-  return rawBody;
+  if (!request.body) return "";
+  // Read with a cap: a missing or lying Content-Length must not make the isolate buffer the whole body
+  // (this runs before the webhook signature is checked).
+  const reader = request.body.getReader();
+  const chunks = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > MAX_REQUEST_JSON_BYTES) {
+      await reader.cancel().catch(() => {});
+      throw new HttpError(413, "Request payload is too large");
+    }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder().decode(bytes);
 }
 
 async function readJsonBody(request) {

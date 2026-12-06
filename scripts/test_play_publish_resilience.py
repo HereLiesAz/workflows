@@ -169,7 +169,7 @@ assert "reached none of the requested Play tracks" in log, log
 SHELL = supersede_shell()
 
 
-def run_supersede(compare_json: str, event: str = "push", ref: str = "main") -> str:
+def run_supersede(compare_json: str, event: str = "push", ref: str = "main", contract: str = "") -> str:
     with tempfile.TemporaryDirectory() as tmp:
         bindir = Path(tmp) / "bin"
         bindir.mkdir()
@@ -180,8 +180,11 @@ def run_supersede(compare_json: str, event: str = "push", ref: str = "main") -> 
             "#!/usr/bin/env bash\n"
             'path="$2"\n'
             'if [ "$path" = "repos/o/r" ]; then echo main; exit 0; fi\n'
+            'case "$*" in *repos/o/c/contents/registry/1*) '
+            'if [ -n "${CONTRACT:-}" ]; then '
+            'case "$*" in *Accept*) printf "%s" "$CONTRACT" ;; *) echo android-play-release-x.source.yml ;; esac; fi; exit 0 ;; esac\n'
             'jqexpr=""; while [ $# -gt 0 ]; do if [ "$1" = "--jq" ]; then jqexpr="$2"; fi; shift; done\n'
-            'printf "%s" "$COMPARE" | jq -r "$jqexpr"\n',
+            'if [ -z "$jqexpr" ]; then printf "%s" "$COMPARE"; else printf "%s" "$COMPARE" | jq -r "$jqexpr"; fi\n',
             encoding="utf-8",
         )
         gh.chmod(gh.stat().st_mode | stat.S_IEXEC)
@@ -199,6 +202,8 @@ def run_supersede(compare_json: str, event: str = "push", ref: str = "main") -> 
             "TARGET_REF_TYPE": "branch",
             "TARGET_EVENT_NAME": event,
         }
+        if contract:
+            env.update({"CONTRACT": contract, "TARGET_REPOSITORY_ID": "1", "GITHUB_REPOSITORY": "o/c", "GH_TOKEN": "t"})
         proc = subprocess.run(["bash", str(script)], env=env, capture_output=True, text=True, timeout=30)
         assert proc.returncode == 0, proc.stderr
         return out.read_text(encoding="utf-8").strip()
@@ -220,6 +225,13 @@ assert run_supersede(newer_bookkeeping) == "superseded=false"
 assert run_supersede(same) == "superseded=false"
 assert run_supersede(newer_code, event="workflow_dispatch") == "superseded=false"
 assert run_supersede(newer_code, ref="feature") == "superseded=false"
+# A newer commit outside the target's trigger paths is never dispatched, so it supersedes nothing.
+CONTRACT = 'on:\n  push:\n    branches: [main]\n    paths:\n      - "app/**"\n      - "*.gradle.kts"\n  workflow_dispatch:\n'
+assert run_supersede(compare("ahead", ["README.md"], ["docs: x"]), contract=CONTRACT) == "superseded=false"
+assert run_supersede(compare("ahead", ["workers/a.js"], ["fix: x"]), contract=CONTRACT) == "superseded=false"
+assert run_supersede(compare("ahead", ["README.md", "app/a.kt"], ["fix: x"]), contract=CONTRACT) == "superseded=true"
+assert run_supersede(compare("ahead", ["build.gradle.kts"], ["fix: x"]), contract=CONTRACT) == "superseded=true"
+assert run_supersede(compare("ahead", ["sub/build.gradle.kts"], ["fix: x"]), contract=CONTRACT) == "superseded=false"
 # A newer [skip ci] commit never starts a replacement run (pushDropReason / dispatch_request drop it),
 # so it must not supersede, whatever files it changes; neither must any other skip token, in any case.
 for token in ("[skip ci]", "[CI Skip]", "[no ci]", "[skip actions]", "[actions skip]"):

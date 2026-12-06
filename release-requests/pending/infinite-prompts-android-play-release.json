@@ -1,0 +1,22 @@
+{
+  "_status": "STAGED, NOT LIVE. Play publication needs Az's go-ahead. Profile keys follow the fields android-play-release.yml reads; the dispatch envelope (target_*, source_*) is filled at release time from the registry.",
+  "target_repository": "HereLiesAz/infinite-prompts",
+  "target_repository_id": "1481805475",
+  "target_repository_owner_id": "103241502",
+  "target_repository_name": "infinite-prompts",
+  "target_workflow_name": "Android Play Release",
+  "purpose_profile_json": {
+    "signing": "raw-jks",
+    "java_version": "17",
+    "setup_android": true,
+    "android_packages": "platforms;android-36 build-tools;36.0.0",
+    "package_name": "com.hereliesaz.infiniteprompts",
+    "external_versioning": true,
+    "build_command": "cd android && chmod +x gradlew && ./gradlew --no-daemon :app:bundleRelease -PversionCodeOverride=\"$ANDROID_VERSION_CODE\" -PversionNameOverride=\"$VERSION\"",
+    "aab_glob": "android/app/build/outputs/bundle/release/*.aab",
+    "tracks": [{ "track": "internal", "status": "draft" }],
+    "publish_default": false,
+    "publish_on_push": false,
+    "native_debug_symbols": "NONE"
+  }
+}

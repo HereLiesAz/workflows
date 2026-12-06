@@ -1,0 +1,33 @@
+# Reviewed caller of HereLiesAz/workflows' pinned-asset-vendor.yml.
+# Admitted by its exact blob in HereLiesAz/workflows scripts/sync_repository.py; any edit needs a
+# new review and admission there first (docs/PINNED_ASSETS_PAGES.md in that repository).
+#
+# Commits the pinned Azrienoch release assets (fonts/azrienoch.pin.json: release tag and the
+# SHA-256 of each asset) under vendor/azrienoch, once. To move to a newer release, change the pin
+# and delete vendor/azrienoch in the same commit; the manifest is then absent and this runs again.
+name: Vendor Azrienoch
+on:
+  push:
+    branches: [main]
+    paths:
+      - fonts/azrienoch.pin.json
+      - vendor/azrienoch/**
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: vendor-azrienoch
+  cancel-in-progress: false
+jobs:
+  vendor:
+    uses: HereLiesAz/workflows/.github/workflows/pinned-asset-vendor.yml@973a1fca566c9d78e4bdaf752f4955a2bc9b236a
+    permissions:
+      contents: write
+    with:
+      target_repository: ${{ github.repository }}
+      vendor_command: node scripts/vendor-azrienoch.mjs
+      vendor_path: vendor/azrienoch
+      vendor_manifest: vendor/azrienoch/manifest.json
+      commit_message: Vendor pinned Azrienoch release
+      node_version: '22'
+      max_blob_bytes: 5000000
+      max_total_bytes: 20000000

@@ -6,11 +6,11 @@ full history of the last 20 runs is in `repositories/<repository_id>.json`.
 
 | Repository | Workflow | State | Run | Branch | Commit | Updated | Report |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| [HereLiesAz/aive](https://github.com/HereLiesAz/aive) | Android CI | ❌ failure | [#4062](https://github.com/HereLiesAz/aive/actions/runs/47478562492) | main | `0c1292a` | 2026-12-05T04:27:47Z |  |
+| [HereLiesAz/aive](https://github.com/HereLiesAz/aive) | Android CI | ❌ failure | [#4063](https://github.com/HereLiesAz/aive/actions/runs/47588874520) | main | `978ca0b` | 2026-12-06T00:42:20Z |  |
 | [HereLiesAz/aive](https://github.com/HereLiesAz/aive) | BITCOS Engine | ✅ success | [#109](https://github.com/HereLiesAz/aive/actions/runs/46836362543) | main | `4d3d723` | 2026-12-02T07:58:02Z |  |
-| [HereLiesAz/aive](https://github.com/HereLiesAz/aive) | Dependency Submission | ✅ success | [#179](https://github.com/HereLiesAz/aive/actions/runs/47302493344) | main | `5fab1ca` | 2026-12-04T09:02:58Z |  |
-| [HereLiesAz/aive](https://github.com/HereLiesAz/aive) | Build and Deploy | ❌ failure | [#3409](https://github.com/HereLiesAz/aive/actions/runs/47478562504) | main | `0c1292a` | 2026-12-05T04:29:18Z |  |
-| [HereLiesAz/aive](https://github.com/HereLiesAz/aive) | Termux proot watch | ⏭ skipped | [#14](https://github.com/HereLiesAz/aive/actions/runs/47478908057) | main | `9302d50` | 2026-12-05T04:29:29Z |  |
+| [HereLiesAz/aive](https://github.com/HereLiesAz/aive) | Dependency Submission | ✅ success | [#180](https://github.com/HereLiesAz/aive/actions/runs/47588874457) | main | `978ca0b` | 2026-12-06T00:41:12Z |  |
+| [HereLiesAz/aive](https://github.com/HereLiesAz/aive) | Build and Deploy | ❌ failure | [#3410](https://github.com/HereLiesAz/aive/actions/runs/47588874522) | main | `978ca0b` | 2026-12-06T00:46:28Z |  |
+| [HereLiesAz/aive](https://github.com/HereLiesAz/aive) | Termux proot watch | ⏳ queued (1/1 jobs) | [#15](https://github.com/HereLiesAz/aive/actions/runs/47589560443) | main | `539875c` | 2026-12-06T00:46:31Z |  |
 | [HereLiesAz/camera-unroll](https://github.com/HereLiesAz/camera-unroll) | CI | ✅ success | [#21](https://github.com/HereLiesAz/camera-unroll/actions/runs/46346847129) | main | `e428387` | 2026-11-30T03:26:31Z | android: Debug and release (R8) APKs build; unit tests; lint; test: Common unit tests; web and desktop compile |
 | [HereLiesAz/CaptureTheFlag](https://github.com/HereLiesAz/CaptureTheFlag) | CI | ✅ success | [#56](https://github.com/HereLiesAz/CaptureTheFlag/actions/runs/45328734153) | main | `147fa5d` | 2026-11-24T04:49:44Z | test: Node and shared tests |
 | [HereLiesAz/clappiest](https://github.com/HereLiesAz/clappiest) | CI | ✅ success | [#5](https://github.com/HereLiesAz/clappiest/actions/runs/42129876208) | main | `b43173e` | 2026-11-05T23:37:53Z | unit-tests: JVM unit tests (:app:testDebugUnitTest) |

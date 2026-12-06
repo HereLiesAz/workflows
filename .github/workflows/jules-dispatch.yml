@@ -219,7 +219,13 @@ jobs:
               title = issue.get("title") or ""
               body = issue.get("body") or ""
               issue_number = str(issue.get("number") or "")
-              if event.get("action") in ("opened", "reopened"):
+              # Issue text is untrusted prompt input to a session that opens PRs: as for comments, only
+              # a human owner, member or collaborator can start it.
+              if (
+                  event.get("action") in ("opened", "reopened")
+                  and (issue.get("user") or {}).get("type") == "User"
+                  and (issue.get("author_association") or "") in allowed
+              ):
                   command = "triage"
                   request = body
 

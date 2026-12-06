@@ -104,7 +104,7 @@ def render_recorded(text: str, code: int, name: str = "") -> str:
         return "\n".join(out) + "\n"
     current = _int(props.get("versionCode")) or 0
     updates = {"versionCode": str(max(code, current))}
-    if name:
+    if name and code >= current:
         updates.update({"versionName": name, "versionBuild": name.rsplit(".", 1)[-1]})
     out: list[str] = []
     seen: set[str] = set()

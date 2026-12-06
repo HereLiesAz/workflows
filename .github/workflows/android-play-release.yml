@@ -185,6 +185,8 @@ jobs:
           TARGET_REF_NAME: ${{ inputs.target_ref_name }}
           TARGET_REF_TYPE: ${{ inputs.target_ref_type }}
           TARGET_EVENT_NAME: ${{ inputs.target_event_name }}
+          TARGET_REPOSITORY_ID: ${{ inputs.target_repository_id }}
+          CENTRAL_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
@@ -200,8 +202,21 @@ jobs:
               # Tokens mirror scripts/dispatch_request.py CI_SKIP_TOKENS and worker/src/event-filter.js
               # (test_play_publish_resilience.py fails if the three drift). A [skip ci] push never
               # starts a replacement run, so only a newer commit WITHOUT a token can supersede.
+              # Only files that start a release can supersede one: a newer docs-only push is never
+              # dispatched, so skipping this commit for it would ship neither. The globs come from the
+              # target's trigger contract in this repository's registry; empty (any lookup failure)
+              # means any file counts.
+              globs=""
+              if [ -n "${TARGET_REPOSITORY_ID:-}" ] && [ -n "${GITHUB_REPOSITORY:-}" ]; then
+                contract_dir="repos/$GITHUB_REPOSITORY/contents/registry/$TARGET_REPOSITORY_ID"
+                contract_name="$(GH_TOKEN="${CENTRAL_TOKEN:-$GH_TOKEN}" gh api "$contract_dir" --jq '[.[].name | select(test("^android-play-release-.*[.]source[.]yml$"))][0] // empty' 2>/dev/null || true)"
+                if [ -n "$contract_name" ]; then
+                  globs="$(GH_TOKEN="${CENTRAL_TOKEN:-$GH_TOKEN}" gh api -H 'Accept: application/vnd.github.raw' "$contract_dir/$contract_name" 2>/dev/null \
+                    | awk '/^  push:/{p=1;next} p&&/^  [A-Za-z_]+:/{p=0} p&&/^    paths:/{q=1;next} q&&/^      - /{sub(/^      - */,"");gsub(/^["\047]|["\047]$/,"");print;next} {q=0}' || true)"
+                fi
+              fi
               verdict="$(gh api "repos/$TARGET_REPOSITORY/compare/${TARGET_SHA}...${default_branch}" \
-                --jq '[.status, ([.files[]?.filename | select(. != "version.properties" and . != ".version-state.json")] | length), ([.commits[]?.commit.message | ascii_downcase | select(test("\\[(skip ci|ci skip|no ci|skip actions|actions skip)\\]") | not)] | length)] | @tsv' || true)"
+                | jq -r --arg globs "$globs" 'def re: gsub("[.]";"\\.") | gsub("[*][*]";"\u0001") | gsub("[*]";"[^/]*") | gsub("\u0001";".*") | "^" + . + "$"; ($globs | split("\n") | map(select(length > 0 and (startswith("!") | not)) | re)) as $pats | [.status, ([.files[]?.filename | select(. != "version.properties" and . != ".version-state.json") | . as $f | select(($pats | length) == 0 or any($pats[]; . as $p | $f | test($p)))] | length), ([.commits[]?.commit.message | ascii_downcase | select(test("\\[(skip ci|ci skip|no ci|skip actions|actions skip)\\]") | not)] | length)] | @tsv' || true)"
               status="$(printf '%s' "$verdict" | cut -f1)"
               changed="$(printf '%s' "$verdict" | cut -f2)"
               eligible="$(printf '%s' "$verdict" | cut -f3)"
@@ -814,7 +829,7 @@ jobs:
 
       - name: Resolve next versionCode
         id: android_version
-        uses: HereLiesAz/workflows/.github/actions/android-version@8d84df79b40aa5fb756add3a30d2053faf06381f # main
+        uses: HereLiesAz/workflows/.github/actions/android-version@5e58a9ed339a84b1bf68745fe423b8ce0ec807ac # main
         with:
           mode: next
           version-file: ${{ fromJSON(inputs.purpose_profile_json).android_version_file || 'version.properties' }}
@@ -1001,6 +1016,7 @@ jobs:
         if: ${{ env.PUBLISH_PLAY == 'true' && inputs.target_event_name == 'push' }}
         env:
           GH_TOKEN: ${{ steps.target-token.outputs.token }}
+          CENTRAL_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
@@ -1016,8 +1032,21 @@ jobs:
               # Tokens mirror scripts/dispatch_request.py CI_SKIP_TOKENS and worker/src/event-filter.js
               # (test_play_publish_resilience.py fails if the three drift). A [skip ci] push never
               # starts a replacement run, so only a newer commit WITHOUT a token can supersede.
+              # Only files that start a release can supersede one: a newer docs-only push is never
+              # dispatched, so skipping this commit for it would ship neither. The globs come from the
+              # target's trigger contract in this repository's registry; empty (any lookup failure)
+              # means any file counts.
+              globs=""
+              if [ -n "${TARGET_REPOSITORY_ID:-}" ] && [ -n "${GITHUB_REPOSITORY:-}" ]; then
+                contract_dir="repos/$GITHUB_REPOSITORY/contents/registry/$TARGET_REPOSITORY_ID"
+                contract_name="$(GH_TOKEN="${CENTRAL_TOKEN:-$GH_TOKEN}" gh api "$contract_dir" --jq '[.[].name | select(test("^android-play-release-.*[.]source[.]yml$"))][0] // empty' 2>/dev/null || true)"
+                if [ -n "$contract_name" ]; then
+                  globs="$(GH_TOKEN="${CENTRAL_TOKEN:-$GH_TOKEN}" gh api -H 'Accept: application/vnd.github.raw' "$contract_dir/$contract_name" 2>/dev/null \
+                    | awk '/^  push:/{p=1;next} p&&/^  [A-Za-z_]+:/{p=0} p&&/^    paths:/{q=1;next} q&&/^      - /{sub(/^      - */,"");gsub(/^["\047]|["\047]$/,"");print;next} {q=0}' || true)"
+                fi
+              fi
               verdict="$(gh api "repos/$TARGET_REPOSITORY/compare/${TARGET_SHA}...${default_branch}" \
-                --jq '[.status, ([.files[]?.filename | select(. != "version.properties" and . != ".version-state.json")] | length), ([.commits[]?.commit.message | ascii_downcase | select(test("\\[(skip ci|ci skip|no ci|skip actions|actions skip)\\]") | not)] | length)] | @tsv' || true)"
+                | jq -r --arg globs "$globs" 'def re: gsub("[.]";"\\.") | gsub("[*][*]";"\u0001") | gsub("[*]";"[^/]*") | gsub("\u0001";".*") | "^" + . + "$"; ($globs | split("\n") | map(select(length > 0 and (startswith("!") | not)) | re)) as $pats | [.status, ([.files[]?.filename | select(. != "version.properties" and . != ".version-state.json") | . as $f | select(($pats | length) == 0 or any($pats[]; . as $p | $f | test($p)))] | length), ([.commits[]?.commit.message | ascii_downcase | select(test("\\[(skip ci|ci skip|no ci|skip actions|actions skip)\\]") | not)] | length)] | @tsv' || true)"
               status="$(printf '%s' "$verdict" | cut -f1)"
               changed="$(printf '%s' "$verdict" | cut -f2)"
               eligible="$(printf '%s' "$verdict" | cut -f3)"
@@ -1464,7 +1493,7 @@ jobs:
       # access (and the GitHub APK) still starts above it. Never lowers a recorded code.
       - name: Record published versionCode
         if: ${{ env.PUBLISH_PLAY == 'true' && env.ON_DEFAULT_BRANCH == 'true' }}
-        uses: HereLiesAz/workflows/.github/actions/android-version@8d84df79b40aa5fb756add3a30d2053faf06381f # main
+        uses: HereLiesAz/workflows/.github/actions/android-version@5e58a9ed339a84b1bf68745fe423b8ce0ec807ac # main
         with:
           mode: record
           version-file: ${{ fromJSON(inputs.purpose_profile_json).android_version_file || 'version.properties' }}

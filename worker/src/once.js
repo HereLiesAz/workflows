@@ -20,3 +20,16 @@ export async function claimOnce(kv, key, ttlSeconds) {
     return true;
   }
 }
+
+/**
+ * Gives a [claimOnce] key back, for work that failed after claiming it: GitHub's redelivery of the same
+ * body would otherwise be answered "duplicate" and the event lost. Best-effort; never throws.
+ */
+export async function releaseOnce(kv, key) {
+  if (!kv || typeof kv.delete !== "function") return;
+  try {
+    await kv.delete(key);
+  } catch {
+    // The claim then expires with its TTL.
+  }
+}

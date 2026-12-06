@@ -273,6 +273,16 @@ def classify_next(
     if FEATURE_RE.search(message):
         return Version(previous.major, previous.minor + 1, 0, 1), "minor"
 
+    # A hand-edited patch ahead of the recorded one is the new baseline, as a hand-edited
+    # major or minor is: the commit is its first build, not one more patch past the old state.
+    if (
+        source_version is not None
+        and source_version.major == previous.major
+        and source_version.minor == previous.minor
+        and source_version.patch > previous.patch
+    ):
+        return Version(previous.major, previous.minor, source_version.patch, 1), "patch"
+
     return Version(previous.major, previous.minor, previous.patch + 1, 1), "patch"
 
 

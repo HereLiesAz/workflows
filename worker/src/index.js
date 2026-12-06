@@ -1,7 +1,7 @@
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { applyReport, applyWebhookEvent, ciWorkflowForEvent, reportFromClaims, updateLedger } from "./ci-status.js";
 import { receiveCrashReport } from "./crash-report.js";
-import { claimOnce } from "./once.js";
+import { claimOnce, releaseOnce } from "./once.js";
 import { receiveTestReport } from "./test-report.js";
 import { EVENT_CONSUMERS } from "./event-consumers.js";
 import { pushDropReason, routingDropReason, webhookDropReason } from "./event-filter.js";
@@ -351,9 +351,20 @@ async function receiveRepositoryWebhook(request, env) {
   // namespace bound, a signed body is accepted once per day; without one, behaviour is
   // unchanged. The key is the body's digest, never the X-GitHub-Delivery header: the signature
   // covers the body only, so a replay could otherwise change or drop the header to get a fresh key.
-  if (!(await claimOnce(env.WEBHOOK_SEEN, `body:${replayKey}`, 86400))) {
+  const claimKey = `body:${replayKey}`;
+  if (!(await claimOnce(env.WEBHOOK_SEEN, claimKey, 86400))) {
     return json({ ok: true, duplicate: true, delivery });
   }
+  // A claim for a delivery that then failed to dispatch is released, so a redelivery is not "duplicate".
+  try {
+    return await routeWebhook(env, eventName, event, delivery);
+  } catch (error) {
+    await releaseOnce(env.WEBHOOK_SEEN, claimKey);
+    throw error;
+  }
+}
+
+async function routeWebhook(env, eventName, event, delivery) {
 
   // Target-repository CI runs locally; its run/job lifecycle is recorded on the ci-status ledger.
   // Recording never decides routing: a workflow_run some central workflow consumes still flows on.

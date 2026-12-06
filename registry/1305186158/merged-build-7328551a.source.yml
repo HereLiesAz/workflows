@@ -197,6 +197,7 @@ jobs:
         run: |
           scripts/ci/test-check-elf-alignment.sh
           scripts/ci/test-check-ignored-tests.sh
+          scripts/ci/test-setup-android-checksum.sh
           scripts/ci/test-rolling-release.sh
           python3 scripts/ci/test_check_r8_keep_rules.py
           python3 scripts/ci/test_merged_build_naming.py

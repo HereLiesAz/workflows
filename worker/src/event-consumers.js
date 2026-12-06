@@ -1542,7 +1542,8 @@ export const EVENT_CONSUMERS = {
   "1350968130": {
     "repository": "HereLiesAz/azrienoch",
     "events": [
-      "push"
+      "push",
+      "workflow_dispatch"
     ]
   },
   "1352170302": {

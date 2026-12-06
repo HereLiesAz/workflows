@@ -4,7 +4,7 @@
     "id": 1481805475,
     "full_name": "HereLiesAz/infinite-prompts"
   },
-  "updated_at": "2026-12-06T08:41:14.599Z",
+  "updated_at": "2026-12-06T08:41:16.514Z",
   "workflows": {
     ".github/workflows/ci.yml": {
       "name": "CI",
@@ -82,6 +82,16 @@
               "steps_completed": 8,
               "steps_total": 10,
               "current_step": "Post Run actions/setup-node@v4"
+            },
+            "android-release-smoke": {
+              "status": "completed",
+              "conclusion": "cancelled",
+              "html_url": "https://github.com/HereLiesAz/infinite-prompts/actions/runs/47629099854/job/146017249767",
+              "started_at": "2026-12-06T08:40:36Z",
+              "completed_at": "2026-12-06T08:41:13Z",
+              "steps_completed": 5,
+              "steps_total": 11,
+              "current_step": "Run ./gradlew --no-daemon :app:assembleRelease :app:bundleRelease -PskipGraph"
             }
           },
           "reports": {
@@ -103,7 +113,7 @@
           "conclusion": null,
           "html_url": "https://github.com/HereLiesAz/infinite-prompts/actions/runs/47629099854",
           "started_at": "2026-12-06T08:40:30Z",
-          "updated_at": "2026-12-06T08:41:14.599Z"
+          "updated_at": "2026-12-06T08:41:16.514Z"
         },
         {
           "run_id": 47629083963,

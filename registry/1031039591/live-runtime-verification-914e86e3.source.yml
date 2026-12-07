@@ -98,7 +98,13 @@ jobs:
 
           if [ "$use_ollama" = true ]; then
             echo "No hosted-provider credential selected; bootstrapping real local Ollama inference."
-            curl -fsSL https://ollama.com/install.sh | sh
+            ollama_version=v0.13.5
+            ollama_sha256=41fb93ff8be35e4d2d22bafd1c42b487efb15b766076d976766bd1ee4db3f8e2
+            ollama_tgz="${RUNNER_TEMP}/ollama-linux-amd64.tgz"
+            curl -fsSL "https://github.com/ollama/ollama/releases/download/${ollama_version}/ollama-linux-amd64.tgz" -o "$ollama_tgz"
+            echo "${ollama_sha256}  ${ollama_tgz}" | sha256sum --check --strict -
+            sudo tar -C /usr/local -xzf "$ollama_tgz"
+            rm -f "$ollama_tgz"
             nohup env OLLAMA_HOST=127.0.0.1:11434 ollama serve >"${RUNNER_TEMP}/ollama.log" 2>&1 &
             for attempt in $(seq 1 60); do
               if curl -fsS http://127.0.0.1:11434/api/tags >/dev/null; then

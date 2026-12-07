@@ -166,9 +166,11 @@ def lookup(returncode, stderr):
 
         @staticmethod
         def run(args, **kwargs):
+            if "/releases?" in args[2]:  # the draft listing behind a 404: no drafts
+                return subprocess.CompletedProcess(args, 0, "[]", "")
             return subprocess.CompletedProcess(args, returncode, '{"assets": []}', stderr)
 
-    namespace = load("release_json", repo="HereLiesAz/illumera", fail=raising_fail)
+    namespace = load("release_json", "draft_release_json", repo="HereLiesAz/illumera", fail=raising_fail)
     namespace["subprocess"] = Process
     try:
         return namespace["release_json"]("0.12.35"), None

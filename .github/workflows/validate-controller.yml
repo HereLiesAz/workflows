@@ -307,8 +307,14 @@ jobs:
       - name: Regression-test four-part version derivation
         run: python scripts/test_four_part_version.py
 
+      - name: Regression-test grouped release draft lookup
+        run: python scripts/test_grouped_release_draft_lookup.py
+
       - name: Check release request printf escaping
         run: python scripts/test_release_requests.py
+
+      - name: Check registered source hardening and manifest hashes
+        run: python scripts/test_registry_source_hardening.py
 
       - name: Check Worker JavaScript
         run: |

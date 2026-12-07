@@ -24,6 +24,8 @@ if not source:
     path = Path(source_file)
     if not path.is_file():
         fail(f"Version source file does not exist: {source_file}")
+    # java.util.Properties (what Gradle reads) keeps the LAST of a duplicated key, so the version
+    # released must be the last one too, not the first.
     for raw in path.read_text(encoding="utf-8").splitlines():
         line = raw.strip()
         if not line or line.startswith("#") or "=" not in line:
@@ -31,7 +33,6 @@ if not source:
         key, value = line.split("=", 1)
         if key.strip() == source_key:
             source = value.strip()
-            break
     if not source:
         fail(f"Version key {source_key!r} not found in {source_file}")
 

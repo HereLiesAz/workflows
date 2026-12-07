@@ -215,7 +215,15 @@ jobs:
             // Nothing the agent started may outlive it; then take the checkout back.
             try { execFileSync("sudo", ["pkill", "-KILL", "-u", "aive-agent"]); } catch {}
             execFileSync("sudo", ["chown", "-R", runnerOwner, workspace]);
-            fs.copyFileSync(gitConfigSnapshot, path.join(workspace, ".git", "config"));
+            // The agent had write access to the workspace. Refuse a replaced or symlinked .git, and
+            // never write through whatever it left at .git/config.
+            const gitDir = path.join(workspace, ".git");
+            const gitConfigPath = path.join(gitDir, "config");
+            if (!fs.lstatSync(gitDir).isDirectory()) {
+              throw new Error(".git is not a real directory after the agent run; refusing to restore its config");
+            }
+            fs.rmSync(gitConfigPath, { force: true });
+            fs.copyFileSync(gitConfigSnapshot, gitConfigPath, fs.constants.COPYFILE_EXCL);
 
             git("config", "user.name", "aive-opencode[bot]");
             git("config", "user.email", "aive-opencode@users.noreply.github.com");

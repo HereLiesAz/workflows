@@ -44,4 +44,16 @@ assert code == 0 and values["version"] == "1.2.3.7"
 code, values, out = derive("1.2.3.0", build="007")
 assert code == 1 and not values, out
 
+# A duplicated key resolves like java.util.Properties: the last one wins.
+with tempfile.TemporaryDirectory() as directory:
+    props = Path(directory) / "version.properties"
+    props.write_text("versionName=1.0.0.0\n# comment\nversionName=2.5.6.0\n", encoding="utf-8")
+    output = Path(directory) / "output"
+    output.touch()
+    env = {"PATH": os.environ.get("PATH", ""), "SOURCE_VERSION_FILE": str(props),
+           "SOURCE_VERSION_KEY": "versionName", "BUILD_NUMBER": "9", "GITHUB_OUTPUT": str(output)}
+    completed = subprocess.run([sys.executable, str(DERIVE)], env=env, text=True, capture_output=True)
+    assert completed.returncode == 0, completed.stdout
+    assert "version=2.5.6.9" in output.read_text().splitlines(), output.read_text()
+
 print("four-part-version: canonical sources derive, leading zeros are refused.")

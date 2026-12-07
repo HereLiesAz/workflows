@@ -231,7 +231,12 @@ jobs:
           git -c http.https://github.com/.extraheader="AUTHORIZATION: basic $auth" push -u origin "$branch"
 
           # A summary of what actually moved, so the reviewer sees the change in package terms rather
-          # than as a wall of binary diffs.
+          # than as a wall of binary diffs. The base is the commit this run checked out: the job's
+          # checkout creates no origin/<branch> ref, and a diff failure must fail the step instead of
+          # reading as "nothing changed".
+          added_packages="$(git diff --diff-filter=A --name-only "${GITHUB_SHA}...$branch" \
+            -- apps/storefront/registry/packages)"
+          lockfile_diff="$(git diff "${GITHUB_SHA}...$branch" -- apps/storefront/registry/sources.json)"
           {
             echo "Sync mode: **$MODE**."
             echo ""
@@ -242,14 +247,12 @@ jobs:
             echo "Bytes that did not exist in the catalog before this run — i.e. sources that were"
             echo "pinned in the lockfile but never published."
             echo '```'
-            git diff --diff-filter=A --name-only "origin/${GITHUB_REF_NAME}...$branch" \
-              -- apps/storefront/registry/packages \
-              | sed 's#.*/##' || true
+            printf '%s\n' "$added_packages" | sed 's#.*/##'
             echo '```'
             echo ""
             echo "## Lockfile changes"
             echo '```'
-            git diff "origin/${GITHUB_REF_NAME}...$branch" -- apps/storefront/registry/sources.json \
+            printf '%s\n' "$lockfile_diff" \
               | grep -E '^[+-] +"(id|ref|version)"' || echo "(no lockfile field changes)"
             echo '```'
           } > /tmp/pr-body.md

@@ -783,8 +783,12 @@ async function receiveRemoteRunCallback(request, env) {
   const description = sanitizeStatusDescription(body.description, fallback);
 
   await dispatchRemoteRunResult(env, claims, state, description);
-  await markRemoteRunJtiUsed(env.REMOTE_RUN_JTI, claims);
+  // Reported first: the finalizer is already dispatched, so the sweep must stop treating this run
+  // as pending before anything else can fail. If the later single-use write fails, the runner's
+  // retry just dispatches the same result again; the other order let a failed second write leave
+  // the record pending and the sweep then dispatch a failure over this success.
   await markRemoteRunReported(env.REMOTE_RUN_JTI, claims);
+  await markRemoteRunJtiUsed(env.REMOTE_RUN_JTI, claims);
 
   return json({
     ok: true,

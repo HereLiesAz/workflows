@@ -19,10 +19,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.event.release.tag_name }}
         run: |
-          if [ -z "$AZP_PRIVATE_KEY" ]; then echo "AZP_PRIVATE_KEY not set - skipping"; exit 0; fi
+          if [ -z "$AZP_PRIVATE_KEY" ]; then echo "::error::AZP_PRIVATE_KEY is not set; refusing to leave .azp assets unsigned"; exit 1; fi
           TAG="${TAG:-$(gh release view -R "$GITHUB_REPOSITORY" --json tagName -q .tagName 2>/dev/null)}"
           if [ -z "$TAG" ]; then echo "no release to sign"; exit 0; fi
-          npm install --no-audit --no-fund @azphalt/azp
+          npm install --no-audit --no-fund --ignore-scripts @azphalt/azp@0.7.0
           mkdir sign && cd sign
           if ! gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p '*.azp'; then echo "no .azp assets"; exit 0; fi
           node -e '
@@ -37,4 +37,4 @@ jobs:
             }
             if (!n) console.log("no .azp files downloaded");
           '
-          gh release upload "$TAG" *.azp --clobber -R "$GITHUB_REPOSITORY" || true
+          gh release upload "$TAG" *.azp --clobber -R "$GITHUB_REPOSITORY"

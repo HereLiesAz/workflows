@@ -206,7 +206,13 @@ export async function sweepExpiredRemoteRuns(store, finalize, now = Math.floor(D
         console.error(`remote-run sweep: could not finalize ${name}`, error);
         continue;
       }
-      await writeRecord(store, name, { ...record, state: "expired" }, now);
+      // The finalizer awaited the network: a rerun may have recorded a newer pending run under this
+      // key meanwhile (or the callback reported this one late). Writing the stale copy back would
+      // erase that, so only expire the record that is still the one that was finalized.
+      const current = await readRecord(store, name);
+      if (current && current.jti === record.jti && current.state === "pending") {
+        await writeRecord(store, name, { ...current, state: "expired" }, now);
+      }
       finalized.push(record);
     }
     cursor = page.list_complete ? undefined : page.cursor;

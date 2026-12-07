@@ -4,6 +4,10 @@
 
 name: Sync changed registry sources
 
+# Manual only, on purpose: run it with the target repository after changing a registry source. A push
+# trigger on registry/** would fire on every account-wide sync commit (which writes registry/), and each
+# run can itself commit registry changes, so a loop is not ruled out. The registry-push diff logic below
+# is reachable only through a dispatch that supplies the commit range.
 on:
   workflow_dispatch:
     inputs:

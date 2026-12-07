@@ -233,6 +233,16 @@ Current curated implementations are:
 
 Per-repository source state and bindings are stored under `registry/<repository-id>/`. Equivalent behavior is bound to one purpose-level workflow; repository-specific executors are kept only when the behavior is genuinely unique or still awaiting semantic review.
 
+## Research corpus acquisition
+
+`.github/workflows/research-corpus-acquisition.yml` is manually dispatched. It checks out a public HereLiesAz repository at an exact SHA, runs one Python script from it under `research/` (or another `script_prefix`) with caller-supplied string arguments, and uploads the script's output directory as a short-lived artifact. `scripts/run_acquisition.py` enforces the bounds: no shell, no tokens in the script's environment, a hard timeout (1-180 minutes), and only `.tsv`, `.json` and `.jsonl` files up to 50 MiB. Raw pages or media fail the run. Nothing is committed or released automatically.
+
+~~~sh
+gh workflow run research-corpus-acquisition.yml --repo HereLiesAz/workflows \
+  -f target_repository=OWNER/REPOSITORY -f target_repository_id=ID -f target_sha=SHA \
+  -f script=research/corpora/stm_fulltext.py -f arguments_json='[]'
+~~~
+
 ## Repository-local scripts and actions
 
 Project-specific `scripts/` and local composite actions stay in their target repositories. Central jobs that need them check out the originating repository at the originating SHA, keeping those dependencies version-locked to the target commit.

@@ -1,0 +1,147 @@
+# workflow-policy: generalized-v1
+# workflow-purpose: Manually run a repository-provided, bounded data-acquisition script on a network-enabled runner and upload only its derived data files as a short-lived artifact.
+# required-secret: GH_TOKEN | Central GitHub token used for cross-repository API, release, status, package, and synchronization operations.
+#
+# Scope and limits
+# - The target repository supplies the script; this workflow supplies bounds. The script must be a
+#   Python file under script_prefix, receives only the arguments in arguments_json plus an
+#   --output directory chosen here, and runs without a shell, without credentials and under a timeout.
+# - Only .tsv, .json and .jsonl files up to 50 MiB may leave the output directory (scripts/run_acquisition.py).
+#   Raw third-party text, HTML or media fail the run instead of being published.
+# - The artifact is never committed, released or published automatically. Review source rights before
+#   moving derived evidence anywhere else.
+
+name: Research Corpus Acquisition
+run-name: Research Corpus Acquisition · ${{ inputs.script }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_repository:
+        description: owner/repository that supplies the acquisition script
+        required: true
+        type: string
+      target_repository_id:
+        description: immutable numeric id of target_repository, checked before any checkout
+        required: true
+        type: string
+      target_sha:
+        description: immutable source revision to run
+        required: true
+        type: string
+      script:
+        description: Python script path inside the target repository, e.g. research/corpora/topic_crawl.py
+        required: true
+        type: string
+      script_prefix:
+        description: Directory prefix the script must live under
+        required: false
+        default: research/
+        type: string
+      arguments_json:
+        description: 'JSON array of string arguments; the workflow appends --output itself'
+        required: false
+        default: '[]'
+        type: string
+      timeout_minutes:
+        description: Hard timeout for the script, 1-180
+        required: false
+        default: '30'
+        type: string
+      artifact_name:
+        description: Name of the uploaded derived-data artifact
+        required: false
+        default: acquisition-output
+        type: string
+      retention_days:
+        description: Artifact retention, 1-30 days
+        required: false
+        default: '7'
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  TARGET_REPOSITORY: ${{ inputs.target_repository }}
+  TARGET_REPOSITORY_ID: ${{ inputs.target_repository_id }}
+
+jobs:
+  policy_secret_preflight:
+    runs-on: ubuntu-latest
+    env:
+      REQUIRED_GH_TOKEN: ${{ secrets.GH_TOKEN }}
+    steps:
+      - name: Validate required secrets
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "${REQUIRED_GH_TOKEN:-}" || {
+            echo "::error::Missing required secret GH_TOKEN — Central GitHub token used for cross-repository API, release, status, package, and synchronization operations."
+            exit 1
+          }
+
+  validate_target:
+    needs: policy_secret_preflight
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate immutable target identity
+        env:
+          GH_TOKEN: ${{ secrets.GH_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          repo_json="$(gh api "repos/${TARGET_REPOSITORY}")"
+          [[ "$(jq -r '.id' <<<"$repo_json")" == "$TARGET_REPOSITORY_ID" ]] || { echo "::error::Repository ID mismatch" >&2; exit 1; }
+          [[ "$(jq -r '.owner.id' <<<"$repo_json")" == "103241502" ]] || { echo "::error::Repository is not owned by HereLiesAz" >&2; exit 1; }
+          [[ "$(jq -r '.private' <<<"$repo_json")" == "false" ]] || { echo "::error::Only public repositories are eligible" >&2; exit 1; }
+
+  acquire:
+    needs: validate_target
+    runs-on: ubuntu-latest
+    timeout-minutes: 200
+    steps:
+      - name: Check out requested repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ inputs.target_repository }}
+          ref: ${{ inputs.target_sha }}
+          token: ${{ secrets.GH_TOKEN }}
+          path: target
+          persist-credentials: false
+
+      - name: Check out central runner script
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: central
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+
+      - name: Run acquisition
+        shell: bash
+        env:
+          SCRIPT: ${{ inputs.script }}
+          SCRIPT_PREFIX: ${{ inputs.script_prefix }}
+          ARGUMENTS_JSON: ${{ inputs.arguments_json }}
+          TIMEOUT_MINUTES: ${{ inputs.timeout_minutes }}
+        run: |
+          set -euo pipefail
+          python3 -I central/scripts/run_acquisition.py \
+            --root target \
+            --script "$SCRIPT" \
+            --prefix "$SCRIPT_PREFIX" \
+            --arguments-json "$ARGUMENTS_JSON" \
+            --timeout-minutes "$TIMEOUT_MINUTES" \
+            --output "$RUNNER_TEMP/acquisition-output"
+
+      - name: Upload derived data
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ inputs.artifact_name }}
+          path: ${{ runner.temp }}/acquisition-output
+          retention-days: ${{ inputs.retention_days }}
+          if-no-files-found: error

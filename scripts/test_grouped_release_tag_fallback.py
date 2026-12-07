@@ -310,3 +310,36 @@ assert refusal and "legacy" in refusal, refusal
 source_text = SOURCE.read_text(encoding="utf-8")
 assert source_text.index("\nrefuse_immutable_additions()") < source_text.index("\nensure_immutable_tag(build_tag")
 print("Immutable group release: additions are refused before any tag or upload.")
+
+
+# GitHub stores "Infinite Prompts-0.1.2.1-release.apk" as "Infinite.Prompts-0.1.2.1-release.apk". A second
+# upload of the same file must be recognised as already published, not fail with "already exists".
+import hashlib
+import tempfile
+
+assets = load("github_asset_name")
+assert assets["github_asset_name"]("Infinite Prompts-0.1.2.1-release.apk") == "Infinite.Prompts-0.1.2.1-release.apk"
+assert assets["github_asset_name"]("plain-1.0.0.1.apk") == "plain-1.0.0.1.apk"
+
+with tempfile.TemporaryDirectory() as tmp:
+    local = Path(tmp) / "Infinite Prompts-0.1.2.1-release.apk"
+    local.write_bytes(b"apk bytes")
+    digest = "sha256:" + hashlib.sha256(b"apk bytes").hexdigest()
+
+    def published(remote_name, remote_digest):
+        release = {"assets": [{"name": remote_name, "digest": remote_digest}]}
+        ns = load("github_asset_name", "existing_asset", "already_published",
+                  release_json=lambda tag: release, sha256=lambda p: hashlib.sha256(p.read_bytes()).hexdigest(),
+                  fail=raising_fail, repo="o/r", gh=lambda *a, **k: "")
+        return ns["already_published"]("0.1.2", local)
+
+    assert published("Infinite.Prompts-0.1.2.1-release.apk", digest) is True  # dotted name, same bytes
+    assert published("Infinite Prompts-0.1.2.1-release.apk", digest) is True  # literal name still matches
+    try:
+        published("Infinite.Prompts-0.1.2.1-release.apk", "sha256:" + "0" * 64)
+    except SystemExit as exc:
+        assert "different bytes" in str(exc)
+    else:
+        raise AssertionError("different bytes under the normalised name must still be refused")
+
+print("Grouped release asset names with spaces: matched through GitHub's normalisation.")

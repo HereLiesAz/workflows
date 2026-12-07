@@ -1,0 +1,27 @@
+name: Deploy Originals Addon
+# Tests originals/ and deploys it to Cloudflare Workers (originals/wrangler.toml): the addon and its cron crawler.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "originals/**"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: originals
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm test
+      - uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: originals

@@ -1,0 +1,78 @@
+# workflow-policy: generalized-v1
+# workflow-purpose: Run bounded public-repository research acquisition and report aggregate results.
+name: Research corpus acquisition
+on:
+  workflow_dispatch:
+    inputs:
+      target_repository:
+        required: true
+        type: string
+      target_sha:
+        required: true
+        type: string
+      script:
+        required: true
+        type: string
+      arguments_json:
+        required: true
+        type: string
+        default: '[]'
+      test_directory:
+        required: true
+        type: string
+        default: research/corpora
+permissions:
+  contents: read
+jobs:
+  acquire:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Validate public target and immutable revision
+        env:
+          REPO: ${{ inputs.target_repository }}
+          SHA: ${{ inputs.target_sha }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          python - <<'PY'
+          import json, os, re, urllib.request
+          repo, sha, owner = (os.environ[k] for k in ("REPO", "SHA", "OWNER"))
+          assert re.fullmatch(re.escape(owner) + r"/[A-Za-z0-9_.-]+", repo, re.I)
+          assert re.fullmatch(r"[a-f0-9]{40}", sha)
+          with urllib.request.urlopen("https://api.github.com/repos/" + repo, timeout=30) as r:
+              meta = json.load(r)
+          assert not meta["private"] and meta["owner"]["login"].lower() == owner.lower()
+          PY
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: ${{ inputs.target_repository }}
+          ref: ${{ inputs.target_sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - name: Test and acquire without shell interpolation
+        env:
+          SCRIPT: ${{ inputs.script }}
+          ARGS: ${{ inputs.arguments_json }}
+          TEST_DIRECTORY: ${{ inputs.test_directory }}
+        run: |
+          python - <<'PY'
+          import json, os, pathlib, subprocess, sys
+          root = pathlib.Path.cwd()
+          def inside(name):
+              p = (root / name).resolve()
+              if not p.is_relative_to(root):
+                  raise ValueError("Path outside checkout")
+              return p
+          script = inside(os.environ["SCRIPT"])
+          tests = inside(os.environ["TEST_DIRECTORY"])
+          args = json.loads(os.environ["ARGS"])
+          if script.suffix != ".py" or not isinstance(args, list) or not all(isinstance(a, str) for a in args):
+              raise ValueError("Expected Python script and JSON string array")
+          subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", str(tests)], check=True)
+          subprocess.run([sys.executable, str(script), *args], check=True)
+          PY
+      - name: Report completion
+        run: |
+          echo "Acquisition completed. Raw text is not uploaded by this public workflow." >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,74 @@
+{
+  "_status": "STAGED, NOT LIVE. Copy to release-requests/multi-platform-app-release.json only on Az's go-ahead: a push to that path runs a release. Set target_sha/target_check_sha to the commit to release (it must contain desktop/). source_workflow_path and source_sha256 must be filled from the registered source before use (not verified). Modelled on the Morphont desktop profile in scripts/semantic_catalog.py. Installers are unsigned and unverified on any OS; prerelease stays true until Az says otherwise.",
+  "target_repository": "HereLiesAz/infinite-prompts",
+  "target_repository_id": "1481805475",
+  "target_repository_owner": "HereLiesAz",
+  "target_repository_owner_id": "103241502",
+  "target_repository_name": "infinite-prompts",
+  "target_sha": "SET_AT_RELEASE",
+  "target_check_sha": "SET_AT_RELEASE",
+  "target_ref": "refs/heads/main",
+  "target_ref_name": "main",
+  "target_ref_type": "branch",
+  "target_actor": "HereLiesAz",
+  "target_actor_id": "103241502",
+  "target_event_name": "workflow_dispatch",
+  "target_event_json": "{}",
+  "target_inputs_json": "{}",
+  "target_vars_json": "{}",
+  "target_run_id": "infinite-prompts-desktop-release",
+  "target_workflow_name": "Multi-Platform App Release",
+  "source_workflow_path": "SET_FROM_REGISTRY",
+  "source_sha256": "SET_FROM_REGISTRY",
+  "purpose_profile_json": {
+    "serialize": true,
+    "version_contract": true,
+    "prepare_command": "test -n \"${VERSION:-}\" || { echo \"::error::canonical version missing\" >&2; exit 1; }\necho \"version=$VERSION\" >> \"$GITHUB_OUTPUT\"\necho \"tag=$VERSION\" >> \"$GITHUB_OUTPUT\"",
+    "matrix": {
+      "include": [
+        {
+          "os": "ubuntu-latest",
+          "java_version": "17",
+          "gradle": true,
+          "artifact_name": "infinite-prompts-desktop-linux",
+          "prepare": "sudo apt-get update && sudo apt-get install -y fakeroot",
+          "build": "chmod +x android/gradlew && ./android/gradlew -p desktop --no-daemon --stacktrace packageDeb -PversionNameOverride=\"$RELEASE_VERSION\" && mkdir -p dist && for f in desktop/build/compose/binaries/main/deb/*.deb; do cp \"$f\" \"dist/InfinitePrompts-$RELEASE_VERSION-linux-amd64.deb\"; done",
+          "artifact_path": "dist/*"
+        },
+        {
+          "os": "macos-latest",
+          "java_version": "17",
+          "gradle": true,
+          "artifact_name": "infinite-prompts-desktop-macos-arm64",
+          "build": "chmod +x android/gradlew && ./android/gradlew -p desktop --no-daemon --stacktrace packageDmg -PversionNameOverride=\"$RELEASE_VERSION\" && mkdir -p dist && for f in desktop/build/compose/binaries/main/dmg/*.dmg; do cp \"$f\" \"dist/InfinitePrompts-$RELEASE_VERSION-macos-arm64.dmg\"; done",
+          "artifact_path": "dist/*"
+        },
+        {
+          "os": "macos-15-intel",
+          "java_version": "17",
+          "gradle": true,
+          "artifact_name": "infinite-prompts-desktop-macos-x86_64",
+          "build": "chmod +x android/gradlew && ./android/gradlew -p desktop --no-daemon --stacktrace packageDmg -PversionNameOverride=\"$RELEASE_VERSION\" && mkdir -p dist && for f in desktop/build/compose/binaries/main/dmg/*.dmg; do cp \"$f\" \"dist/InfinitePrompts-$RELEASE_VERSION-macos-x86_64.dmg\"; done",
+          "artifact_path": "dist/*"
+        },
+        {
+          "os": "windows-latest",
+          "java_version": "17",
+          "gradle": true,
+          "shell": "pwsh",
+          "artifact_name": "infinite-prompts-desktop-windows",
+          "build": "./android/gradlew.bat -p desktop --no-daemon --stacktrace packageMsi \"-PversionNameOverride=$env:RELEASE_VERSION\"; if ($LASTEXITCODE) { exit $LASTEXITCODE }; New-Item -ItemType Directory -Force dist | Out-Null; Get-ChildItem desktop/build/compose/binaries/main/msi/*.msi | ForEach-Object { Copy-Item $_.FullName \"dist/InfinitePrompts-$env:RELEASE_VERSION-windows-x64.msi\" }",
+          "artifact_path": "dist/*"
+        }
+      ]
+    },
+    "allow_partial": false,
+    "release_when": "always",
+    "tag_mode": "prepare-output",
+    "force_tag": false,
+    "prerelease": true,
+    "release_name_prefix": "Infinite Prompts",
+    "title_template": "Infinite Prompts $VERSION",
+    "body_template": "Infinite Prompts desktop installers built from commit $BUILD_SHA: Windows (.msi), macOS (.dmg for Apple silicon and Intel), Linux (.deb). Unsigned and not yet run on any operating system by a person: on macOS right-click the app and choose Open the first time; on Windows choose More info then Run anyway if SmartScreen asks. The first launch downloads the embedded browser (about 100 MB)."
+  }
+}

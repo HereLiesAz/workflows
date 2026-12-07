@@ -24,7 +24,8 @@ OLLAMA_SHA256 = "41fb93ff8be35e4d2d22bafd1c42b487efb15b766076d976766bd1ee4db3f8e
 
 
 def read(relative: str) -> str:
-    return (ROOT / relative).read_text(encoding="utf-8", newline="")
+    with open(ROOT / relative, encoding="utf-8", newline="") as handle:
+        return handle.read()
 
 
 def registry_glob(pattern: str) -> list[str]:

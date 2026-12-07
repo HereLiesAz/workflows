@@ -4,7 +4,7 @@ import { receiveCrashReport } from "./crash-report.js";
 import { claimOnce, releaseOnce } from "./once.js";
 import { receiveTestReport } from "./test-report.js";
 import { EVENT_CONSUMERS } from "./event-consumers.js";
-import { pushDropReason, routingDropReason, webhookDropReason } from "./event-filter.js";
+import { pushDropReason, pushFilesKnown, pushWithFiles, quietBranchDropReason, routingDropReason, webhookDropReason } from "./event-filter.js";
 import { createRemoteRunToken, markRemoteRunJtiUsed, markRemoteRunReported, recordRemoteRunStart, remoteRunJtiIsFresh, remoteRunSupersededBy, newRemoteRunJti, normalizeRemoteRunState, sanitizeStatusDescription, sweepExpiredRemoteRuns, verifyRemoteRunToken, REMOTE_RUN_EXPIRED_DESCRIPTION } from "./remote-run.js";
 import { receiveWebDeploy } from "./web-deploy.js";
 import { cancelOlderDuplicates } from "./smart-cancel.js";
@@ -370,6 +370,27 @@ async function receiveRepositoryWebhook(request, env) {
   }
 }
 
+const NULL_SHA = /^0+$/;
+
+// A merge commit's delivery lists no changed paths, so the router cannot tell a docs merge from a
+// workflow change and forwards every one. Ask the compare API once, and only for those pushes;
+// any failure, or a diff too large to list in one page, forwards as before.
+async function mergePushDropReason(env, repository, event) {
+  if (event.deleted === true || pushFilesKnown(event)) return null;
+  const { before, after } = event;
+  if (typeof before !== "string" || typeof after !== "string" || NULL_SHA.test(before) || NULL_SHA.test(after)) return null;
+  try {
+    const compare = await githubApi(env, `/repos/${repository.full_name}/compare/${before}...${after}?per_page=100`);
+    const files = Array.isArray(compare?.files) ? compare.files : null;
+    if (!files || files.length === 0 || files.length >= 100) return null;
+    const paths = files.flatMap(file => [file.filename, file.previous_filename]).filter(Boolean);
+    return routingDropReason(repository.id, "push", pushWithFiles(event, paths));
+  } catch (error) {
+    console.error("merge push compare unavailable; forwarding", error);
+    return null;
+  }
+}
+
 async function routeWebhook(env, eventName, event, delivery) {
 
   // Target-repository CI runs locally; its run/job lifecycle is recorded on the ci-status ledger.
@@ -427,7 +448,9 @@ async function routeWebhook(env, eventName, event, delivery) {
   // gateway run that can never dispatch anything. See scripts/generate_event_consumers.py.
   const dropReason = webhookDropReason(repository.id, eventName) ||
     (eventName === "push" ? pushDropReason(event) : null) ||
-    routingDropReason(repository.id, eventName, event);
+    (eventName === "push" ? quietBranchDropReason(repository.id, event) : null) ||
+    routingDropReason(repository.id, eventName, event) ||
+    (eventName === "push" ? await mergePushDropReason(env, repository, event) : null);
   if (dropReason) {
     return json({
       ok: true,

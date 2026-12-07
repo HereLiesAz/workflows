@@ -80,6 +80,50 @@ function definitelyIgnored(value, patterns = []) {
   return patterns.some(pattern => pattern && matchPattern(value, pattern) === true);
 }
 
+/**
+ * Branch prefixes the controller and its tools push to constantly (agent work branches, saved
+ * data, dependency bots). A push to one of them starts a gateway run only when some registered
+ * workflow names the branch explicitly in a positive `branches` pattern; an unfiltered `push:`
+ * trigger no longer pulls them in. The default branch and tags are never affected.
+ */
+export const QUIET_BRANCH_PREFIXES = ["claude/", "data/", "dependabot/"];
+
+function explicitlyNamed(value, patterns = []) {
+  return patterns.some(pattern => typeof pattern === "string" && !pattern.startsWith("!") && matchPattern(value, pattern) === true);
+}
+
+/**
+ * Drop pushes to quiet branches that no workflow asks for by name. Unknown routing, unknown default
+ * branch, tags and the default branch itself all forward (the dispatcher decides).
+ */
+export function quietBranchDropReason(repositoryId, event, consumers = EVENT_CONSUMERS) {
+  const entry = consumers[String(repositoryId)];
+  if (!entry?.routing || !event || typeof event !== "object") return null;
+  const ref = event.ref;
+  const defaultBranch = event.repository?.default_branch;
+  if (typeof ref !== "string" || !defaultBranch || !ref.startsWith("refs/heads/")) return null;
+  if (entry.default_branch && entry.default_branch !== defaultBranch) return null;
+  const branch = ref.slice("refs/heads/".length);
+  if (branch === defaultBranch || !QUIET_BRANCH_PREFIXES.some(prefix => branch.startsWith(prefix))) return null;
+  const rules = entry.routing.push || [];
+  return rules.some(rule => explicitlyNamed(branch, rule.branches))
+    ? null : "Push to an agent, data or bot branch that no workflow names";
+}
+
+/** True when the delivery lists every changed path (merge and empty commits list none). */
+export function pushFilesKnown(event) {
+  return completePushFiles(event) !== null;
+}
+
+/**
+ * The push as `routingDropReason` should see it once the changed paths are known from the compare
+ * API, for deliveries (merge commits) that carry none. Only the path lists are replaced.
+ */
+export function pushWithFiles(event, files) {
+  const commit = { added: [], modified: files.filter(path => typeof path === "string"), removed: [] };
+  return { ...event, size: 1, commits: [commit], head_commit: commit };
+}
+
 function completePushFiles(event) {
   // A truncated or incomplete delivery must still reach the authoritative dispatcher.
   if (!Array.isArray(event.commits) || !Number.isInteger(event.size) ||

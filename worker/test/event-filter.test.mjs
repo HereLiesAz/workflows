@@ -81,3 +81,34 @@ test("a push whose commits list no paths (merge or empty commit) is not dropped 
   assert.equal(routingDropReason(1, "push", push("refs/heads/feature"), map), null);
   assert.equal(routingDropReason(1, "push", push("refs/heads/main"), map), null);
 });
+
+test("quiet branches (claude/, data/, dependabot/) are dropped unless a workflow names them", async () => {
+  const { quietBranchDropReason } = await import("../src/event-filter.js");
+  const map = {"1": {default_branch: "main", routing: {push: [{}]}}, "2": {default_branch: "main", routing: {push: [{branches: ["claude/**-ci"]}, {branches: ["main"]}]}}, "3": {default_branch: "main"}};
+  const push = (ref, def = "main") => ({ref, repository: {default_branch: def}});
+  assert.ok(quietBranchDropReason(1, push("refs/heads/claude/x"), map));
+  assert.ok(quietBranchDropReason(1, push("refs/heads/data/saved"), map));
+  assert.ok(quietBranchDropReason(1, push("refs/heads/dependabot/npm/y"), map));
+  assert.equal(quietBranchDropReason(1, push("refs/heads/feature/x"), map), null);
+  assert.equal(quietBranchDropReason(1, push("refs/heads/main"), map), null);
+  assert.equal(quietBranchDropReason(1, push("refs/tags/claude/v1"), map), null);
+  assert.equal(quietBranchDropReason(1, push("refs/heads/claude/x", "claude/x"), map), null);
+  assert.equal(quietBranchDropReason(1, push("refs/heads/claude/x", "trunk"), map), null);
+  assert.equal(quietBranchDropReason(2, push("refs/heads/claude/a-ci"), map), null);
+  assert.ok(quietBranchDropReason(2, push("refs/heads/claude/b"), map));
+  assert.equal(quietBranchDropReason(3, push("refs/heads/claude/x"), map), null);
+  assert.equal(quietBranchDropReason(9, push("refs/heads/claude/x"), map), null);
+});
+
+test("a merge push resolved through compare is judged on its real paths", async () => {
+  const { pushFilesKnown, pushWithFiles } = await import("../src/event-filter.js");
+  const map = {"1": {default_branch: "main", routing: {push: [{branches: ["main"], paths: ["src/*"]}]}}};
+  const none = {added: [], modified: [], removed: []};
+  const merge = {ref: "refs/heads/main", repository: {default_branch: "main"}, size: 1, commits: [none], head_commit: none};
+  assert.equal(pushFilesKnown(merge), false);
+  assert.equal(routingDropReason(1, "push", merge, map), null);
+  assert.ok(routingDropReason(1, "push", pushWithFiles(merge, ["README.md"]), map));
+  assert.equal(routingDropReason(1, "push", pushWithFiles(merge, ["src/a"]), map), null);
+  assert.equal(routingDropReason(1, "push", pushWithFiles(merge, ["README.md", ".github/workflows/x.yml"]), map), null);
+  assert.equal(pushFilesKnown(pushWithFiles(merge, ["README.md"])), true);
+});

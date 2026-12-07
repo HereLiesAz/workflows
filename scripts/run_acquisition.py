@@ -10,6 +10,7 @@ import argparse
 import json
 import os
 import re
+import signal
 import subprocess
 import sys
 from pathlib import Path
@@ -30,8 +31,10 @@ def validate_script(script, prefix, root):
         raise ValueError(f"Script must be under {prefix}")
     root = Path(root).resolve()
     resolved = (root / script).resolve()
-    if root not in resolved.parents or not resolved.is_file():
-        raise ValueError(f"Script not found in checkout: {script}")
+    # Resolve symbolic links before enforcing the prefix, so a link under the prefix cannot
+    # reach a file outside it.
+    if (root / prefix).resolve() not in resolved.parents or not resolved.is_file():
+        raise ValueError(f"Script not found under {prefix} in checkout: {script}")
     return resolved
 
 
@@ -69,12 +72,21 @@ def run(script, prefix, arguments_json, timeout_minutes, output, root="."):
     resolved = validate_script(script, prefix, root)
     arguments = parse_arguments(arguments_json)
     output = Path(output).resolve()
-    command = [sys.executable, "-I", str(resolved), *arguments, "--output", str(output)]
-    # Scripts import siblings (for example corpus_graph); -I drops the script directory,
-    # so name it explicitly instead of trusting the working directory.
+    # -s only drops the user site; unlike -I it keeps PYTHONPATH, which names the script
+    # directory so sibling imports (for example corpus_graph) work.
+    command = [sys.executable, "-s", str(resolved), *arguments, "--output", str(output)]
     env = {"PATH": os.environ.get("PATH", ""), "HOME": os.environ.get("HOME", ""),
            "PYTHONPATH": str(resolved.parent), "PYTHONHASHSEED": "0"}
-    subprocess.run(command, check=True, timeout=timeout_minutes * 60, env=env, cwd=resolved.parent)
+    # Own process group, so a timeout ends descendants as well as the script itself.
+    process = subprocess.Popen(command, env=env, cwd=resolved.parent, start_new_session=True)
+    try:
+        code = process.wait(timeout=timeout_minutes * 60)
+    except BaseException:
+        os.killpg(process.pid, signal.SIGKILL)
+        process.wait()
+        raise
+    if code:
+        raise subprocess.CalledProcessError(code, command)
     return check_output(output)
 
 

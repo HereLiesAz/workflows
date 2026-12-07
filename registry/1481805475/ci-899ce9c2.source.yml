@@ -166,7 +166,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      # Unsigned on purpose: the central release workflows alone inject the key. This proves R8, packaging
+      # Unsigned on purpose: the central release workflows alone inject the key. This proves packaging (R8 is off)
       # and the version wiring, not that a store will accept the app.
       - run: ./gradlew --no-daemon :app:assembleRelease :app:bundleRelease -PskipGraph
         working-directory: android

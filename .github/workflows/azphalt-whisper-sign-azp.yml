@@ -1,7 +1,7 @@
 # Generated for HereLiesAz/azphalt-whisper:.github/workflows/sign-azp.yml.
 # Edit the registered source or synchronizer, not this compiled workflow.
 # Generated shared catalog workflow. Do not edit by hand.
-# catalog-source: shared/b1d0cc8dc4435d734cf4625eea9c64bbe26fe4d11eb89c7a29ddb78657774282
+# catalog-source: shared/51b9deb17dbaf5deacad43892bc896d31f68bf7c268bdc9ee0df83c61ba4cdb2
 name: azphalt-whisper · sign-azp
 on:
   workflow_dispatch:
@@ -146,7 +146,7 @@ jobs:
           AZP_PRIVATE_KEY: ${{ secrets.AZP_PRIVATE_KEY }}
           GH_TOKEN: ${{ secrets.GH_TOKEN }}
           TAG: ${{ fromJSON(inputs.target_event_json).release.tag_name }}
-        run: "if [ -z \"$AZP_PRIVATE_KEY\" ]; then echo \"AZP_PRIVATE_KEY not set - skipping\"; exit 0; fi\nTAG=\"${TAG:-$(gh release view -R \"$TARGET_REPOSITORY\" --json tagName -q .tagName 2>/dev/null || true)}\"\nif [ -z \"$TAG\" ]; then echo \"no release to sign\"; exit 0; fi\nnpm install --no-audit --no-fund @azphalt/azp\nmkdir sign && cd sign\nif ! gh release download \"$TAG\" -R \"$TARGET_REPOSITORY\" -p '*.azp'; then echo \"no .azp assets\"; exit 0; fi\nnode -e '\n  const fs = require(\"fs\");\n  const { signAzp } = require(\"@azphalt/azp\");\n  const pk = process.env.AZP_PRIVATE_KEY;\n  let n = 0;\n  for (const f of fs.readdirSync(\".\").filter((x) => x.endsWith(\".azp\"))) {\n    fs.writeFileSync(f, signAzp(fs.readFileSync(f), { privateKey: pk }));\n    console.log(\"signed \" + f);\n    n++;\n  }\n  if (!n) console.log(\"no .azp files downloaded\");\n'\ngh release upload \"$TAG\" *.azp --clobber -R \"$TARGET_REPOSITORY\" || true\n"
+        run: "if [ -z \"$AZP_PRIVATE_KEY\" ]; then echo \"::error::AZP_PRIVATE_KEY is not set; refusing to leave .azp assets unsigned\"; exit 1; fi\nTAG=\"${TAG:-$(gh release view -R \"$TARGET_REPOSITORY\" --json tagName -q .tagName 2>/dev/null || true)}\"\nif [ -z \"$TAG\" ]; then echo \"no release to sign\"; exit 0; fi\nnpm install --no-audit --no-fund --ignore-scripts @azphalt/azp@0.7.0\nmkdir sign && cd sign\nif ! gh release download \"$TAG\" -R \"$TARGET_REPOSITORY\" -p '*.azp'; then echo \"no .azp assets\"; exit 0; fi\nnode -e '\n  const fs = require(\"fs\");\n  const { signAzp } = require(\"@azphalt/azp\");\n  const pk = process.env.AZP_PRIVATE_KEY;\n  let n = 0;\n  for (const f of fs.readdirSync(\".\").filter((x) => x.endsWith(\".azp\"))) {\n    fs.writeFileSync(f, signAzp(fs.readFileSync(f), { privateKey: pk }));\n    console.log(\"signed \" + f);\n    n++;\n  }\n  if (!n) console.log(\"no .azp files downloaded\");\n'\ngh release upload \"$TAG\" *.azp --clobber -R \"$TARGET_REPOSITORY\"\n"
     needs: central_check_start
     if: ${{ inputs.target_event_name != 'pull_request' || fromJSON(inputs.target_event_json).pull_request.head.repo.fork != true }}
     permissions:
@@ -166,7 +166,7 @@ jobs:
           FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
           DETAILS_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         shell: bash
-        run: "set -euo pipefail\nif [[ \"$FAILED\" == \"true\" ]]; then\n  state=\"failure\"\n  description=\"Central workflow failed.\"\nelse\n  state=\"success\"\n  description=\"Central workflow completed successfully.\"\nfi\npayload=\"$(jq -n --arg state \"$state\" --arg context \"$STATUS_CONTEXT\" --arg description \"$description\" --arg target_url \"$DETAILS_URL\" '{state:$state,context:$context,description:$description,target_url:$target_url}')\"\ngh api --method POST \"repos/${TARGET_REPOSITORY}/statuses/${TARGET_CHECK_SHA}\" --input - <<<\"$payload\""
+        run: "set -euo pipefail\nif [[ \"$FAILED\" == \"true\" ]]; then\n  state=\"failure\"\n  description=\"Central workflow failed.\"\nelse\n  state=\"success\"\n  description=\"Central workflow completed successfully.\"\nfi\npayload=\"$(jq -n --arg state \"$state\" --arg context \"$STATUS_CONTEXT\" --arg description \"$description\" --arg target_url \"$DETAILS_URL\" '{state:$state,context:$context,description:$description,target_url:$target_url}')\"\n# The final status is what the target repository sees, so a rate-limited or\n# transient refusal is retried: three tries, 5 s then 10 s apart, failing after the third.\nattempt=1\ndelay=5\nuntil output=\"$(gh api --method POST \"repos/${TARGET_REPOSITORY}/statuses/${TARGET_CHECK_SHA}\" --input - <<<\"$payload\" 2>&1)\"; do\n  if [[ $attempt -ge 3 ]]; then\n    echo \"::error::Could not post target status after $attempt tries: $output\"\n    exit 1\n  fi\n  echo \"::warning::Could not post target status (try $attempt of 3), retrying in ${delay}s: $output\"\n  sleep \"$delay\"\n  attempt=$((attempt + 1))\n  delay=$((delay * 2))\ndone"
       - name: Mint target check token
         id: target-check-token
         continue-on-error: true

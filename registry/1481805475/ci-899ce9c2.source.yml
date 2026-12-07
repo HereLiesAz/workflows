@@ -105,6 +105,9 @@ jobs:
       # Compiles the Compose Desktop app and runs its tests. The embedded browser needs a display and a downloaded
       # Chromium, so a real launch is not covered here (see docs/DESKTOP.md).
       - run: ./android/gradlew -p desktop --no-daemon test
+      # The release workflow passes -PversionNameOverride; a valid a.b.c.d must configure, anything else must not.
+      - run: ./android/gradlew -p desktop --no-daemon -PversionNameOverride=0.1.0.0 help
+      - run: "! ./android/gradlew -p desktop --no-daemon -PversionNameOverride=0x1x0x0 help"
   desktop-package-smoke:
     runs-on: ubuntu-latest
     permissions:

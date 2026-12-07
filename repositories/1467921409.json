@@ -4,7 +4,7 @@
     "id": 1467921409,
     "full_name": "HereLiesAz/stencil-artist"
   },
-  "updated_at": "2026-12-07T22:50:38.680Z",
+  "updated_at": "2026-12-07T22:50:47.460Z",
   "workflows": {
     ".github/workflows/ci.yml": {
       "name": "CI",
@@ -68,12 +68,20 @@
               "current_step": "Set up job"
             }
           },
-          "reports": {},
+          "reports": {
+            "test": {
+              "status": "failure",
+              "summary": "Job failure. Core tests on JVM and Wasm: failure; service worker cache tests: skipped; MTN 94 packshot: skipped",
+              "data": null,
+              "run_attempt": "1",
+              "reported_at": "2026-12-07T22:50:47.460Z"
+            }
+          },
           "created_at": "2026-12-07T22:50:18.189Z",
           "sha": "b100cf8ebaf9adb0f4374ac33e1f8b3cc340c4d4",
           "branch": "claude/fix-workspace-codec-test",
           "status": "in_progress",
-          "updated_at": "2026-12-07T22:50:33Z",
+          "updated_at": "2026-12-07T22:50:47.460Z",
           "source_updated_at": "2026-12-07T22:50:33Z",
           "run_number": 373,
           "run_attempt": 1,

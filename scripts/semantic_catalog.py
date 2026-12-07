@@ -441,6 +441,18 @@ SEMANTIC_WORKFLOWS: Final[dict[str, dict[str, object]]] = {
             "55f030125ce375812f93a4a36b512a7be7d7ddab055ee120c7f1148f9ad8273d",
         },
     },
+    # Runs a repository's reviewed source generator on its own schedule and opens one reviewed pull
+    # request with what it generated; merges and publishes nothing. Purpose profile: promoter
+    # repository, commands, staged paths and proposal text (see the workflow header).
+    ".github/workflows/reviewed-source-promotion.yml": {
+        "name": "Reviewed Source Promotion",
+        "canonical_hash": "ca4010a07b5d7174fde62c877348cb59078b105cf81964a57c1463983eed68c4",
+        "generalized": True,
+        "source_hashes": {
+            # HereLiesAz/azphalt:.github/workflows/promote-searcha2a.yml (purpose profile below).
+            "ca4010a07b5d7174fde62c877348cb59078b105cf81964a57c1463983eed68c4",
+        },
+    },
 }
 
 # Every Play app on android-release: internal and closed testing go live, open testing goes
@@ -538,6 +550,28 @@ PURPOSE_PROFILES: Final[dict[str, dict[str, object]]] = {
     # azphalt's security review: points the reviewer at the trust boundaries the store depends on.
     "f92c8098bd65c2f6c0b73de4010998467baf20ddbb76202d2dddf4db75b28399": {
         "focus": "Trust boundaries in this repository: the Cloudflare Worker in apps/storefront-worker (Stripe checkout and webhooks, Ed25519-signed entitlements, the HMAC buyer-session cookie, ADMIN_TOKEN-gated routes, POST /packages .azp signature and publisher-pin checks, the GitHub token it obtains); the .azp container verifiers in packages/azp and apps/storefront-cmp/azp (path safety, digests, signatures); the extension sandbox in packages/runtime-*; and the GitHub workflow files.",
+    },
+    # azphalt's SearchA2A promotion (HereLiesAz/azphalt:.github/workflows/promote-searcha2a.yml): the
+    # SearchA2A generator proposes publisher-verified agent headers as source under submissions/ for
+    # review. Signed binaries are built later by azphalt's own registry-sync, so the signer must exist.
+    "ca4010a07b5d7174fde62c877348cb59078b105cf81964a57c1463983eed68c4": {
+        "promoter_repository": "HereLiesAz/searcha2a",
+        "promoter_ref": "main",
+        "promoter_path": ".searcha2a",
+        "python_version": "3.12",
+        "node_version": "26",
+        "require_package_signing_key": True,
+        "test_command": "python3 -m unittest discover -s .searcha2a/tests -p 'test_azphalt_promote.py' -v\npython3 -m unittest discover -s .searcha2a/tests -p 'test_discover.py' -v",
+        "generate_command": "python3 .searcha2a/src/azphalt_promote.py --submissions submissions --max-new 12",
+        "validate_command": "corepack enable\npnpm install --frozen-lockfile\npnpm --filter '@azphalt/submit-check...' build\npnpm --filter @azphalt/submit-check validate",
+        "stage_paths": ["submissions/"],
+        "branch": "automation/verified-a2a",
+        "base_branch": "main",
+        "bot_name": "Azphalt A2A Promotion Bot",
+        "bot_email": "41898282+github-actions[bot]@users.noreply.github.com",
+        "commit_message": "chore: propose publisher-verified A2A agent headers",
+        "pr_title": "Promote publisher-verified SearchA2A agents as signed llm headers",
+        "pr_body": "Automatically generated from freshly revalidated A2A Agent Cards and same-origin MIT-licensed opt-in proofs. All bundled setup scripts are deterministic and contain no publisher code. Review the source, then merge to trigger Azphalt's existing independent package/signature build and second reviewed PR. No agent execution occurs.",
     },
     # The Aive's review: correctness as well as security, at the boundaries the app depends on.
     "55f030125ce375812f93a4a36b512a7be7d7ddab055ee120c7f1148f9ad8273d": {

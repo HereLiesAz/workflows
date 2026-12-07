@@ -165,6 +165,8 @@ SEMANTIC_WORKFLOWS: Final[dict[str, dict[str, object]]] = {
             "57b8630e4ef406195f2679abd1ce8165213ddddb1f068ccd47692c090b20d6d6",
             # HereLiesAz/clappiest:.github/workflows/android-github-release.yml
             "81f3a76fdf8177d03e7c7eedea2f86815ef85971bb30afb1fc24a3e6c722d111",
+            # HereLiesAz/infinite-prompts:.github/workflows/android-github-release.yml (push to main + dispatch)
+            "dd64a91405ca854bee21af8fd26a5a6dbef71c7e74257e368510ba31c13f24a3",
             # HereLiesAz/morphont:.github/workflows/android-github-release.yml (push to main + dispatch)
             "ecf7abccfbe523d0ebf901d4f64f7cfb462532f16a7b8b49daff5b53feaf5c31",
             "41ccb8c30d393fdc42a44d3b208b179f948ebc44e1c316c4e78b76f627f3bb3c",
@@ -697,6 +699,7 @@ PURPOSE_PROFILES: Final[dict[str, dict[str, object]]] = {
     # KEYSTORE_PRIVATE + KEYSTORE_CHAIN in the morphont environment. R8 is on, so mapping.txt exists.
     # Shared code reads HereLiesAz/convey from GitHub Packages with GH_TOKEN.
     "00b778f4976e1d25ba89bec60971e5ff4031a5df976534ef0d2dfd8aa36b33ed": {"signing": "pem-chain", "java_version": "21", "google_services": "none", "inject_signing_args": True, "package_name": "com.hereliesaz.morphont", "build_command": "./gradlew :androidApp:bundleRelease --no-daemon --stacktrace", "aab_glob": "androidApp/build/outputs/bundle/release/*.aab", "mapping_file": "androidApp/build/outputs/mapping/release/mapping.txt", "publish_on_push": True, "publish_default": True, "tracks": PLAY_TRACKS, "release_app_name": "Morphont"},
+    "dd64a91405ca854bee21af8fd26a5a6dbef71c7e74257e368510ba31c13f24a3": {"signing": "raw-jks", "java_version": "17", "setup_android": True, "android_packages": "platforms;android-36 build-tools;36.0.0", "inject_signing_args": False, "build_command": "cd android && chmod +x gradlew && ./gradlew --no-daemon :app:assembleRelease -PversionCodeOverride=\"$ANDROID_VERSION_CODE\" -PversionNameOverride=\"$VERSION\"", "artifact_glob": "android/app/build/outputs/apk/release/*.apk", "app_name": "Infinite Prompts", "prerelease": True},
     "ecf7abccfbe523d0ebf901d4f64f7cfb462532f16a7b8b49daff5b53feaf5c31": {"signing": "pem-chain", "chain_secret": "KEYSTORE_CHAIN", "java_version": "21", "google_services": "none", "inject_signing_args": True, "build_command": "./gradlew :androidApp:assembleRelease --no-daemon --stacktrace", "artifact_glob": "androidApp/build/outputs/apk/release/*.apk", "mapping_file": "androidApp/build/outputs/mapping/release/mapping.txt", "persist_version": False, "app_name": "Morphont"},
     # HereLiesAz/Middleman (Compose Multiplatform; Android module :androidApp). The app's Gradle build reads
     # the KEYSTORE_FILE / KEYSTORE_PASSWORD / KEY_ALIAS / KEY_PASSWORD environment this workflow provides and the

@@ -151,6 +151,12 @@ export default {
       }
       const testRoute = url.pathname.match(/^\/test-report\/([A-Za-z0-9_.-]{1,100})$/);
       if (request.method === "POST" && testRoute) {
+        // Same public-key reasoning as /crash-report: each new build opens an issue and each run a
+        // comment through the shared App token, so bound the rate per client.
+        const client = request.headers.get("CF-Connecting-IP") || "unknown";
+        if (!(await claimOnce(env.WEBHOOK_SEEN, `test:${client}:${Math.floor(Date.now() / 2000)}`, 60))) {
+          return json({ ok: false, error: "Too many test reports; try again shortly" }, 429);
+        }
         return await receiveTestReport(request, testRoute[1], (path, method, body) =>
           githubApi(env, path, method, body));
       }

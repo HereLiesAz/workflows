@@ -100,25 +100,30 @@ jobs:
           from ruamel.yaml import YAML
 
           yaml = YAML(typ='safe')
-          heredoc = re.compile(r"python(?:3)? - <<'PY'\n(.*?)\nPY(?:\n|$)", re.S)
+          # `python - <<'PY'` may carry a redirection on the same line (`>> "$GITHUB_OUTPUT"`).
+          heredoc = re.compile(r"python(?:3)? - <<'PY'[^\n]*\n(.*?)\nPY(?:\n|$)", re.S)
 
           def steps_from(doc):
+              workflow_shell = str(((doc.get('defaults') or {}).get('run') or {}).get('shell') or '')
               for job in (doc.get('jobs') or {}).values():
                   if not isinstance(job, dict):
                       continue
+                  job_shell = str(((job.get('defaults') or {}).get('run') or {}).get('shell') or workflow_shell)
+                  runner = str(job.get('runs-on') or '').lower()
                   for step in job.get('steps') or []:
                       if isinstance(step, dict):
-                          yield step
+                          # Without an explicit shell, GitHub runs bash everywhere but Windows (pwsh).
+                          default = '' if 'windows' in runner else 'bash'
+                          yield step, str(step.get('shell') or job_shell or default).strip().lower()
 
           for path in Path('.github/workflows').glob('*.y*ml'):
               doc = yaml.load(path.read_text(encoding='utf-8'))
               if not isinstance(doc, dict):
                   continue
-              for index, step in enumerate(steps_from(doc), start=1):
+              for index, (step, shell) in enumerate(steps_from(doc), start=1):
                   run = step.get('run')
                   if not isinstance(run, str):
                       continue
-                  shell = str(step.get('shell') or '').strip().lower()
                   if shell.startswith('bash'):
                       result = subprocess.run(['bash', '-n'], input=run, text=True, capture_output=True)
                       if result.returncode:
@@ -257,6 +262,21 @@ jobs:
       - name: Regression-test the Jules dispatch author gate
         run: python scripts/test_jules_dispatch_gate.py
 
+      - name: Regression-test the Android mapping resolver
+        run: python scripts/test_resolve_android_mapping.py
+
+      - name: Regression-test that the grouped-release token stays off disk
+        run: python scripts/test_grouped_release_token_not_on_disk.py
+
+      - name: Regression-test the shard fold step
+        run: python scripts/test_sync_all_fold.py
+
+      - name: Regression-test the embedded script validator
+        run: python scripts/test_validate_embedded_scripts.py
+
+      - name: Regression-test the Play replay change detection
+        run: python scripts/test_validate_controller_replay_detect.py
+
       - name: Regression-test trigger filter globs
         run: python scripts/test_dispatch_globs.py
 
@@ -318,14 +338,24 @@ jobs:
         id: changes
         env:
           BEFORE_SHA: ${{ github.event.before }}
+          GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
-          if [[ "$BEFORE_SHA" =~ ^[0-9a-f]{40}$ ]] && git cat-file -e "${BEFORE_SHA}^{commit}" && \
-            git diff --name-only "$BEFORE_SHA" "$GITHUB_SHA" -- \
+          # Compare against the last push whose validation succeeded, not this push's own parent:
+          # cancel-in-progress drops intermediate runs, and a publisher change in a cancelled push
+          # would otherwise never be replayed (the Worker deploy job does the same).
+          before="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/validate-controller.yml/runs?branch=main&event=push&status=success&per_page=1" --jq '.workflow_runs[0].head_sha // empty' 2>/dev/null || true)"
+          if [[ -z "$before" ]] || ! git cat-file -e "${before}^{commit}" 2>/dev/null; then
+            before="$BEFORE_SHA"
+          fi
+          changed=""
+          if [[ "$before" =~ ^[0-9a-f]{40}$ ]] && git cat-file -e "${before}^{commit}"; then
+            changed="$(git diff --name-only "$before" "$GITHUB_SHA" -- \
               .github/workflows/android-play-release.yml \
-              .github/workflows/validate-controller.yml scripts/replay_failed_play.py \
-            | grep -q .; then
+              .github/workflows/validate-controller.yml scripts/replay_failed_play.py)"
+          fi
+          if [[ -n "$changed" ]]; then
             echo "replay=true" >> "$GITHUB_OUTPUT"
           else
             echo "replay=false" >> "$GITHUB_OUTPUT"

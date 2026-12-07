@@ -174,3 +174,28 @@ test("a sweep's tables render escaped, bounded and in place of the checks table"
   assert.match(body, /&lt;b&gt;baseline&lt;\/b&gt; \| 64 \|$/m);
   assert.doesNotMatch(body, /bad/);
 });
+
+test("a check title cannot smuggle a link, image or mention into the issue", async () => {
+  const gh = fakeGitHub();
+  const title = "[click](http://evil.example/a) @octocat ![p](http://evil.example/p.png)";
+  await receiveTestReport(post(report({ checks: [{ id: "x", title, status: "pass", evidence: "@org/team [e](http://e.example)" }] })), "SphereSLAM", gh.api);
+  const body = gh.comments[0].body;
+  assert.doesNotMatch(body, /\[click\]|@octocat|@org|\]\(http/);
+  assert.match(body, /&#91;click&#93;/);
+});
+
+test("a run's earlier comment is found beyond the first 100 comments", async () => {
+  const gh = fakeGitHub();
+  await receiveTestReport(post(report()), "SphereSLAM", gh.api);
+  const first = gh.comments[0];
+  const fillers = Array.from({ length: 150 }, (_, n) => ({ id: 1000 + n, issue: 1, body: `filler ${n}` }));
+  gh.comments.splice(0, gh.comments.length, ...fillers, first); // the run's comment is now number 151
+  const paged = async (path, method, body) => {
+    const m = path.match(/\/issues\/1\/comments\?per_page=100&page=(\d+)/);
+    if (m && method === "GET") return gh.comments.slice((Number(m[1]) - 1) * 100, Number(m[1]) * 100);
+    return gh.api(path, method, body);
+  };
+  await receiveTestReport(post(report({ notes: "again" })), "SphereSLAM", paged);
+  assert.equal(gh.comments.length, 151, "updated in place, no second comment");
+  assert.match(first.body, /again/);
+});

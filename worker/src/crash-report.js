@@ -83,9 +83,13 @@ async function fileIssue(report, repoPath, githubRequest) {
   details.push("", "<details><summary>Stack trace</summary>", "", `<pre>${escapeHtml(stackTrace)}</pre>`, "</details>");
   const occurrence = limit(details.join("\n"));
 
-  const query = encodeURIComponent(`repo:${repoPath} label:${dedupeLabel} state:open`);
-  const found = await githubRequest(`/search/issues?q=${query}`, "GET");
-  const existing = found?.items?.[0];
+  // The issues listing, not /search/issues: the search index lags by seconds to a minute, so a burst of
+  // identical crashes would each find nothing and file a duplicate.
+  const listed = await githubRequest(
+    `/repos/${repoPath}/issues?labels=${encodeURIComponent(dedupeLabel)}&state=open&sort=created&direction=asc&per_page=10`,
+    "GET",
+  );
+  const existing = (Array.isArray(listed) ? listed : []).find((issue) => !issue?.pull_request);
   if (existing && Number.isSafeInteger(Number(existing.number))) {
     await githubRequest(`/repos/${repoPath}/issues/${Number(existing.number)}/comments`, "POST", { body: occurrence });
     return true;
@@ -139,7 +143,14 @@ export function singleLine(value, max) {
 }
 
 export function markdownText(value) {
-  return singleLine(value, MAX_FIELD_CHARS).replace(/[\\`*_{}\[\]()#+.!|>-]/g, "\\$&");
+  // Backslash-escape Markdown syntax first, then entity-encode what a backslash cannot stop: raw HTML,
+  // @mentions and bare-URL autolinks.
+  return singleLine(value, MAX_FIELD_CHARS)
+    .replace(/[\\`*_{}\[\]()#+.!|>-]/g, "\\$&")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/@/g, "&#64;")
+    .replace(/:\/\//g, ":&#47;/");
 }
 
 function markdownCode(value) {

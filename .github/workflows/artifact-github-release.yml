@@ -209,7 +209,7 @@ jobs:
 
       - name: Publish patch-grouped release
         if: ${{ steps.grouping.outputs.grouped == 'true' }}
-        uses: HereLiesAz/workflows/.github/actions/patch-grouped-release@2ebc160e71a2f74decda1e3c2d23a423029d1d26 # main
+        uses: HereLiesAz/workflows/.github/actions/patch-grouped-release@32a943f7aea711569c9b5d82d1529ec6649aef03 # main
         with:
           github-token: ${{ secrets.GH_TOKEN }}
           target-repository: ${{ inputs.target_repository }}

@@ -73,3 +73,11 @@ test("early routing preserves explicit PR actions, default branches, tags and wo
   assert.equal(routingDropReason(1, "push", {...push("refs/heads/feature", "src/a"), repository: {default_branch: "feature"}}, map), null);
   assert.equal(routingDropReason(2, "push", push("refs/heads/feature", "src/a"), map), null);
 });
+
+test("a push whose commits list no paths (merge or empty commit) is not dropped by a paths rule", () => {
+  const map = {"1": {default_branch: "main", routing: {push: [{branches: ["main", "feature"], paths: ["src/*"]}]}}};
+  const none = {added: [], modified: [], removed: []};
+  const push = (ref) => ({ref, repository: {default_branch: "main"}, size: 1, commits: [none], head_commit: none});
+  assert.equal(routingDropReason(1, "push", push("refs/heads/feature"), map), null);
+  assert.equal(routingDropReason(1, "push", push("refs/heads/main"), map), null);
+});

@@ -341,6 +341,33 @@ def ensure_group_tag() -> None:
         fail(f"Could not create grouped tag {group_tag} via Git push or GitHub API")
 
 
+def draft_release_json(tag: str) -> dict | None:
+    """A draft release for `tag`, or None.
+
+    `releases/tags/{tag}` returns published releases only, so a draft left behind by an interrupted
+    `gh release create` (which uploads to a draft and publishes last) is invisible to it. Drafts are
+    listed newest first, so a few pages cover any realistic backlog.
+    """
+    for page in range(1, 6):
+        completed = subprocess.run(
+            ["gh", "api", f"repos/{repo}/releases?per_page=100&page={page}"],
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+        )
+        if completed.returncode != 0:
+            fail(f"Could not list releases to look for a draft of {tag}: {(completed.stderr or '').strip()}")
+        items = json.loads(completed.stdout)
+        if not isinstance(items, list):
+            return None
+        for item in items:
+            if isinstance(item, dict) and item.get("draft") and item.get("tag_name") == tag:
+                return item
+        if len(items) < 100:
+            return None
+    return None
+
+
 def release_json(tag: str) -> dict | None:
     completed = subprocess.run(
         ["gh", "api", f"repos/{repo}/releases/tags/{tag}"],
@@ -349,10 +376,10 @@ def release_json(tag: str) -> dict | None:
         stderr=subprocess.PIPE,
     )
     if completed.returncode != 0:
-        # Only a genuine 404 means "no release"; an auth, rate-limit or server error must not
-        # turn into a create attempt or a silently skipped migration.
+        # Only a genuine 404 means "no published release"; an auth, rate-limit or server error must
+        # not turn into a create attempt or a silently skipped migration.
         if "HTTP 404" in (completed.stderr or ""):
-            return None
+            return draft_release_json(tag)
         fail(f"Could not look up the release for tag {tag}: {(completed.stderr or '').strip()}")
     return json.loads(completed.stdout)
 
@@ -604,5 +631,9 @@ with tempfile.TemporaryDirectory(prefix="minor-release-notes-") as directory:
 
     write_notes(release_notes)
     edit_release(release_notes)
+    # A draft reused from an interrupted run is published only now that every asset is in.
+    leftover = release_json(group_tag)
+    if leftover is not None and leftover.get("draft"):
+        gh("release", "edit", group_tag, "--repo", repo, "--draft=false")
 
 print(f"Grouped {build_tag} under GitHub Release {group_tag}.")

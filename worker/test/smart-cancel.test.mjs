@@ -163,3 +163,16 @@ test("central internal pull-request runs are duplicates only on the same branch"
   // Pushes to main still collapse to the newest run.
   assert.equal(duplicateIdentity(central, validate("main", "push"), registered), "12:9");
 });
+
+test("manual dispatches carry unseen inputs, so they are never duplicates of each other", async () => {
+  const dispatch = (id, status) => run(id, status, null, { event: "workflow_dispatch", head_branch: "main" });
+  assert.equal(duplicateIdentity(repo, dispatch(100, "queued"), registered), null);
+  const calls = [];
+  const api = async (path, method) => {
+    calls.push(`${method || "GET"} ${path}`);
+    return { workflow_runs: [dispatch(99, "queued")] };
+  };
+  const result = await cancelOlderDuplicates(repo, dispatch(100, "queued"), api, registered);
+  assert.deepEqual(result.cancelled, []);
+  assert.ok(calls.every((c) => !c.startsWith("POST")), "nothing force-cancelled");
+});

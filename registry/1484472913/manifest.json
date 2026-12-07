@@ -1,5 +1,5 @@
 {
-  "last_sync_at": "2026-12-06T07:03:24+00:00",
+  "last_sync_at": "2026-12-07T07:00:30+00:00",
   "repository": {
     "default_branch": "main",
     "full_name": "HereLiesAz/otherwise",
@@ -8,18 +8,19 @@
     "owner_login": "HereLiesAz"
   },
   "schema": 2,
-  "worker_url_configured": true,
+  "worker_url_configured": false,
   "workflows": {
     ".github/workflows/build-dist.yml": {
-      "binding": "repository",
+      "binding": "shared-variant",
       "central_workflow": ".github/workflows/otherwise-build-dist.yml",
       "centralized": true,
       "implementation_sha256": "67abab0dd40be284df776a30a495ad9531feb48c041d7c0e6904e4586efbaf00",
       "name": "Build dist",
       "registry_source": "registry/1484472913/build-dist-ffa28b3c.source.yml",
+      "shared_variant": "67abab0dd40be284",
       "source_sha256": "3d36e048db05f2e39922a06b6307fb3a97df701526d2eb8cb82d858da42e8ced",
       "status": "active",
-      "updated_at": "2026-12-06T07:03:23+00:00"
+      "updated_at": "2026-12-07T07:00:28+00:00"
     },
     ".github/workflows/publish-kotlin.yml": {
       "binding": "curated",
@@ -29,7 +30,7 @@
       "registry_source": "registry/1484472913/publish-kotlin-84247397.source.yml",
       "source_sha256": "2c2dd91424df209158b4f7d54dc3d861840d0fbdd03a3db937e52f908439e7fd",
       "status": "active",
-      "updated_at": "2026-12-06T07:03:23+00:00"
+      "updated_at": "2026-12-07T07:00:28+00:00"
     },
     ".github/workflows/publish-npm.yml": {
       "binding": "curated",
@@ -39,7 +40,7 @@
       "registry_source": "registry/1484472913/publish-npm-106ed605.source.yml",
       "source_sha256": "0d8787616d9f45bf57691ca5e5f434a44d8355d318c842746b29c25931332f57",
       "status": "active",
-      "updated_at": "2026-12-06T07:03:24+00:00"
+      "updated_at": "2026-12-07T07:00:29+00:00"
     },
     ".github/workflows/publish-pypi.yml": {
       "binding": "curated",
@@ -49,7 +50,7 @@
       "registry_source": "registry/1484472913/publish-pypi-62da0379.source.yml",
       "source_sha256": "224d0192bad804d4457d274e9a0f0860f440e467c700c366d4bf9284af0ca638",
       "status": "active",
-      "updated_at": "2026-12-06T07:03:24+00:00"
+      "updated_at": "2026-12-07T07:00:30+00:00"
     }
   }
 }

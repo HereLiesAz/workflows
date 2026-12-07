@@ -4,7 +4,7 @@
     "id": 1481805475,
     "full_name": "HereLiesAz/infinite-prompts"
   },
-  "updated_at": "2026-12-07T08:37:11.059Z",
+  "updated_at": "2026-12-07T08:37:12.235Z",
   "workflows": {
     ".github/workflows/ci.yml": {
       "name": "CI",
@@ -130,14 +130,14 @@
               "current_step": null
             },
             "desktop-test": {
-              "status": "in_progress",
-              "conclusion": null,
+              "status": "completed",
+              "conclusion": "cancelled",
               "html_url": "https://github.com/HereLiesAz/infinite-prompts/actions/runs/47781915888/job/146502664007",
               "started_at": "2026-12-07T08:36:26Z",
-              "completed_at": null,
-              "steps_completed": 0,
-              "steps_total": 1,
-              "current_step": "Set up job"
+              "completed_at": "2026-12-07T08:37:06Z",
+              "steps_completed": 3,
+              "steps_total": 6,
+              "current_step": "Run ./android/gradlew -p desktop --no-daemon test"
             },
             "test": {
               "status": "completed",
@@ -183,7 +183,7 @@
           "sha": "e24c03924becc4dcfe19561e675fe06e363523e5",
           "branch": "claude/fix-blank-screen",
           "status": "in_progress",
-          "updated_at": "2026-12-07T08:37:11.059Z",
+          "updated_at": "2026-12-07T08:37:12.235Z",
           "run_number": 85,
           "run_attempt": 1,
           "event": "pull_request",

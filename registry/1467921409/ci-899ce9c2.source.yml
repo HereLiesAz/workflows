@@ -40,7 +40,7 @@ jobs:
           STENCIL_MATERIAL_OUTPUT: ${{ github.workspace }}/build/material-evaluation
         # --no-build-cache: the tests write the validation kits as a side effect, so a cache hit would skip them
         # and leave nothing to upload.
-        run: ./gradlew :core:jvmTest :core:wasmJsNodeTest --no-build-cache --no-daemon --stacktrace
+        run: tools/ci/gradle-retry.sh :core:jvmTest :core:wasmJsNodeTest --no-build-cache --no-daemon --stacktrace
       - name: Physical validation kit (digital files only)
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -88,9 +88,9 @@ jobs:
       # central Android release workflow, once one is bound.
       - name: Build and lint
         id: build
-        run: ./gradlew :androidApp:assembleDebug :androidApp:lintDebug --no-daemon --stacktrace
+        run: tools/ci/gradle-retry.sh :androidApp:assembleDebug :androidApp:lintDebug --no-daemon --stacktrace
       - name: App unit tests
-        run: ./gradlew :composeApp:testAndroidHostTest --no-daemon --stacktrace
+        run: tools/ci/gradle-retry.sh :composeApp:testAndroidHostTest --no-daemon --stacktrace
       - name: APK carries the app's own Compose resources
         id: apkres
         run: |
@@ -103,7 +103,7 @@ jobs:
       - name: Play bundle and real R8 mapping (unsigned)
         id: play
         run: |
-          ./gradlew :androidApp:bundleRelease -PstencilPlayRelease=true --no-daemon --stacktrace
+          tools/ci/gradle-retry.sh :androidApp:bundleRelease -PstencilPlayRelease=true --no-daemon --stacktrace
           test -s androidApp/build/outputs/bundle/release/androidApp-release.aab
           test -s androidApp/build/outputs/mapping/release/mapping.txt
       - name: Public bundle carries no paint catalogue or private fonts
@@ -135,14 +135,14 @@ jobs:
       - uses: gradle/actions/setup-gradle@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6.4.0
       - name: Compile and test (common code on the desktop JVM)
         id: test
-        run: ./gradlew :composeApp:desktopTest --no-daemon --stacktrace
+        run: tools/ci/gradle-retry.sh :composeApp:desktopTest --no-daemon --stacktrace
       # Unsigned Linux package: proves the app and its runtime image build. Windows and macOS installers
       # are built on their own runners by desktop-release.yml.
       - name: Package (Deb, unsigned)
         id: deb
         run: |
           sudo apt-get update && sudo apt-get install -y fakeroot
-          ./gradlew :desktopApp:packageDeb --no-daemon --stacktrace
+          tools/ci/gradle-retry.sh :desktopApp:packageDeb --no-daemon --stacktrace
           test -s desktopApp/build/compose/binaries/main/deb/*.deb
       - name: Package carries the bundled models and no private fonts
         id: debpublic
@@ -177,11 +177,12 @@ jobs:
       - uses: gradle/actions/setup-gradle@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6.4.0
       - name: Build local Compose Wasm application
         id: dist
-        run: ./gradlew :composeApp:wasmJsBrowserDistribution --no-daemon --stacktrace
+        run: tools/ci/gradle-retry.sh :composeApp:wasmJsBrowserDistribution --no-daemon --stacktrace
       - name: Public web build carries no paint catalogue, private fonts or source map
         id: webpublic
         run: tools/ci/assert-public-artifacts.sh composeApp/build/dist/wasmJs/productionExecutable
       - name: Install browser and photo fixture
+        id: venv
         run: |
           python3 -m venv "$RUNNER_TEMP/stencil-e2e"
           "$RUNNER_TEMP/stencil-e2e/bin/pip" install playwright==1.57.0 Pillow==12.0.0 scikit-image==0.25.2 pypdf==6.4.0
@@ -191,7 +192,9 @@ jobs:
         run: '"$RUNNER_TEMP/stencil-e2e/bin/python" tools/tests/browser-smoke.py --distribution composeApp/build/dist --artifacts build/browser-smoke'
       - name: Photograph to stencil and physical exports
         id: diag
-        if: success() || failure()
+        # Still runs after a failed baseline, but not when an earlier step (the build) stopped the job before the
+        # venv existed: that only produced a misleading "No such file" (exit 127) on top of the real failure.
+        if: (success() || failure()) && steps.venv.outcome == 'success'
         run: '"$RUNNER_TEMP/stencil-e2e/bin/python" tools/tests/artist-workflow-diagnostic.py --distribution composeApp/build/dist --artifacts build/artist-workflow'
       - name: Capture browser screenshots and downloaded stencil files
         if: always()
@@ -227,7 +230,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6.4.0
       - name: Build installable debug APK
         id: apk
-        run: ./gradlew :androidApp:assembleDebug --no-daemon --stacktrace
+        run: tools/ci/gradle-retry.sh :androidApp:assembleDebug --no-daemon --stacktrace
       - name: Install emulator and test readers
         run: |
           set -euo pipefail

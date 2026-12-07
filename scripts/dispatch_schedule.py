@@ -51,6 +51,21 @@ def main() -> int:
         if not repository or not repository_id:
             continue
 
+        # Match the cron against the registered sources first: a repository with nothing due on this
+        # tick must not cost API calls on the shared App token.
+        due = []
+        for source_workflow_path, entry in sorted((manifest.get("workflows") or {}).items()):
+            if not isinstance(entry, dict) or entry.get("status") != "active":
+                continue
+            registry_source = str(entry.get("registry_source") or "")
+            if not registry_source:
+                continue
+            source_path = ROOT / registry_source
+            if source_path.is_file() and args.schedule in schedule_crons(source_path):
+                due.append((source_workflow_path, entry))
+        if not due:
+            continue
+
         # One deleted, renamed or unreachable repository must not stop every later one from
         # getting this tick: record it, keep going, and fail the run at the end.
         try:
@@ -66,16 +81,7 @@ def main() -> int:
             results.append({"status": "failed", "repository": repository, "error": str(error)})
             continue
 
-        for source_workflow_path, entry in sorted((manifest.get("workflows") or {}).items()):
-            if not isinstance(entry, dict) or entry.get("status") != "active":
-                continue
-            registry_source = str(entry.get("registry_source") or "")
-            if not registry_source:
-                continue
-            source_path = ROOT / registry_source
-            if not source_path.is_file() or args.schedule not in schedule_crons(source_path):
-                continue
-
+        for source_workflow_path, entry in due:
             request = {
                 "repository": repository,
                 "repository_id": repository_id,

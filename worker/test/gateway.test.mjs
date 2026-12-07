@@ -553,3 +553,16 @@ test("/webhook gives back its replay claim when the delivery then fails, so a re
   assert.equal(kv.data.size, 0, "the failed delivery's claim is released");
   assert.equal((await send()).status, 403, "the redelivery is processed again, not answered duplicate");
 });
+
+test("/test-report is rate limited per client like /crash-report", async () => {
+  const seen = new Map();
+  const kv = {
+    get: async (key) => seen.get(key) ?? null,
+    put: async (key, value) => { seen.set(key, value); },
+  };
+  const send = () => worker.fetch(new Request(`${ORIGIN}/test-report/SphereSLAM`, {
+    method: "POST", headers: { "CF-Connecting-IP": "203.0.113.9" }, body: "{}",
+  }), { ...ENV, WEBHOOK_SEEN: kv });
+  assert.notEqual((await send()).status, 429);
+  assert.equal((await send()).status, 429);
+});

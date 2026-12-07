@@ -20,6 +20,9 @@ export const CI_STATUS_RUN_HISTORY = 20;
 const MAX_REPORT_SUMMARY_CHARS = 2000;
 const MAX_REPORT_DATA_CHARS = 8000;
 const MAX_WRITE_ATTEMPTS = 6;
+// The contents API returns no `content` for files over 1 MB, so the ledger must stay well below it.
+const MAX_REPORTS_PER_RUN = 20;
+const MAX_LEDGER_CHARS = 800_000;
 
 /**
  * The registered CI workflow a webhook event belongs to, or null.
@@ -70,7 +73,17 @@ export function applyWebhookEvent(ledger, repository, workflow, eventName, event
   if (eventName === "workflow_run") {
     const source = event.workflow_run || {};
     const run = runRecord(next, workflow, source.id, now);
+    // A late or redelivered event must not roll a run back: ignore older attempts, older updates, and
+    // a non-terminal status arriving after the run completed.
+    const attempt = Number(source.run_attempt ?? run.run_attempt ?? 0);
+    const known = Number(run.run_attempt ?? 0);
+    if (attempt < known) return next;
+    if (attempt === known) {
+      if (run.status === "completed" && source.status !== "completed") return next;
+      if (run.source_updated_at && source.updated_at && source.updated_at < run.source_updated_at) return next;
+    }
     Object.assign(run, {
+      source_updated_at: source.updated_at ?? run.source_updated_at,
       run_number: source.run_number ?? run.run_number,
       run_attempt: source.run_attempt ?? run.run_attempt,
       event: source.event ?? run.event,
@@ -90,7 +103,16 @@ export function applyWebhookEvent(ledger, repository, workflow, eventName, event
     // A job event can beat its run's first workflow_run event; keep the run visibly in progress.
     if (!run.status && source.status) run.status = source.status === "completed" ? "in_progress" : source.status;
     const steps = Array.isArray(source.steps) ? source.steps : [];
-    run.jobs[String(source.name || source.id)] = {
+    const jobKey = String(source.name || source.id);
+    const previous = run.jobs[jobKey];
+    if (previous) {
+      const jobAttempt = Number(source.run_attempt ?? 0);
+      const knownAttempt = Number(previous.run_attempt ?? 0);
+      if (jobAttempt < knownAttempt) return next;
+      if (jobAttempt === knownAttempt && previous.status === "completed" && source.status !== "completed") return next;
+    }
+    run.jobs[jobKey] = {
+      run_attempt: source.run_attempt ?? null,
       status: source.status ?? null,
       conclusion: source.conclusion ?? null,
       html_url: source.html_url ?? null,
@@ -153,6 +175,12 @@ export function applyReport(ledger, report, now = new Date().toISOString()) {
   run.sha ||= report.sha;
   run.event ||= report.event;
   run.branch ||= report.ref.replace(/^refs\/(heads|tags)\//, "");
+  if (!(report.job in run.reports) && Object.keys(run.reports).length >= MAX_REPORTS_PER_RUN) {
+    // One run may not grow the ledger without bound: evict its oldest report.
+    const oldest = Object.entries(run.reports)
+      .sort((a, b) => String(a[1].reported_at).localeCompare(String(b[1].reported_at)))[0][0];
+    delete run.reports[oldest];
+  }
   run.reports[report.job] = {
     status: report.status || null,
     summary: report.summary,
@@ -179,12 +207,12 @@ export async function updateLedger(api, centralRepository, repositoryId, mutate)
     try {
       const file = await api(`${contentsPath}?ref=${CI_STATUS_BRANCH}`, "GET");
       sha = file.sha;
-      current = JSON.parse(decodeBase64Utf8(file.content || ""));
+      current = parseLedger(file.content);
     } catch (error) {
       if (!/\(404\)/.test(String(error.message))) throw error;
       await ensureBranch(api, centralRepository);
     }
-    const next = mutate(current);
+    const next = boundLedger(mutate(current));
     try {
       await api(contentsPath, "PUT", {
         message: `ci-status: ${next.repository.full_name}`,
@@ -200,6 +228,39 @@ export async function updateLedger(api, centralRepository, repositoryId, mutate)
     }
   }
   throw new Error("ci-status write did not converge");
+}
+
+/** A ledger that cannot be read (empty content for a file over 1 MB, or corrupt JSON) restarts empty. */
+function parseLedger(content) {
+  try {
+    const parsed = JSON.parse(decodeBase64Utf8(content || ""));
+    return parsed && typeof parsed === "object" ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Keep the serialized ledger under MAX_LEDGER_CHARS: drop old report data, then the oldest runs. */
+export function boundLedger(ledger) {
+  const size = () => JSON.stringify(ledger).length;
+  if (size() <= MAX_LEDGER_CHARS) return ledger;
+  const entries = Object.values(ledger.workflows || {});
+  for (const entry of entries) {
+    for (const run of entry.runs.slice(1)) {
+      for (const report of Object.values(run.reports || {})) report.data = null;
+    }
+  }
+  while (size() > MAX_LEDGER_CHARS) {
+    const trimmable = entries.filter((entry) => entry.runs.length > 1);
+    if (trimmable.length === 0) break;
+    trimmable.sort((a, b) => b.runs.length - a.runs.length)[0].runs.pop();
+  }
+  if (size() > MAX_LEDGER_CHARS) {
+    for (const entry of entries) {
+      for (const run of entry.runs) for (const report of Object.values(run.reports || {})) report.data = null;
+    }
+  }
+  return ledger;
 }
 
 async function ensureBranch(api, centralRepository) {

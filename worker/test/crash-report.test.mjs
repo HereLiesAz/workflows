@@ -24,7 +24,8 @@ function github({ existing = null } = {}) {
     calls,
     fn: async (path, method, body) => {
       calls.push({ path, method, body });
-      if (path.startsWith("/search/issues")) return { items: existing ? [existing] : [] };
+      // Dedupe reads the issues listing (the search index lags), filtered by the signature label.
+      if (method === "GET" && /^\/repos\/[^/]+\/[^/]+\/issues\?labels=crash-/.test(path)) return existing ? [existing] : [];
       return {};
     },
   };
@@ -74,6 +75,21 @@ test("the same crash comments on the open issue instead of filing another", asyn
   assert.equal((await receiveCrashReport(req(GOOD), "illumera", gh.fn)).status, 200);
   const post = gh.calls.find((c) => c.method === "POST");
   assert.equal(post.path, "/repos/HereLiesAz/illumera/issues/42/comments");
+  // The lagging search index must not be the dedupe source.
+  assert.ok(!gh.calls.some((c) => c.path.startsWith("/search/")));
+});
+
+test("a burst of identical crashes does not each open an issue once the first is listed", async () => {
+  const issues = [];
+  const fn = async (path, method, body) => {
+    if (method === "GET") return issues.filter((i) => path.includes(`labels=${encodeURIComponent(i.labels[1])}`));
+    if (path.endsWith("/issues") && method === "POST") {
+      issues.push({ number: issues.length + 1, labels: body.labels });
+    }
+    return {};
+  };
+  for (let n = 0; n < 5; n += 1) assert.equal((await receiveCrashReport(req(GOOD), "illumera", fn)).status, 200);
+  assert.equal(issues.length, 1);
 });
 
 test("line numbers do not change the dedupe signature, the exception does", async () => {
@@ -100,7 +116,9 @@ test("redact keeps only scheme and host of URLs and drops magnet links", () => {
 test("issue text is escaped against markdown and HTML injection", () => {
   assert.equal(escapeHtml(`<img src=x onerror="a">&'`), "&lt;img src=x onerror=&quot;a&quot;&gt;&amp;&#39;");
   assert.equal(singleLine("a\r\nb\u0000c", 50), "a b c");
-  assert.equal(markdownText("[x](http://e)"), "\\[x\\]\\(http://e\\)");
+  assert.equal(markdownText("[x](http://e)"), "\\[x\\]\\(http:&#47;/e\\)");
+  // Raw HTML, mentions and autolinks are neutralised, not just Markdown punctuation.
+  assert.equal(markdownText("@everyone <img src=http://3232235777/p>"), "&#64;everyone &lt;img src=http:&#47;/3232235777/p\\>");
 });
 
 test("constantTimeEqual compares by value", async () => {

@@ -4,7 +4,7 @@
     "id": 1481805475,
     "full_name": "HereLiesAz/infinite-prompts"
   },
-  "updated_at": "2026-12-07T08:37:09.415Z",
+  "updated_at": "2026-12-07T08:37:11.059Z",
   "workflows": {
     ".github/workflows/ci.yml": {
       "name": "CI",
@@ -100,14 +100,14 @@
               "current_step": null
             },
             "android-release-smoke": {
-              "status": "queued",
-              "conclusion": null,
+              "status": "completed",
+              "conclusion": "cancelled",
               "html_url": "https://github.com/HereLiesAz/infinite-prompts/actions/runs/47781915888/job/146502663780",
-              "started_at": "2026-12-07T08:36:24Z",
-              "completed_at": null,
-              "steps_completed": 0,
-              "steps_total": 0,
-              "current_step": null
+              "started_at": "2026-12-07T08:36:27Z",
+              "completed_at": "2026-12-07T08:37:06Z",
+              "steps_completed": 5,
+              "steps_total": 11,
+              "current_step": "Run ./gradlew --no-daemon :app:assembleRelease :app:bundleRelease -PskipGraph"
             },
             "creativity-build": {
               "status": "queued",
@@ -183,7 +183,7 @@
           "sha": "e24c03924becc4dcfe19561e675fe06e363523e5",
           "branch": "claude/fix-blank-screen",
           "status": "in_progress",
-          "updated_at": "2026-12-07T08:37:08.042Z",
+          "updated_at": "2026-12-07T08:37:11.059Z",
           "run_number": 85,
           "run_attempt": 1,
           "event": "pull_request",

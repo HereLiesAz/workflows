@@ -89,6 +89,43 @@ jobs:
           distribution: temurin
           java-version: '17'
       - run: ./android/gradlew -p shared --no-daemon jvmTest compileKotlinWasmJs
+  desktop-test:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      # Compiles the Compose Desktop app and runs its tests. The embedded browser needs a display and a downloaded
+      # Chromium, so a real launch is not covered here (see docs/DESKTOP.md).
+      - run: ./android/gradlew -p desktop --no-daemon test
+  desktop-package-smoke:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      # Proves jpackage packaging and the version wiring on Linux (.deb). The .msi and .dmg are built by the central
+      # release workflow on their own runners; nothing here is signed or published.
+      - run: ./android/gradlew -p desktop --no-daemon packageDeb
+      - run: |
+          set -eu
+          deb=$(ls desktop/build/compose/binaries/main/deb/*.deb | head -1)
+          test -s "$deb"
+          ls -l "$deb"
   android-test:
     runs-on: ubuntu-latest
     permissions:

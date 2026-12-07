@@ -4,11 +4,33 @@
     "id": 1467921409,
     "full_name": "HereLiesAz/stencil-artist"
   },
-  "updated_at": "2026-12-07T23:08:34.042Z",
+  "updated_at": "2026-12-07T23:13:13.812Z",
   "workflows": {
     ".github/workflows/ci.yml": {
       "name": "CI",
       "runs": [
+        {
+          "run_id": 47942157175,
+          "jobs": {
+            "artist-workflow": {
+              "run_attempt": 1,
+              "status": "queued",
+              "conclusion": null,
+              "html_url": "https://github.com/HereLiesAz/stencil-artist/actions/runs/47942157175/job/147058175025",
+              "started_at": "2026-12-07T23:13:13Z",
+              "completed_at": null,
+              "steps_completed": 0,
+              "steps_total": 0,
+              "current_step": null
+            }
+          },
+          "reports": {},
+          "created_at": "2026-12-07T23:13:13.812Z",
+          "sha": "f91018c27539b17fd7077a78b4d1d8cc278ca743",
+          "branch": "claude/fix-workspace-codec-test",
+          "status": "queued",
+          "updated_at": "2026-12-07T23:13:13.812Z"
+        },
         {
           "run_id": 47940010095,
           "jobs": {
@@ -1812,109 +1834,6 @@
           "html_url": "https://github.com/HereLiesAz/stencil-artist/actions/runs/47479260579",
           "started_at": "2026-12-05T04:33:09Z",
           "updated_at": "2026-12-05T04:38:41Z"
-        },
-        {
-          "run_id": 47479005775,
-          "jobs": {
-            "Desktop build and package": {
-              "status": "in_progress",
-              "conclusion": null,
-              "html_url": "https://github.com/HereLiesAz/stencil-artist/actions/runs/47479005775/job/145545214918",
-              "started_at": "2026-12-05T04:30:29Z",
-              "completed_at": null,
-              "steps_completed": 0,
-              "steps_total": 1,
-              "current_step": "Set up job"
-            },
-            "artist-workflow": {
-              "status": "completed",
-              "conclusion": "failure",
-              "html_url": "https://github.com/HereLiesAz/stencil-artist/actions/runs/47479005775/job/145545214807",
-              "started_at": "2026-12-05T04:30:29Z",
-              "completed_at": "2026-12-05T04:30:57Z",
-              "steps_completed": 16,
-              "steps_total": 16,
-              "current_step": null
-            },
-            "Core tests (JVM and Wasm)": {
-              "status": "completed",
-              "conclusion": "success",
-              "html_url": "https://github.com/HereLiesAz/stencil-artist/actions/runs/47479005775/job/145545215111",
-              "started_at": "2026-12-05T04:30:29Z",
-              "completed_at": "2026-12-05T04:32:37Z",
-              "steps_completed": 15,
-              "steps_total": 15,
-              "current_step": null
-            },
-            "Android artist workflow (emulator)": {
-              "status": "completed",
-              "conclusion": "failure",
-              "html_url": "https://github.com/HereLiesAz/stencil-artist/actions/runs/47479005775/job/145545214845",
-              "started_at": "2026-12-05T04:30:29Z",
-              "completed_at": "2026-12-05T04:31:18Z",
-              "steps_completed": 14,
-              "steps_total": 14,
-              "current_step": null
-            },
-            "Android build and lint": {
-              "status": "completed",
-              "conclusion": "failure",
-              "html_url": "https://github.com/HereLiesAz/stencil-artist/actions/runs/47479005775/job/145545214811",
-              "started_at": "2026-12-05T04:30:29Z",
-              "completed_at": "2026-12-05T04:31:28Z",
-              "steps_completed": 16,
-              "steps_total": 16,
-              "current_step": null
-            }
-          },
-          "reports": {
-            "artist-workflow": {
-              "status": "failure",
-              "summary": "Job failure. Wasm build: failure; web build has no paint catalogue, private fonts or source map: skipped; browser smoke: skipped; artist workflow and exports: failure",
-              "data": null,
-              "run_attempt": "1",
-              "reported_at": "2026-12-05T04:30:55.088Z"
-            },
-            "android-artist-workflow": {
-              "status": "failure",
-              "summary": "Job failure. Debug APK build: failure; emulator photo-to-stencil and Storage Access Framework export test: skipped",
-              "data": null,
-              "run_attempt": "1",
-              "reported_at": "2026-12-05T04:31:13.884Z"
-            },
-            "android": {
-              "status": "failure",
-              "summary": "Job failure. Debug APK build and lint: failure; Compose resources in APK: skipped; APK has no paint catalogue or private fonts: skipped; Play bundle and R8 mapping: skipped; bundle has no paint catalogue or private fonts: skipped",
-              "data": null,
-              "run_attempt": "1",
-              "reported_at": "2026-12-05T04:31:25.912Z"
-            },
-            "test": {
-              "status": "success",
-              "summary": "Job success. Core tests on JVM and Wasm: success; service worker cache tests: success; MTN 94 packshot: success",
-              "data": null,
-              "run_attempt": "1",
-              "reported_at": "2026-12-05T04:32:34.258Z"
-            },
-            "desktop": {
-              "status": "success",
-              "summary": "Job success. Desktop tests: success; Deb package: success; package carries models and no private fonts: success",
-              "data": null,
-              "run_attempt": "1",
-              "reported_at": "2026-12-05T04:33:09.942Z"
-            }
-          },
-          "created_at": "2026-12-05T04:30:28.050Z",
-          "sha": "58c9e98e1aac5fb75b235d1d43e617003aa23b7a",
-          "branch": "claude/project-thread-48or3z",
-          "status": "completed",
-          "updated_at": "2026-12-05T04:33:15Z",
-          "run_number": 359,
-          "run_attempt": 1,
-          "event": "pull_request",
-          "conclusion": "failure",
-          "html_url": "https://github.com/HereLiesAz/stencil-artist/actions/runs/47479005775",
-          "started_at": "2026-12-05T04:30:26Z"
         }
       ]
     },

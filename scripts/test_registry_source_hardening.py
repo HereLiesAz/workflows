@@ -226,5 +226,42 @@ class ManifestHashes(unittest.TestCase):
             self.assertEqual(semantic_override_for_source(digest), ".github/workflows/azp-sign-release.yml")
 
 
+class RepositoryScopedManifest(unittest.TestCase):
+    """The audit rejects shared-variant bindings, so the synchronizer must never store one."""
+
+    def manifest(self):
+        return {
+            "repository": {"full_name": "HereLiesAz/azphalt"},
+            "workflows": {
+                ".github/workflows/ci.yml": {"status": "active", "binding": "shared-variant", "central_workflow": ".github/workflows/azphalt-ci.yml", "shared_variant": "abc"},
+                ".github/workflows/codeql.yml": {"status": "active", "binding": "curated", "central_workflow": ".github/workflows/codeql-scan.yml"},
+                ".github/workflows/old.yml": {"status": "obsolete", "binding": "shared-variant", "central_workflow": ".github/workflows/azphalt-old.yml"},
+            },
+        }
+
+    def test_own_central_workflows_become_repository_bindings(self):
+        import json
+        import repository_workflow_mode as mode
+
+        out = json.loads(mode.scope_manifest_text(json.dumps(self.manifest())))
+        ci = out["workflows"][".github/workflows/ci.yml"]
+        self.assertEqual(ci["binding"], "repository")
+        self.assertNotIn("shared_variant", ci)
+        self.assertEqual(out["workflows"][".github/workflows/codeql.yml"]["binding"], "curated")
+        self.assertEqual(out["workflows"][".github/workflows/old.yml"]["binding"], "shared-variant")
+
+    def test_scoped_manifest_and_non_manifests_are_left_alone(self):
+        import json
+        import repository_workflow_mode as mode
+
+        done = mode.scope_manifest_text(json.dumps(self.manifest()))
+        self.assertEqual(mode.scope_manifest_text(done), done)
+        self.assertEqual(mode.scope_manifest_text("not json"), "not json")
+        self.assertEqual(mode.scope_manifest_text("[]"), "[]")
+
+    def test_sync_hooks_the_manifest_write(self):
+        self.assertIn("scope_manifest_text(content, repository)", read("scripts/sync_repository.py"))
+
+
 if __name__ == "__main__":
     unittest.main()

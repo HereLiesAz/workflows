@@ -1,5 +1,6 @@
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 from run_acquisition import check_output, parse_arguments, run, validate_script
@@ -45,6 +46,34 @@ class RunAcquisitionTests(unittest.TestCase):
         (out / "link.tsv").symlink_to(out / "a.tsv")
         with self.assertRaises(ValueError):
             check_output(out)
+
+    def test_symlink_cannot_escape_prefix(self):
+        (self.root / "scripts").mkdir()
+        (self.root / "scripts" / "outside.py").write_text("")
+        (self.root / "research" / "link.py").symlink_to(self.root / "scripts" / "outside.py")
+        with self.assertRaises(ValueError):
+            validate_script("research/link.py", "research/", self.root)
+
+    def test_sibling_imports_work(self):
+        (self.root / "research" / "helper.py").write_text("VALUE = 1\n")
+        (self.root / "research" / "uses.py").write_text(
+            "import argparse, pathlib, helper\n"
+            "p = argparse.ArgumentParser(); p.add_argument('--output'); a = p.parse_args()\n"
+            "d = pathlib.Path(a.output); d.mkdir(); (d / 'o.json').write_text(str(helper.VALUE))\n")
+        self.assertEqual(1, run("research/uses.py", "research/", "[]", 1, self.root / "o3", self.root))
+
+    def test_timeout_kills_descendants(self):
+        marker = self.root / "child-ran"
+        (self.root / "research" / "spawn.py").write_text(
+            "import subprocess, sys, time\n"
+            f"subprocess.Popen([sys.executable, '-c', 'import time, pathlib; time.sleep(3); pathlib.Path({str(marker)!r}).write_text(\"x\")'])\n"
+            "time.sleep(60)\n")
+        import subprocess, time
+        with unittest.mock.patch("subprocess.Popen.wait", side_effect=[subprocess.TimeoutExpired("x", 1), 0]):
+            with self.assertRaises(subprocess.TimeoutExpired):
+                run("research/spawn.py", "research/", "[]", 1, self.root / "o4", self.root)
+        time.sleep(4)
+        self.assertFalse(marker.exists())
 
     def test_timeout_bounds(self):
         for bad in (0, 181):

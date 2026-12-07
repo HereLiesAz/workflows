@@ -90,7 +90,9 @@ function completePushFiles(event) {
       Array.isArray(commit[key]) && commit[key].every(path => typeof path === "string"))) return null;
     for (const key of ["added", "modified", "removed"]) for (const path of commit[key]) files.add(path);
   }
-  return [...files];
+  // Merge commits (and empty ones) carry empty added/modified/removed lists even when the push
+  // changed files, so "no listed paths" is not "no changed paths": let the dispatcher decide.
+  return files.size ? [...files] : null;
 }
 
 function ruleMayMatch(rule, eventName, event, files) {

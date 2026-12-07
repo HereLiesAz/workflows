@@ -1,7 +1,7 @@
 # Generated for HereLiesAz/hereliesaz.github.io:.github/workflows/publish_admin_staging.yml.
 # Edit the registered source or synchronizer, not this compiled workflow.
 # Generated shared catalog workflow. Do not edit by hand.
-# catalog-source: shared/bc970e5d56ef787efb665cf9a1095a014bb950939e5f524e629412e8cf96b0d8
+# catalog-source: shared/e01d20e80e97ca98a7a102c908aff5c07e185a4dc6592521bc06993d4f609e5b
 name: hereliesaz.github.io · Publish Admin Staging
 on:
   workflow_dispatch:
@@ -155,7 +155,7 @@ jobs:
       - name: Find lineup changes
         id: diff
         shell: bash
-        run: "set -euo pipefail\npython - <<'PY' >> \"$GITHUB_OUTPUT\"\nimport subprocess\nfrom pathlib import Path\n\nexts={\".jpg\",\".jpeg\",\".png\",\".webp\",\".bmp\",\".tif\",\".tiff\",\".heic\",\".heif\",\".avif\"}\nraw=subprocess.check_output(\n    [\"git\",\"diff\",\"--name-status\",\"-z\",\"origin/main\",\"origin/admin-staging\",\"--\",\"public/assets/\"]\n)\nparts=raw.decode(\"utf-8\",\"surrogateescape\").split(\"\\0\")\nbake=[]; remove=[]\ni=0\nwhile i < len(parts)-1:\n    status=parts[i]; i+=1\n    if not status: continue\n    if status.startswith(\"R\") or status.startswith(\"C\"):\n        old=parts[i]; new=parts[i+1]; i+=2\n        items=[(\"D\",old),(\"A\",new)]\n    else:\n        path=parts[i]; i+=1\n        items=[(status[:1],path)]\n    for kind,path in items:\n        rel=path.removeprefix(\"public/assets/\")\n        if \"/\" in rel or Path(rel).suffix.lower() not in exts:\n            continue\n        image_id=Path(rel).stem\n        if kind==\"D\":\n            remove.append(image_id)\n        elif kind in {\"A\",\"M\"}:\n            bake.append(image_id)\nbake=sorted(set(bake)-set(remove))\nremove=sorted(set(remove)-set(bake))\nprint(\"bake_ids=\"+\",\".join(bake))\nprint(\"remove_ids=\"+\",\".join(remove))\nPY\n"
+        run: "set -euo pipefail\npython - <<'PY' >> \"$GITHUB_OUTPUT\"\nimport subprocess\nfrom pathlib import Path\n\nexts={\".jpg\",\".jpeg\",\".png\",\".webp\",\".bmp\",\".tif\",\".tiff\",\".heic\",\".heif\",\".avif\"}\nraw=subprocess.check_output(\n    [\"git\",\"diff\",\"--name-status\",\"-z\",\"origin/main...origin/admin-staging\",\"--\",\"public/assets/\"]\n)\nparts=raw.decode(\"utf-8\",\"surrogateescape\").split(\"\\0\")\nbake=[]; remove=[]\ni=0\nwhile i < len(parts)-1:\n    status=parts[i]; i+=1\n    if not status: continue\n    if status.startswith(\"R\") or status.startswith(\"C\"):\n        old=parts[i]; new=parts[i+1]; i+=2\n        items=[(\"D\",old),(\"A\",new)]\n    else:\n        path=parts[i]; i+=1\n        items=[(status[:1],path)]\n    for kind,path in items:\n        rel=path.removeprefix(\"public/assets/\")\n        if \"/\" in rel or Path(rel).suffix.lower() not in exts:\n            continue\n        image_id=Path(rel).stem\n        if kind==\"D\":\n            remove.append(image_id)\n        elif kind in {\"A\",\"M\"}:\n            bake.append(image_id)\nbake=sorted(set(bake)-set(remove))\nremove=sorted(set(remove)-set(bake))\nprint(\"bake_ids=\"+\",\".join(bake))\nprint(\"remove_ids=\"+\",\".join(remove))\nPY\n"
       - name: Process new or changed photos
         if: steps.diff.outputs.bake_ids != ''
         env:
@@ -196,7 +196,7 @@ jobs:
           FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
           DETAILS_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         shell: bash
-        run: "set -euo pipefail\nif [[ \"$FAILED\" == \"true\" ]]; then\n  state=\"failure\"\n  description=\"Central workflow failed.\"\nelse\n  state=\"success\"\n  description=\"Central workflow completed successfully.\"\nfi\npayload=\"$(jq -n --arg state \"$state\" --arg context \"$STATUS_CONTEXT\" --arg description \"$description\" --arg target_url \"$DETAILS_URL\" '{state:$state,context:$context,description:$description,target_url:$target_url}')\"\ngh api --method POST \"repos/${TARGET_REPOSITORY}/statuses/${TARGET_CHECK_SHA}\" --input - <<<\"$payload\""
+        run: "set -euo pipefail\nif [[ \"$FAILED\" == \"true\" ]]; then\n  state=\"failure\"\n  description=\"Central workflow failed.\"\nelse\n  state=\"success\"\n  description=\"Central workflow completed successfully.\"\nfi\npayload=\"$(jq -n --arg state \"$state\" --arg context \"$STATUS_CONTEXT\" --arg description \"$description\" --arg target_url \"$DETAILS_URL\" '{state:$state,context:$context,description:$description,target_url:$target_url}')\"\n# The final status is what the target repository sees, so a rate-limited or\n# transient refusal is retried: three tries, 5 s then 10 s apart, failing after the third.\nattempt=1\ndelay=5\nuntil output=\"$(gh api --method POST \"repos/${TARGET_REPOSITORY}/statuses/${TARGET_CHECK_SHA}\" --input - <<<\"$payload\" 2>&1)\"; do\n  if [[ $attempt -ge 3 ]]; then\n    echo \"::error::Could not post target status after $attempt tries: $output\"\n    exit 1\n  fi\n  echo \"::warning::Could not post target status (try $attempt of 3), retrying in ${delay}s: $output\"\n  sleep \"$delay\"\n  attempt=$((attempt + 1))\n  delay=$((delay * 2))\ndone"
       - name: Mint target check token
         id: target-check-token
         continue-on-error: true

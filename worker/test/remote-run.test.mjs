@@ -176,3 +176,26 @@ test("the sweep finalizes expired pending runs once and keeps failed finalizatio
   await sweepExpiredRemoteRuns(kv, async (record) => { again.push(record.jti); }, 5_000);
   assert.deepEqual(again, ["e"], "only the one whose finalization failed is retried");
 });
+
+test("the sweep does not overwrite a newer pending run recorded while it finalized the old one", async () => {
+  const kv = memoryKv();
+  const old = { ...RUN, jti: "old", central_run_id: "1", exp: 1_000 };
+  await recordRemoteRunStart(kv, old, 500);
+  const newer = { ...RUN, jti: "new", central_run_id: "2", exp: 9_000 };
+  const finalized = await sweepExpiredRemoteRuns(kv, async () => {
+    // A rerun starts while the failure for the old run is being dispatched.
+    await recordRemoteRunStart(kv, newer, 5_000);
+  }, 5_000);
+  assert.deepEqual(finalized.map((r) => r.jti), ["old"]);
+  const record = JSON.parse([...kv.data.values()][0].value);
+  assert.equal(record.jti, "new");
+  assert.equal(record.state, "pending", "the newer run stays pending");
+});
+
+test("the sweep does not turn a record reported during finalization into expired", async () => {
+  const kv = memoryKv();
+  const run = { ...RUN, jti: "late", central_run_id: "1", exp: 1_000 };
+  await recordRemoteRunStart(kv, run, 500);
+  await sweepExpiredRemoteRuns(kv, async () => { await markRemoteRunReported(kv, run, 5_000); }, 5_000);
+  assert.equal(JSON.parse([...kv.data.values()][0].value).state, "reported");
+});

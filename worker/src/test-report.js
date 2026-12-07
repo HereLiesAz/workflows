@@ -19,6 +19,7 @@ const MAX_GITHUB_BODY_CHARS = 60_000;
 const MAX_TABLES = 6;
 const MAX_TABLE_COLUMNS = 16;
 const MAX_TABLE_ROWS = 60;
+const MAX_COMMENT_PAGES = 10;
 const MAX_CELL_CHARS = 120;
 const STATUSES = { PASS: "✅ pass", FAIL: "❌ fail", UNTESTED: "⬜ not run", SKIPPED: "➖ skipped" };
 
@@ -185,8 +186,13 @@ async function fileRun(report, repoPath, githubRequest) {
       number = oldest;
     }
   }
-  const comments = await githubRequest(`/repos/${repoPath}/issues/${number}/comments?per_page=100`, "GET");
-  const mine = Array.isArray(comments) ? comments.find((c) => typeof c?.body === "string" && c.body.startsWith(marker(report.runId))) : null;
+  let mine = null;
+  for (let page = 1; page <= MAX_COMMENT_PAGES && !mine; page += 1) {
+    const comments = await githubRequest(`/repos/${repoPath}/issues/${number}/comments?per_page=100&page=${page}`, "GET");
+    if (!Array.isArray(comments)) break;
+    mine = comments.find((c) => typeof c?.body === "string" && c.body.startsWith(marker(report.runId))) || null;
+    if (comments.length < 100) break;
+  }
   if (mine && Number.isSafeInteger(Number(mine.id))) {
     await githubRequest(`/repos/${repoPath}/issues/comments/${Number(mine.id)}`, "PATCH", { body });
   } else {
@@ -229,7 +235,12 @@ function tail(log, max) {
 }
 
 function cell(value) {
-  return escapeHtml(value || "").replace(/\|/g, "&#124;");
+  // Untrusted text in a public issue: HTML-escaped, and no Markdown links/images (brackets) or @mentions.
+  return escapeHtml(value || "")
+    .replace(/\|/g, "&#124;")
+    .replace(/\[/g, "&#91;")
+    .replace(/\]/g, "&#93;")
+    .replace(/@/g, "&#64;");
 }
 
 function text(body, status) {

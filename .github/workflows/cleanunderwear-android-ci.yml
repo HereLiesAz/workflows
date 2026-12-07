@@ -1,7 +1,7 @@
 # Generated for HereLiesAz/CleanUnderwear:.github/workflows/android-ci.yml.
 # Edit the registered source or synchronizer, not this compiled workflow.
 # Generated shared catalog workflow. Do not edit by hand.
-# catalog-source: shared/73a22c36be114de21c9afc66a680b169804f5b0a46cddfb8eac51cb90bccc258
+# catalog-source: shared/706100bf242e92aa225a5013fd95328156990573a8f62083880e16cd780d7216
 name: CleanUnderwear · Android CI
 on:
   workflow_dispatch:
@@ -185,10 +185,10 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          persist-credentials: false
           repository: ${{ inputs.target_repository }}
           ref: ${{ inputs.target_sha }}
           token: ${{ secrets.GH_TOKEN }}
-          persist-credentials: true
       - name: Set up JDK 21
         uses: actions/setup-java@v4
         with:
@@ -216,7 +216,7 @@ jobs:
         if: success() && inputs.target_event_name == 'push' && inputs.target_ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ secrets.GH_TOKEN }}
-        run: "git config user.name \"github-actions[bot]\"\ngit config user.email \"41898282+github-actions[bot]@users.noreply.github.com\"\ngit tag -fa $TAG_NAME -m \"Latest Debug Build\"\ngit push origin $TAG_NAME --force\nif gh release view $TAG_NAME > /dev/null 2>&1; then\n  echo \"Updating existing release...\"\n  gh release delete-asset \"$TAG_NAME\" build-tools.zip -y || true\n  gh release edit $TAG_NAME --prerelease \\\n    --title \"Latest DEBUG Build ($TAG_NAME): debuggable, for testers\" \\\n    --notes \"DEBUG BUILD, for testers: debug-signed and debuggable (adb run-as can read the app's private data), not the Play release. Auto-built from commit $TARGET_SHA.\" \\\n    --target $TARGET_SHA\n  gh release upload $TAG_NAME \"$APK_FILE\" --clobber\nelse\n  echo \"Creating new release...\"\n  gh release create $TAG_NAME \"$APK_FILE\" --prerelease \\\n    --title \"Latest DEBUG Build ($TAG_NAME): debuggable, for testers\" \\\n    --notes \"DEBUG BUILD, for testers: debug-signed and debuggable (adb run-as can read the app's private data), not the Play release. Auto-built from commit $TARGET_SHA.\" \\\n    --target $TARGET_SHA\nfi\n"
+        run: "git config user.name \"github-actions[bot]\"\ngit config user.email \"41898282+github-actions[bot]@users.noreply.github.com\"\ngit tag -fa $TAG_NAME -m \"Latest Debug Build\"\n# Authenticate this one push per command; nothing is written to .git/config.\nAUTH_HEADER=\"Authorization: basic $(printf 'x-access-token:%s' \"$GH_TOKEN\" | base64 -w0)\"\necho \"::add-mask::$AUTH_HEADER\"\nGIT_CONFIG_COUNT=1 \\\n  GIT_CONFIG_KEY_0=\"http.https://github.com/.extraheader\" \\\n  GIT_CONFIG_VALUE_0=\"$AUTH_HEADER\" \\\n  git push origin $TAG_NAME --force\nif gh release view $TAG_NAME > /dev/null 2>&1; then\n  echo \"Updating existing release...\"\n  gh release delete-asset \"$TAG_NAME\" build-tools.zip -y || true\n  gh release edit $TAG_NAME --prerelease \\\n    --title \"Latest DEBUG Build ($TAG_NAME): debuggable, for testers\" \\\n    --notes \"DEBUG BUILD, for testers: debug-signed and debuggable (adb run-as can read the app's private data), not the Play release. Auto-built from commit $TARGET_SHA.\" \\\n    --target $TARGET_SHA\n  gh release upload $TAG_NAME \"$APK_FILE\" --clobber\nelse\n  echo \"Creating new release...\"\n  gh release create $TAG_NAME \"$APK_FILE\" --prerelease \\\n    --title \"Latest DEBUG Build ($TAG_NAME): debuggable, for testers\" \\\n    --notes \"DEBUG BUILD, for testers: debug-signed and debuggable (adb run-as can read the app's private data), not the Play release. Auto-built from commit $TARGET_SHA.\" \\\n    --target $TARGET_SHA\nfi\n"
     if: ${{ inputs.target_event_name != 'pull_request' || fromJSON(inputs.target_event_json).pull_request.head.repo.fork != true }}
     environment: CleanUnderwear
   central_check_finish:
@@ -234,7 +234,7 @@ jobs:
           FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
           DETAILS_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         shell: bash
-        run: "set -euo pipefail\nif [[ \"$FAILED\" == \"true\" ]]; then\n  state=\"failure\"\n  description=\"Central workflow failed.\"\nelse\n  state=\"success\"\n  description=\"Central workflow completed successfully.\"\nfi\npayload=\"$(jq -n --arg state \"$state\" --arg context \"$STATUS_CONTEXT\" --arg description \"$description\" --arg target_url \"$DETAILS_URL\" '{state:$state,context:$context,description:$description,target_url:$target_url}')\"\ngh api --method POST \"repos/${TARGET_REPOSITORY}/statuses/${TARGET_CHECK_SHA}\" --input - <<<\"$payload\""
+        run: "set -euo pipefail\nif [[ \"$FAILED\" == \"true\" ]]; then\n  state=\"failure\"\n  description=\"Central workflow failed.\"\nelse\n  state=\"success\"\n  description=\"Central workflow completed successfully.\"\nfi\npayload=\"$(jq -n --arg state \"$state\" --arg context \"$STATUS_CONTEXT\" --arg description \"$description\" --arg target_url \"$DETAILS_URL\" '{state:$state,context:$context,description:$description,target_url:$target_url}')\"\n# The final status is what the target repository sees, so a rate-limited or\n# transient refusal is retried: three tries, 5 s then 10 s apart, failing after the third.\nattempt=1\ndelay=5\nuntil output=\"$(gh api --method POST \"repos/${TARGET_REPOSITORY}/statuses/${TARGET_CHECK_SHA}\" --input - <<<\"$payload\" 2>&1)\"; do\n  if [[ $attempt -ge 3 ]]; then\n    echo \"::error::Could not post target status after $attempt tries: $output\"\n    exit 1\n  fi\n  echo \"::warning::Could not post target status (try $attempt of 3), retrying in ${delay}s: $output\"\n  sleep \"$delay\"\n  attempt=$((attempt + 1))\n  delay=$((delay * 2))\ndone"
       - name: Mint target check token
         id: target-check-token
         continue-on-error: true

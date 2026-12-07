@@ -27,12 +27,24 @@ with mock.patch.object(dispatch_schedule, "GitHub") as gh_class:
 
     gh.repo.side_effect = repo
     out = io.StringIO()
-    with mock.patch.object(sys, "argv", ["dispatch_schedule", "--schedule", "0 0 * * *"]), redirect_stdout(out):
+    # Every registered workflow is due on this tick, so every repository is looked up.
+    with mock.patch.object(dispatch_schedule, "schedule_crons", return_value=["0 0 * * *"]), \
+            mock.patch.object(sys, "argv", ["dispatch_schedule", "--schedule", "0 0 * * *"]), redirect_stdout(out):
         rc = dispatch_schedule.main()
 assert rc == 1, "a failed repository fails the run"
 assert len(seen) > 1, "later repositories were still visited"
 report = json.loads(out.getvalue())
 assert any(item.get("status") == "failed" for item in report["results"])
+
+# 1b. A tick that no registered workflow is scheduled for spends no GitHub API calls at all.
+with mock.patch.object(dispatch_schedule, "GitHub") as gh_class:
+    gh = gh_class.return_value
+    out = io.StringIO()
+    with mock.patch.object(dispatch_schedule, "schedule_crons", return_value=[]), \
+            mock.patch.object(sys, "argv", ["dispatch_schedule", "--schedule", "0 0 * * *"]), redirect_stdout(out):
+        rc = dispatch_schedule.main()
+    assert rc == 0, out.getvalue()
+    assert gh.repo.call_count == 0 and gh.json.call_count == 0, "no API calls when nothing is due"
 
 # 2. API client: a network timeout is retried for GET (4 attempts), never for a write.
 calls = {"n": 0}

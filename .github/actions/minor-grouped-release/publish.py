@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
+import base64
 import glob
 import hashlib
 import json
@@ -17,9 +18,10 @@ def fail(message: str) -> None:
     raise SystemExit(1)
 
 
-def run(*args: str, capture: bool = False) -> str:
+def run(*args: str, capture: bool = False, env: dict[str, str] | None = None) -> str:
     completed = subprocess.run(
         list(args),
+        env=env,
         check=True,
         text=True,
         stdout=subprocess.PIPE if capture else None,
@@ -31,8 +33,24 @@ def gh(*args: str, capture: bool = False) -> str:
     return run("gh", *args, capture=capture)
 
 
-def git(*args: str, capture: bool = False) -> str:
-    return run("git", *args, capture=capture)
+def git(*args: str, capture: bool = False, env: dict[str, str] | None = None) -> str:
+    return run("git", *args, capture=capture, env=env)
+
+
+def git_auth_env() -> dict[str, str]:
+    """Environment that authenticates one git network command, leaving nothing on disk.
+
+    The token travels as an http.extraheader injected through GIT_CONFIG_* variables, so it is never
+    written to `.git/config` (where every later step, cache or artifact upload could read it) and never
+    appears on a command line.
+    """
+    basic = base64.b64encode(f"x-access-token:{os.environ['GH_TOKEN']}".encode()).decode()
+    return {
+        **os.environ,
+        "GIT_CONFIG_COUNT": "1",
+        "GIT_CONFIG_KEY_0": "http.https://github.com/.extraheader",
+        "GIT_CONFIG_VALUE_0": f"AUTHORIZATION: basic {basic}",
+    }
 
 
 def sha256(path: Path) -> str:
@@ -148,13 +166,8 @@ for asset in raw_assets:
 
 git("config", "user.name", "github-actions[bot]")
 git("config", "user.email", "41898282+github-actions[bot]@users.noreply.github.com")
-git(
-    "remote",
-    "set-url",
-    "origin",
-    f"https://x-access-token:{os.environ['GH_TOKEN']}@github.com/{repo}.git",
-)
-git("fetch", "--force", "--tags", "origin")
+git("remote", "set-url", "origin", f"https://github.com/{repo}.git")
+git("fetch", "--force", "--tags", "origin", env=git_auth_env())
 
 
 def tag_target(tag: str) -> str | None:
@@ -179,6 +192,7 @@ def ensure_immutable_tag(tag: str, sha: str, message: str) -> None:
     ref = f"refs/tags/{tag}"
     push = subprocess.run(
         ["git", "push", "origin", ref],
+        env=git_auth_env(),
         text=True,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
@@ -269,6 +283,7 @@ def ensure_group_tag() -> None:
     ref = f"refs/tags/{group_tag}"
     push = subprocess.run(
         ["git", "push", "origin", ref],
+        env=git_auth_env(),
         text=True,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
@@ -326,6 +341,33 @@ def ensure_group_tag() -> None:
         fail(f"Could not create grouped tag {group_tag} via Git push or GitHub API")
 
 
+def draft_release_json(tag: str) -> dict | None:
+    """A draft release for `tag`, or None.
+
+    `releases/tags/{tag}` returns published releases only, so a draft left behind by an interrupted
+    `gh release create` (which uploads to a draft and publishes last) is invisible to it. Drafts are
+    listed newest first, so a few pages cover any realistic backlog.
+    """
+    for page in range(1, 6):
+        completed = subprocess.run(
+            ["gh", "api", f"repos/{repo}/releases?per_page=100&page={page}"],
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+        )
+        if completed.returncode != 0:
+            fail(f"Could not list releases to look for a draft of {tag}: {(completed.stderr or '').strip()}")
+        items = json.loads(completed.stdout)
+        if not isinstance(items, list):
+            return None
+        for item in items:
+            if isinstance(item, dict) and item.get("draft") and item.get("tag_name") == tag:
+                return item
+        if len(items) < 100:
+            return None
+    return None
+
+
 def release_json(tag: str) -> dict | None:
     completed = subprocess.run(
         ["gh", "api", f"repos/{repo}/releases/tags/{tag}"],
@@ -334,10 +376,10 @@ def release_json(tag: str) -> dict | None:
         stderr=subprocess.PIPE,
     )
     if completed.returncode != 0:
-        # Only a genuine 404 means "no release"; an auth, rate-limit or server error must not
-        # turn into a create attempt or a silently skipped migration.
+        # Only a genuine 404 means "no published release"; an auth, rate-limit or server error must
+        # not turn into a create attempt or a silently skipped migration.
         if "HTTP 404" in (completed.stderr or ""):
-            return None
+            return draft_release_json(tag)
         fail(f"Could not look up the release for tag {tag}: {(completed.stderr or '').strip()}")
     return json.loads(completed.stdout)
 
@@ -589,5 +631,9 @@ with tempfile.TemporaryDirectory(prefix="minor-release-notes-") as directory:
 
     write_notes(release_notes)
     edit_release(release_notes)
+    # A draft reused from an interrupted run is published only now that every asset is in.
+    leftover = release_json(group_tag)
+    if leftover is not None and leftover.get("draft"):
+        gh("release", "edit", group_tag, "--repo", repo, "--draft=false")
 
 print(f"Grouped {build_tag} under GitHub Release {group_tag}.")

@@ -45,7 +45,7 @@ jobs:
 
           exts={".jpg",".jpeg",".png",".webp",".bmp",".tif",".tiff",".heic",".heif",".avif"}
           raw=subprocess.check_output(
-              ["git","diff","--name-status","-z","origin/main","origin/admin-staging","--","public/assets/"]
+              ["git","diff","--name-status","-z","origin/main...origin/admin-staging","--","public/assets/"]
           )
           parts=raw.decode("utf-8","surrogateescape").split("\0")
           bake=[]; remove=[]

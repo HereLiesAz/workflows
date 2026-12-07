@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  applyReport, applyWebhookEvent, ciWorkflowForEvent, CI_STATUS_RUN_HISTORY, reportFromClaims, updateLedger,
+  applyReport, applyWebhookEvent, boundLedger, ciWorkflowForEvent, CI_STATUS_RUN_HISTORY, reportFromClaims, updateLedger,
 } from "../src/ci-status.js";
 
 const consumer = { repository: "HereLiesAz/one", events: ["push"], ci: [{ path: ".github/workflows/ci.yml", name: "CI" }] };
@@ -81,4 +81,52 @@ test("updateLedger retries a conflicting write and creates the branch", async ()
   assert.equal(puts, 2);
   assert.ok(calls.includes("POST /repos/HereLiesAz/workflows/git/refs"));
   assert.equal(result.repository.full_name, "HereLiesAz/one");
+});
+
+test("a stale or redelivered event cannot roll a finished run or job back", () => {
+  const run = (status, conclusion, updated_at, run_attempt = 1) => ({ workflow_run: { id: 5, status, conclusion, updated_at, run_attempt } });
+  let ledger = applyWebhookEvent(null, repository, workflow, "workflow_run", run("completed", "success", "2026-01-01T00:02:00Z"), "t1");
+  ledger = applyWebhookEvent(ledger, repository, workflow, "workflow_run", run("in_progress", null, "2026-01-01T00:01:00Z"), "t2");
+  let record = ledger.workflows[workflow.path].runs[0];
+  assert.equal(record.status, "completed");
+  assert.equal(record.conclusion, "success");
+  // A genuine re-run (higher attempt) still replaces the finished record.
+  ledger = applyWebhookEvent(ledger, repository, workflow, "workflow_run", run("in_progress", null, "2026-01-01T00:05:00Z", 2), "t3");
+  record = ledger.workflows[workflow.path].runs[0];
+  assert.equal(record.status, "in_progress");
+  const job = (status, conclusion) => ({ workflow_job: { run_id: 5, name: "test", status, conclusion, run_attempt: 2 } });
+  ledger = applyWebhookEvent(ledger, repository, workflow, "workflow_job", job("completed", "success"), "t4");
+  ledger = applyWebhookEvent(ledger, repository, workflow, "workflow_job", job("in_progress", null), "t5");
+  assert.equal(ledger.workflows[workflow.path].runs[0].jobs.test.status, "completed");
+  assert.equal(ledger.workflows[workflow.path].runs[0].jobs.test.conclusion, "success");
+});
+
+test("an unreadable or oversized ledger restarts instead of failing every update", async () => {
+  for (const content of ["", Buffer.from("{not json").toString("base64")]) {
+    let written;
+    const api = async (path, method, body) => {
+      if (method === "GET") return { sha: "old", content };
+      written = body;
+      return {};
+    };
+    const result = await updateLedger(api, "HereLiesAz/workflows", 1, (ledger) =>
+      applyWebhookEvent(ledger, repository, workflow, "workflow_run", { workflow_run: { id: 1, status: "queued" } }));
+    assert.equal(written.sha, "old");
+    assert.equal(result.workflows[workflow.path].runs.length, 1);
+  }
+});
+
+test("one run cannot grow the ledger without bound", () => {
+  const claims = {
+    repository_owner_id: "1", repository_id: "1", repository: "HereLiesAz/one", run_id: "9",
+    workflow_ref: "HereLiesAz/one/.github/workflows/ci.yml@refs/heads/main", workflow: "CI", sha: "abc", ref: "refs/heads/main",
+  };
+  let ledger = null;
+  for (let i = 0; i < 100; i += 1) {
+    const report = reportFromClaims(claims, { job: `job-${i}`, data: { blob: "x".repeat(5000) } }, "1");
+    ledger = applyReport(ledger, report, `2026-01-01T00:00:${String(i % 60).padStart(2, "0")}Z`);
+  }
+  const reports = ledger.workflows[".github/workflows/ci.yml"].runs[0].reports;
+  assert.ok(Object.keys(reports).length <= 20);
+  assert.ok(JSON.stringify(boundLedger(ledger)).length < 800_000);
 });

@@ -1,7 +1,7 @@
 name: Resolve Android mapping.txt
 description: >-
-  Locate the R8/ProGuard mapping.txt for an Android App Bundle (explicit path, build output, or the
-  copy embedded in the bundle) and fail when none exists.
+  Locate the R8/ProGuard mapping.txt for an Android App Bundle (explicit path, the variant's build
+  output, the copy embedded in the bundle, then any build output) and fail when none exists.
 inputs:
   aab-path:
     description: Path to the .aab being released.

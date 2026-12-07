@@ -334,7 +334,10 @@ jobs:
 
               if [[ -n "${folded_paths[$path]:-}" ]]; then
                 previous="${folded_paths[$path]}"
-                current_blob="$(git rev-parse "origin/$branch:$path" 2>/dev/null || true)"
+                current_blob="$(git rev-parse --verify --quiet "origin/$branch:$path" 2>/dev/null || true)"
+                # A path this shard deleted has no blob (plain rev-parse would echo the spec instead);
+                # fold it as the same "__deleted__" marker.
+                if [[ -z "$current_blob" ]]; then current_blob="__deleted__"; fi
                 if [[ "$previous" != "$current_blob" ]]; then
                   echo "::error::Two shard branches produced different final states for $path"
                   exit 1

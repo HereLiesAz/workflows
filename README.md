@@ -105,13 +105,17 @@ that ships in the APK (a spam filter, not a secret; the bounds are the allowlist
 limits and sanitizing):
 
 - `POST /crash-report/<repo>` (`worker/src/crash-report.js`): ACRA crash/ANR reports, deduplicated
-  into one issue per crash signature.
+  into one issue per crash signature (found through the issues listing by `crash-<signature>` label,
+  not the lagging search index). Reported text is escaped against Markdown, HTML, `@mention` and
+  link injection.
 - `POST /test-report/<repo>` (`worker/src/test-report.js`): on-device test runs. One issue per
   tested build (`device-test-<build>`, found through the issues listing, not the lagging search
   index; when two first reports race, the newer issue closes as a duplicate of the older), one
   comment per run, updated in place when the same run reports again; the log keeps its newest lines.
   A report may carry `tables` (title, columns, rows of plain text; bounded and escaped), rendered in
-  place of the checks table when it has no checks (a tuning sweep).
+  place of the checks table when it has no checks (a tuning sweep). Both routes are rate limited
+  per client when a `WEBHOOK_SEEN` KV is bound; the run's comment is looked up across up to ten
+  pages of comments.
   Allowlisted apps: `TEST_REPORT_APPS`.
 
 ## Web deploy (IDEaz)
@@ -242,6 +246,10 @@ gh workflow run research-corpus-acquisition.yml --repo HereLiesAz/workflows \
   -f target_repository=OWNER/REPOSITORY -f target_repository_id=ID -f target_sha=SHA \
   -f script=research/corpora/stm_fulltext.py -f arguments_json='[]'
 ~~~
+
+## Reviewed source promotion
+
+`.github/workflows/reviewed-source-promotion.yml` runs a repository's reviewed source generator on that repository's own schedule and opens one pull request with the generated files from a single automation branch. It never merges, publishes or signs; the target's own review and package pipeline stay the gate. The generator lives in a public HereLiesAz repository named by the purpose profile and is fetched as data without a token, and the target and generator code run in steps that hold no token (the central `GH_TOKEN` is read only by the checkout, which does not persist it, the open-pull-request lookup, and the final push). A source is bound to it through `scripts/semantic_catalog.py` (`SEMANTIC_WORKFLOWS` plus a `PURPOSE_PROFILES` entry); the sync then writes the registry source and manifest entry. The profile keys are listed in the workflow header.
 
 ## Repository-local scripts and actions
 

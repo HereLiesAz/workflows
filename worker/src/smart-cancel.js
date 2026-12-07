@@ -31,6 +31,10 @@ export function duplicateIdentity(repository, run, registered = []) {
     const event = String(run.event || "");
     const head = String(run.head_repository?.full_name || repository.full_name).toLowerCase();
     if (!branch || !event) return null;
+    // A manual dispatch carries inputs (prod versus staging, a target, a tag) that the run object
+    // does not expose, so two dispatches on one branch are not provably duplicates: cancelling the
+    // older would lose a deploy to a different target. No reliable identity, nothing is cancelled.
+    if (event === "workflow_dispatch") return null;
     return `${repository.id}:${id}:${event}:${head}:${branch}`;
   }
   const path = String(run.path || "");

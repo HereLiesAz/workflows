@@ -77,6 +77,7 @@ def scenario(*, push_success=False, remote_exists=False, api_ref_conflict=False,
         "git": fake_git,
         "gh": fake_gh,
         "subprocess": FakeProcess,
+        "git_auth_env": lambda: {},
         "json": json,
         "re": re,
         "fail": fake_fail,
@@ -165,9 +166,11 @@ def lookup(returncode, stderr):
 
         @staticmethod
         def run(args, **kwargs):
+            if "/releases?" in args[2]:  # the draft listing behind a 404: no drafts
+                return subprocess.CompletedProcess(args, 0, "[]", "")
             return subprocess.CompletedProcess(args, returncode, '{"assets": []}', stderr)
 
-    namespace = load("release_json", repo="HereLiesAz/illumera", fail=raising_fail)
+    namespace = load("release_json", "draft_release_json", repo="HereLiesAz/illumera", fail=raising_fail)
     namespace["subprocess"] = Process
     try:
         return namespace["release_json"]("0.12.35"), None
@@ -262,6 +265,7 @@ def immutable_scenario(*, push_success=False):
         "repo": "HereLiesAz/illumera",
         "tag_target": lambda tag: None,
         "git": lambda *args, **kwargs: calls.append(("git", *args)),
+        "git_auth_env": lambda: {},
         "gh": fake_gh,
         "subprocess": FakeProcess,
         "json": json,

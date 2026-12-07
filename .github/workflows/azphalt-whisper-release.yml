@@ -1,7 +1,7 @@
 # Generated for HereLiesAz/azphalt-whisper:.github/workflows/release.yml.
 # Edit the registered source or synchronizer, not this compiled workflow.
 # Generated shared catalog workflow. Do not edit by hand.
-# catalog-source: shared/12e65316333e96c2b355edaddaed8af494593141abf8ea20ada3c0a4cfdd0ee3
+# catalog-source: shared/f8d7127d34b30c16b935ac6e865734edb7b0ed6718287284ae1e0e1c734a87d8
 name: azphalt-whisper · release
 on:
   workflow_dispatch:
@@ -158,13 +158,13 @@ jobs:
       - name: Sign .azp
         env:
           AZP_PRIVATE_KEY: ${{ secrets.AZP_PRIVATE_KEY }}
-        run: "if [ -z \"$AZP_PRIVATE_KEY\" ]; then echo \"AZP_PRIVATE_KEY not set - leaving unsigned\"; exit 0; fi\nnode --input-type=module -e '\n  import fs from \"fs\";\n  import { signAzp } from \"@azphalt/azp\";\n  for (const f of fs.readdirSync(\".\").filter((x) => x.endsWith(\".azp\"))) {\n    fs.writeFileSync(f, signAzp(fs.readFileSync(f), { privateKey: process.env.AZP_PRIVATE_KEY }));\n    console.log(\"signed \" + f);\n  }\n'\n"
+        run: "if [ -z \"$AZP_PRIVATE_KEY\" ]; then echo \"::error::AZP_PRIVATE_KEY is not set; refusing to publish an unsigned .azp\"; exit 1; fi\nnode --input-type=module -e '\n  import fs from \"fs\";\n  import { signAzp } from \"@azphalt/azp\";\n  for (const f of fs.readdirSync(\".\").filter((x) => x.endsWith(\".azp\"))) {\n    fs.writeFileSync(f, signAzp(fs.readFileSync(f), { privateKey: process.env.AZP_PRIVATE_KEY }));\n    console.log(\"signed \" + f);\n  }\n'\n"
       - name: Validate target release ref
         if: ${{ inputs.target_ref_type != 'tag' }}
         shell: bash
         run: echo "softprops/action-gh-release requires a target tag ref; got ${TARGET_REF}" >&2; exit 1
       - name: Publish release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64
         with:
           files: "*.azp\nwhisper-base.zip\n"
           repository: ${{ inputs.target_repository }}
@@ -189,7 +189,7 @@ jobs:
           FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
           DETAILS_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         shell: bash
-        run: "set -euo pipefail\nif [[ \"$FAILED\" == \"true\" ]]; then\n  state=\"failure\"\n  description=\"Central workflow failed.\"\nelse\n  state=\"success\"\n  description=\"Central workflow completed successfully.\"\nfi\npayload=\"$(jq -n --arg state \"$state\" --arg context \"$STATUS_CONTEXT\" --arg description \"$description\" --arg target_url \"$DETAILS_URL\" '{state:$state,context:$context,description:$description,target_url:$target_url}')\"\ngh api --method POST \"repos/${TARGET_REPOSITORY}/statuses/${TARGET_CHECK_SHA}\" --input - <<<\"$payload\""
+        run: "set -euo pipefail\nif [[ \"$FAILED\" == \"true\" ]]; then\n  state=\"failure\"\n  description=\"Central workflow failed.\"\nelse\n  state=\"success\"\n  description=\"Central workflow completed successfully.\"\nfi\npayload=\"$(jq -n --arg state \"$state\" --arg context \"$STATUS_CONTEXT\" --arg description \"$description\" --arg target_url \"$DETAILS_URL\" '{state:$state,context:$context,description:$description,target_url:$target_url}')\"\n# The final status is what the target repository sees, so a rate-limited or\n# transient refusal is retried: three tries, 5 s then 10 s apart, failing after the third.\nattempt=1\ndelay=5\nuntil output=\"$(gh api --method POST \"repos/${TARGET_REPOSITORY}/statuses/${TARGET_CHECK_SHA}\" --input - <<<\"$payload\" 2>&1)\"; do\n  if [[ $attempt -ge 3 ]]; then\n    echo \"::error::Could not post target status after $attempt tries: $output\"\n    exit 1\n  fi\n  echo \"::warning::Could not post target status (try $attempt of 3), retrying in ${delay}s: $output\"\n  sleep \"$delay\"\n  attempt=$((attempt + 1))\n  delay=$((delay * 2))\ndone"
       - name: Mint target check token
         id: target-check-token
         continue-on-error: true

@@ -151,6 +151,12 @@ export default {
       }
       const testRoute = url.pathname.match(/^\/test-report\/([A-Za-z0-9_.-]{1,100})$/);
       if (request.method === "POST" && testRoute) {
+        // Same public-key reasoning as /crash-report: each new build opens an issue and each run a
+        // comment through the shared App token, so bound the rate per client.
+        const client = request.headers.get("CF-Connecting-IP") || "unknown";
+        if (!(await claimOnce(env.WEBHOOK_SEEN, `test:${client}:${Math.floor(Date.now() / 2000)}`, 60))) {
+          return json({ ok: false, error: "Too many test reports; try again shortly" }, 429);
+        }
         return await receiveTestReport(request, testRoute[1], (path, method, body) =>
           githubApi(env, path, method, body));
       }
@@ -777,8 +783,12 @@ async function receiveRemoteRunCallback(request, env) {
   const description = sanitizeStatusDescription(body.description, fallback);
 
   await dispatchRemoteRunResult(env, claims, state, description);
-  await markRemoteRunJtiUsed(env.REMOTE_RUN_JTI, claims);
+  // Reported first: the finalizer is already dispatched, so the sweep must stop treating this run
+  // as pending before anything else can fail. If the later single-use write fails, the runner's
+  // retry just dispatches the same result again; the other order let a failed second write leave
+  // the record pending and the sweep then dispatch a failure over this success.
   await markRemoteRunReported(env.REMOTE_RUN_JTI, claims);
+  await markRemoteRunJtiUsed(env.REMOTE_RUN_JTI, claims);
 
   return json({
     ok: true,

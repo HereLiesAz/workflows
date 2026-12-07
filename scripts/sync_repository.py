@@ -15,10 +15,10 @@ except ImportError:
 
 try:
     from .repository_workflow_mode import activate as activate_repository_mode
-    from .repository_workflow_mode import finalize_manifest
+    from .repository_workflow_mode import finalize_manifest, scope_manifest_text
 except ImportError:
     from repository_workflow_mode import activate as activate_repository_mode
-    from repository_workflow_mode import finalize_manifest
+    from repository_workflow_mode import finalize_manifest, scope_manifest_text
 
 try:
     from . import generate_event_consumers as event_consumers
@@ -1240,6 +1240,13 @@ def sync_repository(gh, repository: str, worker_url: str, dry_run: bool):
             else:
                 staged_target_files[path] = (content, message)
             return
+        if (
+            full_name.casefold() == core.CENTRAL_REPOSITORY.casefold()
+            and path == core.manifest_path(repository_id)
+        ):
+            # Store the manifest already repository-scoped: finalize_manifest re-reads it from
+            # the Contents API, which can still serve the previous revision right after a write.
+            content = scope_manifest_text(content, repository)
         original_put_file(full_name, path, content, message, branch=branch)
 
     gh.put_file = stage_target_file

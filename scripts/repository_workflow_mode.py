@@ -187,33 +187,54 @@ def activate(core: Any, repository: str) -> None:
     core.add_shared_variant = add_shared_variant
 
 
-def finalize_manifest(gh: Any, core: Any, repository_id: int, *, dry_run: bool = False) -> None:
-    if dry_run:
-        return
-    path = core.manifest_path(repository_id)
-    text, _ = gh.get_file(core.CENTRAL_REPOSITORY, path, ref="main")
-    manifest = json.loads(text)
-    changed = False
+def scope_manifest_bindings(manifest: dict[str, Any], repository: str = "") -> bool:
+    """Bind every active entry that points at this repository's own central workflow as ``repository``.
 
-    repository = str((manifest.get("repository") or {}).get("full_name") or _STATE.get("repository") or "")
+    The catalog core still stamps ``shared-variant`` on every entry it registers; the audit rejects
+    that binding. Applying this to the manifest text *as it is written* (see ``scope_manifest_text``)
+    means the stored manifest is correct the moment it lands, with no later read-modify-write.
+    Returns True when the manifest changed.
+    """
+    repository = str((manifest.get("repository") or {}).get("full_name") or repository or _STATE.get("repository") or "")
     repo_slug = _slug(repository.split("/", 1)[-1]) if repository else ""
-
+    changed = False
     for entry in (manifest.get("workflows") or {}).values():
         if not isinstance(entry, dict) or entry.get("status") != "active":
             continue
         central = str(entry.get("central_workflow") or "")
-        if not central.startswith(f".github/workflows/{repo_slug}-"):
+        if not repo_slug or not central.startswith(f".github/workflows/{repo_slug}-"):
             continue
         if entry.get("binding") != "repository" or "shared_variant" in entry:
             entry["binding"] = "repository"
             entry.pop("shared_variant", None)
             changed = True
+    return changed
 
-    if changed:
+
+def scope_manifest_text(text: str, repository: str = "") -> str:
+    """``scope_manifest_bindings`` for manifest JSON text; text that is not a manifest is returned as is."""
+    try:
+        manifest = json.loads(text)
+    except ValueError:
+        return text
+    if not isinstance(manifest, dict) or not scope_manifest_bindings(manifest, repository):
+        return text
+    return json.dumps(manifest, indent=2, sort_keys=True) + "\n"
+
+
+def finalize_manifest(gh: Any, core: Any, repository_id: int, *, dry_run: bool = False) -> None:
+    """Backstop for manifests written before ``scope_manifest_text`` hooked the write."""
+    if dry_run:
+        return
+    path = core.manifest_path(repository_id)
+    text, _ = gh.get_file(core.CENTRAL_REPOSITORY, path, ref="main")
+    updated = scope_manifest_text(text, str(_STATE.get("repository") or ""))
+    if updated != text:
+        repository = str((json.loads(updated).get("repository") or {}).get("full_name") or _STATE.get("repository") or "")
         gh.put_file(
             core.CENTRAL_REPOSITORY,
             path,
-            json.dumps(manifest, indent=2, sort_keys=True) + "\n",
+            updated,
             f"Use repository-scoped workflows for {repository}",
             branch="main",
         )

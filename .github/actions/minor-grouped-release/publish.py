@@ -447,11 +447,21 @@ def ensure_group_release(notes_path: Path) -> None:
         edit_release(notes_path)
 
 
+def github_asset_name(name: str) -> str:
+    """The name GitHub stores an asset under: whitespace in an uploaded file name becomes a dot."""
+    return re.sub(r"\s", ".", name)
+
+
 def existing_asset(tag: str, name: str) -> dict | None:
+    """The asset already on `tag` for a local file `name`, matched by the name GitHub would store."""
     release = release_json(tag)
     if release is None:
         return None
-    return next((asset for asset in release.get("assets", []) if asset.get("name") == name), None)
+    wanted = github_asset_name(name)
+    return next(
+        (asset for asset in release.get("assets", []) if github_asset_name(str(asset.get("name") or "")) == wanted),
+        None,
+    )
 
 
 def already_published(tag: str, file: Path) -> bool:
@@ -474,11 +484,11 @@ def already_published(tag: str, file: Path) -> bool:
             "--repo",
             repo,
             "--pattern",
-            file.name,
+            str(remote["name"]),
             "--dir",
             directory,
         )
-        downloaded = Path(directory) / file.name
+        downloaded = Path(directory) / str(remote["name"])
         if not downloaded.is_file() or sha256(downloaded) != local_digest:
             fail(f"Grouped release already contains different bytes for {file.name}")
     print(f"Asset {file.name} already exists with identical bytes; keeping it.")

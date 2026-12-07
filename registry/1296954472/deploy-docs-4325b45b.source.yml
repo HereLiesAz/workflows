@@ -23,7 +23,7 @@ permissions:
 # One in-flight Pages deploy at a time; a newer push supersedes an older run rather than racing it.
 concurrency:
   group: deploy-docs
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build:

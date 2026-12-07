@@ -50,6 +50,40 @@ class SignAzpSources(unittest.TestCase):
                     self.assertNotIn("|| true", line, path)
 
 
+class CentralSignAzpWorkflow(unittest.TestCase):
+    """D4 and D5 on the compiled purpose-level workflow, which must match its registered sources."""
+
+    path = ".github/workflows/azp-sign-release.yml"
+
+    def setUp(self):
+        from ruamel.yaml import YAML
+
+        doc = YAML(typ="safe").load(read(self.path))
+        steps = doc["jobs"]["sign"]["steps"]
+        self.run = next(s["run"] for s in steps if s.get("name") == "Sign released .azp assets")
+
+    def test_missing_signing_key_fails(self):
+        self.assertIn('[ -z "$AZP_PRIVATE_KEY" ]', self.run)
+        self.assertNotIn("not set - skipping", self.run)
+        self.assertRegex(self.run, r'AZP_PRIVATE_KEY[^\n]*; exit 1; fi')
+
+    def test_package_is_pinned_without_install_scripts(self):
+        self.assertIn("npm install --no-audit --no-fund --ignore-scripts @azphalt/azp@0.7.0", self.run)
+        self.assertNotRegex(self.run, r"npm install[^\n]*@azphalt/azp(?!@0\.7\.0)")
+
+    def test_upload_failure_is_not_masked(self):
+        uploads = [line for line in self.run.splitlines() if "gh release upload" in line]
+        self.assertEqual(len(uploads), 1)
+        self.assertNotIn("|| true", uploads[0])
+
+    def test_matches_registered_source_sign_step(self):
+        source = read("registry/1302008960/sign-azp-fcd21605.source.yml")
+        for needle in ("npm install --no-audit --no-fund --ignore-scripts @azphalt/azp@0.7.0",
+                       "refusing to leave .azp assets unsigned"):
+            self.assertIn(needle, source)
+            self.assertIn(needle, self.run)
+
+
 class WhisperRelease(unittest.TestCase):
     """D4 and D6 for the azphalt-whisper release source."""
 

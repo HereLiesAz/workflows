@@ -69,6 +69,9 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          # PR code runs ./gradlew in this job, so no token may stay in .git/config;
+          # the one tag push below authenticates itself.
+          persist-credentials: false
 
       - name: Set up JDK 21
         uses: actions/setup-java@v4
@@ -145,7 +148,13 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git tag -fa $TAG_NAME -m "Latest Debug Build"
-          git push origin $TAG_NAME --force
+          # Authenticate this one push per command; nothing is written to .git/config.
+          AUTH_HEADER="Authorization: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          echo "::add-mask::$AUTH_HEADER"
+          GIT_CONFIG_COUNT=1 \
+            GIT_CONFIG_KEY_0="http.https://github.com/.extraheader" \
+            GIT_CONFIG_VALUE_0="$AUTH_HEADER" \
+            git push origin $TAG_NAME --force
           if gh release view $TAG_NAME > /dev/null 2>&1; then
             echo "Updating existing release..."
             gh release delete-asset "$TAG_NAME" build-tools.zip -y || true

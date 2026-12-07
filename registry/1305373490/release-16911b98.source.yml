@@ -54,7 +54,7 @@ jobs:
         env:
           AZP_PRIVATE_KEY: ${{ secrets.AZP_PRIVATE_KEY }}
         run: |
-          if [ -z "$AZP_PRIVATE_KEY" ]; then echo "AZP_PRIVATE_KEY not set - leaving unsigned"; exit 0; fi
+          if [ -z "$AZP_PRIVATE_KEY" ]; then echo "::error::AZP_PRIVATE_KEY is not set; refusing to publish an unsigned .azp"; exit 1; fi
           node --input-type=module -e '
             import fs from "fs";
             import { signAzp } from "@azphalt/azp";
@@ -64,7 +64,7 @@ jobs:
             }
           '
       - name: Publish release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64 # v3.0.3
         with:
           files: |
             *.azp

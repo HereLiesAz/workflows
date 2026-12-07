@@ -30,10 +30,14 @@ SEMANTIC_WORKFLOWS: Final[dict[str, dict[str, object]]] = {
     },
     ".github/workflows/azp-sign-release.yml": {
         "name": "AZP Sign Release",
-        "canonical_hash": "025b006118f31a5a39a1c6bae19866537e9f34e2c4c143c9b840d2bff2728bb2",
+        "canonical_hash": "9d040ed4df24c15ab7880f31230c7c6894f87fedea25cac360273d0ec8e4e6de",
         "source_hashes": {
+            # Reviewed as equivalent, before and after the signing-step hardening
+            # (missing key fails, pinned @azphalt/azp without install scripts, upload not masked).
             "39ea6636c4df27ad72afc857325be6c5850c014589e7542ab529bda5e644b565",
             "025b006118f31a5a39a1c6bae19866537e9f34e2c4c143c9b840d2bff2728bb2",
+            "47f02bed52d4d800359bf6b462c8d0fa7706a786a11265e55d67407b54063496",
+            "9d040ed4df24c15ab7880f31230c7c6894f87fedea25cac360273d0ec8e4e6de",
         },
     },
     ".github/workflows/issue-summary.yml": {

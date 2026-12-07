@@ -69,6 +69,13 @@ def _enable_target_git_push_credentials(job: dict[str, Any]) -> None:
 
     if not _job_pushes_git(job):
         return
+    # A job that authenticates its own push per command (GIT_CONFIG_* http extraheader) must not
+    # also get a token persisted into .git/config: its source asked for a clean checkout.
+    if any(
+        isinstance(step, dict) and "http.https://github.com/.extraheader" in str(step.get("run") or "")
+        for step in job.get("steps") or []
+    ):
+        return
 
     for step in job.get("steps") or []:
         if not isinstance(step, dict):

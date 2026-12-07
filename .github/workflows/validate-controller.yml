@@ -313,6 +313,9 @@ jobs:
       - name: Check release request printf escaping
         run: python scripts/test_release_requests.py
 
+      - name: Check registered source hardening and manifest hashes
+        run: python scripts/test_registry_source_hardening.py
+
       - name: Check Worker JavaScript
         run: |
           for file in worker/src/*.js; do node --check "$file"; done

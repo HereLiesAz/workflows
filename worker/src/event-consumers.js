@@ -1778,7 +1778,8 @@ export const EVENT_CONSUMERS = {
   "1481805475": {
     "repository": "HereLiesAz/infinite-prompts",
     "events": [
-      "push"
+      "push",
+      "workflow_dispatch"
     ],
     "ci": [
       {

@@ -1607,7 +1607,7 @@ jobs:
 
       - name: Publish patch-grouped GitHub release for Play build
         if: ${{ inputs.target_event_name != 'pull_request' && (env.PUBLISH_GITHUB_RELEASE == 'true') }}
-        uses: HereLiesAz/workflows/.github/actions/patch-grouped-release@59f2d1fba98581a1d6c110c2b075bab5a2bcf6bf # main
+        uses: HereLiesAz/workflows/.github/actions/patch-grouped-release@2ebc160e71a2f74decda1e3c2d23a423029d1d26 # main
         with:
           github-token: ${{ steps.target-token.outputs.token }}
           target-repository: ${{ env.TARGET_REPOSITORY }}

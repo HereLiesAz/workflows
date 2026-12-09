@@ -50,6 +50,12 @@ except ImportError:
     )
 
 
+try:
+    from .workflow_outcomes import stage_readme
+except ImportError:
+    from workflow_outcomes import stage_readme
+
+
 _base_compile_central = core.compile_central
 _base_build_proxy = core.build_proxy
 _base_sync_repository = core.sync_repository
@@ -1263,6 +1269,9 @@ def sync_repository(gh, repository: str, worker_url: str, dry_run: bool):
         finalize_manifest(gh, core, int(result["repository_id"]), dry_run=dry_run)
         _stage_trackers(gh, core.load_manifest(gh, repository_id), staged_target_files)
         _stage_retired_removals(core.load_manifest(gh, repository_id), staged_target_files)
+        if not dry_run:
+            stage_readme(gh, repository, default_branch, core.load_manifest(gh, repository_id),
+                         staged_target_files, worker_url)
         local_cancellation_updates = _stage_local_cancellation_policy(
             gh, repository, default_branch,
             core.load_manifest(gh, repository_id), staged_target_files,

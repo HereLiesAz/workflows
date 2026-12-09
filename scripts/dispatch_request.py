@@ -42,6 +42,12 @@ except ImportError:
 
 
 
+try:
+    from .workflow_outcomes import record_central_binding
+except ImportError:
+    from workflow_outcomes import record_central_binding
+
+
 ROOT = Path(__file__).resolve().parents[1]
 MAX_WORKFLOW_DISPATCH_INPUTS = 25
 # GitHub rejects a workflow_dispatch whose inputs exceed 65,535 characters in total (measured on
@@ -553,6 +559,7 @@ def _dispatch_entry(
     source_path: str,
     entry: dict,
     effective_event_name: str,
+    binding_gh: GitHub | None = None,
 ) -> dict:
     event = request.get("event") or {}
     source_sha256 = require(str(entry.get("source_sha256") or ""), "source_sha256")
@@ -642,7 +649,19 @@ def _dispatch_entry(
             time.sleep(delay)
         try:
             response = central_gh.json("POST", endpoint, body)
+            # Dispatch has succeeded. Never retry it because the independent outcome
+            # binding write failed; expose the failure without duplicating execution.
+            outcome_binding = {}
+            try:
+                outcome_binding["central_run_id"] = record_central_binding(
+                    binding_gh or central_gh, response, repository, repository_id,
+                    source_path, central_workflow, request,
+                )
+            except Exception as exc:
+                print(f"::warning::Could not record workflow outcome binding: {type(exc).__name__}")
+                outcome_binding["outcome_binding_error"] = type(exc).__name__
             return {
+                **outcome_binding,
                 "status": "dispatched",
                 "repository": repository,
                 "source_workflow": source_path,
@@ -744,6 +763,7 @@ def main() -> int:
                 requested_source,
                 entry,
                 event_name,
+                binding_gh=gh,
             )
         )
     else:
@@ -776,6 +796,7 @@ def main() -> int:
                     source_path,
                     entry,
                     effective_event,
+                    binding_gh=gh,
                 )
             )
 

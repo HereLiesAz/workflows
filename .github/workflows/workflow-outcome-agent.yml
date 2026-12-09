@@ -1,0 +1,95 @@
+# workflow-policy: generalized-v1
+# workflow-purpose: Deliver every completed workflow outcome and exact-attempt logs to a read-only original-repository model.
+# required-secret: GH_APP_ID | Identifies the GitHub App used to mint a repository-scoped read token.
+# required-secret: GH_PRIVATE_KEY | Signs the GitHub App token request for the original repository.
+# required-secret: OPENAI_API_KEY | Authenticates the event-driven read-only outcome model.
+name: Workflow outcome agent
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_repository:
+        required: true
+        type: string
+      target_repository_id:
+        required: true
+        type: string
+      execution_repository:
+        required: true
+        type: string
+      run_id:
+        required: true
+        type: string
+      run_attempt:
+        required: true
+        type: string
+
+run-name: outcome observation · ${{ inputs.run_id }} · ${{ inputs.run_attempt }}
+permissions:
+  contents: read
+  actions: read
+
+# Only duplicate deliveries of the same exact attempt share a slot. Distinct
+# outcomes must never be collapsed into a single per-repository pending slot.
+concurrency:
+  group: outcome-${{ inputs.execution_repository }}-${{ inputs.run_id }}-${{ inputs.run_attempt }}
+  cancel-in-progress: false
+
+jobs:
+  policy_secret_preflight:
+    runs-on: ubuntu-latest
+    env:
+      GH_APP_ID: ${{ secrets.GH_APP_ID }}
+      GH_PRIVATE_KEY: ${{ secrets.GH_PRIVATE_KEY }}
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+    steps:
+      - name: Validate credential availability
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ -n "$GH_APP_ID" ]] || { echo "::error::Missing required secret GH_APP_ID — Identifies the GitHub App used to mint a repository-scoped read token."; exit 1; }
+          [[ -n "$GH_PRIVATE_KEY" ]] || { echo "::error::Missing required secret GH_PRIVATE_KEY — Signs the GitHub App token request for the original repository."; exit 1; }
+          # The independent badge must still record the GitHub outcome if the
+          # provider is unavailable. The observer fails explicitly after recording.
+          [[ -n "$OPENAI_API_KEY" ]] || echo "::warning::Missing required secret OPENAI_API_KEY — Authenticates the event-driven read-only outcome model."
+
+  observe:
+    needs: policy_secret_preflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: write
+      actions: read
+    env:
+      CENTRAL_GITHUB_TOKEN: ${{ github.token }}
+      TARGET_REPOSITORY: ${{ inputs.target_repository }}
+      TARGET_REPOSITORY_ID: ${{ inputs.target_repository_id }}
+      EXECUTION_REPOSITORY: ${{ inputs.execution_repository }}
+      OBSERVED_RUN_ID: ${{ inputs.run_id }}
+      OBSERVED_RUN_ATTEMPT: ${{ inputs.run_attempt }}
+    steps:
+      - name: Check out trusted controller only
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install controller dependency
+        run: python -m pip install --disable-pip-version-check 'ruamel.yaml==0.18.15'
+      - name: Validate repository and central run binding
+        id: origin
+        run: python scripts/workflow_outcome_agent.py --validate
+      - name: Mint read-only token for exactly one original repository
+        id: target
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        with:
+          app-id: ${{ secrets.GH_APP_ID }}
+          private-key: ${{ secrets.GH_PRIVATE_KEY }}
+          owner: HereLiesAz
+          repositories: ${{ steps.origin.outputs.repository_name }}
+          permission-contents: read
+          permission-actions: read
+      - name: Record authoritative outcome and invoke repository-scoped model
+        env:
+          TARGET_READ_TOKEN: ${{ steps.target.outputs.token }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          OUTCOME_MODEL: ${{ vars.WORKFLOW_OUTCOME_MODEL }}
+        run: python scripts/workflow_outcome_agent.py

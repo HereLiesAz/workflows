@@ -9,7 +9,7 @@ import { createRemoteRunToken, markRemoteRunJtiUsed, markRemoteRunReported, reco
 import { receiveWebDeploy } from "./web-deploy.js";
 import { cancelOlderDuplicates } from "./smart-cancel.js";
 import { latestPublicRelease } from "./release-lookup.js";
-import { observeCompletedRun, outcomeBadge } from "./outcome-events.js";
+import { reportCompletedRun, outcomeBadge } from "./outcome-events.js";
 
 const GITHUB_ISSUER = "https://token.actions.githubusercontent.com";
 const GITHUB_JWKS = "https://token.actions.githubusercontent.com/.well-known/jwks";
@@ -431,12 +431,12 @@ async function routeWebhook(env, eventName, event, delivery) {
   }
 
   // Completion delivery is independent of the normal workflow trigger router.
-  // The signed owner gate above is mandatory; the observer also revalidates the run.
+  // The signed owner gate above is mandatory; the reporter also revalidates the run.
   let outcomeRecorded = false;
   let outcomeError = null;
   if (eventName === "workflow_run" && event.action === "completed") {
     try {
-      outcomeRecorded = await observeCompletedRun(event,
+      outcomeRecorded = await reportCompletedRun(event,
         (path, method, body) => githubApi(env, path, method, body), EVENT_CONSUMERS);
     } catch (error) {
       outcomeError = error;
@@ -474,13 +474,13 @@ async function routeWebhook(env, eventName, event, delivery) {
     (eventName === "push" ? await mergePushDropReason(env, repository, event) : null);
   if (dropReason) {
     // No normal consumer will be lost by failing this delivery. Release the replay
-    // claim so GitHub redelivery can retry the observer without replaying a build.
+    // claim so GitHub redelivery can retry the reporter without replaying a build.
     if (outcomeError) throw outcomeError;
     return json({
       ok: true,
       ignored: true,
       ...(ciRecorded ? { recorded: "ci-status" } : {}),
-      ...(outcomeRecorded ? { outcome_observer: "dispatched" } : {}),
+      ...(outcomeRecorded ? { outcome_reporter: "dispatched" } : {}),
       repository: repository.full_name,
       event_name: eventName,
       reason: dropReason,
@@ -523,8 +523,8 @@ async function routeWebhook(env, eventName, event, delivery) {
     repository: body.repository,
     event_name: eventName,
     delivery,
-    ...(outcomeRecorded ? { outcome_observer: "dispatched" } : {}),
-    ...(outcomeError ? { outcome_observer: "delivery_failed" } : {}),
+    ...(outcomeRecorded ? { outcome_reporter: "dispatched" } : {}),
+    ...(outcomeError ? { outcome_reporter: "delivery_failed" } : {}),
   }, 202);
 }
 

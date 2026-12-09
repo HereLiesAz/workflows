@@ -1,4 +1,4 @@
-"""Repository-scoped workflow outcomes. No logs or model output belong in the public ledger."""
+"""Repository-scoped workflow outcomes. Only GitHub outcome metadata belongs in the public ledger."""
 from __future__ import annotations
 
 import base64
@@ -14,7 +14,7 @@ except ImportError:
     from sync_repository_catalog import ApiError, CENTRAL_REPOSITORY
 
 LEDGER_BRANCH = "ci-status"
-OBSERVER = "workflow-outcome-agent.yml"
+REPORTER = "workflow-outcome-report.yml"
 README_PATH = ".github/README.md"
 BEGIN = "<!-- central-workflow-outcomes:begin -->"
 END = "<!-- central-workflow-outcomes:end -->"
@@ -95,8 +95,8 @@ def ledger_update(gh, path: str, record: dict, *, latest=False) -> bool:
     raise AssertionError("unreachable")
 
 
-def observer_inputs(repository, repository_id, execution_repository, run_id, attempt):
-    """The observer revalidates all of these against GitHub and the immutable binding."""
+def reporter_inputs(repository, repository_id, execution_repository, run_id, attempt):
+    """The reporter revalidates all of these against GitHub and the immutable binding."""
     return {
         "target_repository": repository,
         "target_repository_id": positive_id(repository_id),
@@ -110,7 +110,7 @@ def record_central_binding(gh, response, repository, repository_id, source_path,
     """Associate an API-returned central run ID with its actual origin, not its display name.
 
     The completion webhook can beat this write. Recheck the run after recording the binding;
-    if it already finished, dispatch the same idempotent observer ourselves.
+    if it already finished, dispatch the same idempotent reporter ourselves.
     """
     run_id = positive_id((response or {}).get("workflow_run_id"))
     record = {
@@ -125,9 +125,9 @@ def record_central_binding(gh, response, repository, repository_id, source_path,
     ledger_update(gh, binding_path(run_id), record)
     run = gh.json("GET", f"/repos/{CENTRAL_REPOSITORY}/actions/runs/{run_id}")
     if run.get("status") == "completed":
-        gh.json("POST", f"/repos/{CENTRAL_REPOSITORY}/actions/workflows/{OBSERVER}/dispatches", {
+        gh.json("POST", f"/repos/{CENTRAL_REPOSITORY}/actions/workflows/{REPORTER}/dispatches", {
             "ref": "main",
-            "inputs": observer_inputs(repository, repository_id, CENTRAL_REPOSITORY,
+            "inputs": reporter_inputs(repository, repository_id, CENTRAL_REPOSITORY,
                                       run_id, run.get("run_attempt")),
         })
     return run_id

@@ -1,6 +1,6 @@
-/** Signed lifecycle events and public status badges. The agent receives no gateway credential. */
+/** Signed lifecycle events and public status badges. No model invocation or external provider is involved. */
 const CENTRAL = "HereLiesAz/workflows";
-export const OBSERVER = ".github/workflows/workflow-outcome-agent.yml";
+export const REPORTER = ".github/workflows/workflow-outcome-report.yml";
 const STATES = new Map([
   ["success", "#397c37"], ["failure", "#b33b36"], ["cancelled", "#777777"],
   ["skipped", "#777777"], ["neutral", "#777777"], ["timed_out", "#b33b36"],
@@ -34,7 +34,7 @@ async function readLedger(api, path) {
  *  Central runs require the API-returned run-ID binding written by the dispatcher.
  *  A direct central run without this binding must never be guessed from its title.
  */
-export async function observeCompletedRun(event, api, consumers) {
+export async function reportCompletedRun(event, api, consumers) {
   const repo = event?.repository;
   const run = event?.workflow_run;
   if (event?.action !== "completed" || run?.status !== "completed" ||
@@ -45,7 +45,7 @@ export async function observeCompletedRun(event, api, consumers) {
   let target = repo.full_name;
   let targetId = String(repo.id);
   if (same(repo.full_name, CENTRAL)) {
-    if (path === OBSERVER) return false; // Observers must never observe themselves.
+    if (path === REPORTER) return false; // Reporters must never report themselves.
     const binding = await readLedger(api, "outcomes/bindings/" + run.id + ".json");
     if (!binding || String(binding.central_run_id) !== String(run.id) ||
         workflowPath(binding.central_workflow) !== path ||
@@ -56,7 +56,7 @@ export async function observeCompletedRun(event, api, consumers) {
   }
   const registered = consumers[targetId];
   if (!registered || !same(registered.repository, target) || same(target, CENTRAL)) return false;
-  await api("/repos/" + CENTRAL + "/actions/workflows/workflow-outcome-agent.yml/dispatches", "POST", {
+  await api("/repos/" + CENTRAL + "/actions/workflows/workflow-outcome-report.yml/dispatches", "POST", {
     ref: "main",
     inputs: {
       target_repository: registered.repository,

@@ -1,4 +1,4 @@
-"""Outcome ledger and agent isolation regressions."""
+"""Outcome ledger and reporting scope regressions."""
 import base64
 import json
 import unittest
@@ -9,7 +9,7 @@ from sync_repository_catalog import ApiError, CENTRAL_REPOSITORY, OWNER_ID
 from workflow_outcomes import (
     BEGIN, END, binding_path, ledger_update, record_central_binding, render_readme,
 )
-from workflow_outcome_agent import safe_path, verify_target_token, validate_context
+from workflow_outcome_report import verify_target_token, validate_context, publish_terminal_check
 
 
 class FakeGitHub:
@@ -70,7 +70,7 @@ class OutcomeTests(unittest.TestCase):
         ), "42")
         self.assertEqual(gh.records[binding_path(42)]["repository_id"], "123")
         self.assertEqual(gh.calls[-1], (
-            "POST", "/repos/HereLiesAz/workflows/actions/workflows/workflow-outcome-agent.yml/dispatches",
+            "POST", "/repos/HereLiesAz/workflows/actions/workflows/workflow-outcome-report.yml/dispatches",
             {"ref": "main", "inputs": {"target_repository": "HereLiesAz/demo",
              "target_repository_id": "123", "execution_repository": CENTRAL_REPOSITORY,
              "run_id": "42", "run_attempt": "2"}},
@@ -79,7 +79,7 @@ class OutcomeTests(unittest.TestCase):
             record_central_binding(gh, {}, "HereLiesAz/demo", 123,
                                    ".github/workflows/build.yml", ".github/workflows/central.yml", {})
 
-    def test_agent_rejects_cross_repo_binding(self):
+    def test_reporter_rejects_cross_repo_binding(self):
         gh = FakeGitHub()
         gh.records[binding_path(42)] = {"repository": "HereLiesAz/other",
             "repository_id": "124", "central_run_id": "42"}
@@ -93,16 +93,36 @@ class OutcomeTests(unittest.TestCase):
                 validate_context(gh, repository="HereLiesAz/demo", repository_id=123,
                     execution=CENTRAL_REPOSITORY, run_id=42, attempt=2, root=root)
 
-    def test_agent_refuses_broad_token_and_traversal(self):
+    def test_reporter_refuses_broad_token(self):
         class BroadToken:
             def json(self, method, path):
                 return {"total_count": 2, "repositories": [{"id": 123}, {"id": 124}]}
         with self.assertRaises(RuntimeError):
             verify_target_token(BroadToken(), {"repository_id": "123"})
-        for path in ("../other", "/etc/passwd", "src/../../other", "https://example.test/a", "a\\b"):
-            with self.subTest(path=path), self.assertRaises(ValueError):
-                safe_path(path)
-        self.assertEqual(safe_path("src/main.py"), "src/main.py")
+
+    def test_central_check_contains_exact_attempt_and_local_runs_need_no_extra_check(self):
+        class Checks:
+            def __init__(self):
+                self.posts = []
+            def json(self, method, path, payload=None):
+                if method == "GET":
+                    return {"check_runs": []}
+                self.posts.append((path, payload))
+        target = Checks()
+        outcome = {"execution_repository": CENTRAL_REPOSITORY,
+                   "repository": "HereLiesAz/demo", "target_sha": "a" * 40,
+                   "run_id": "42", "attempt": "2", "conclusion": "cancelled",
+                   "workflow_path": ".github/workflows/build.yml"}
+        publish_terminal_check(target, outcome)
+        self.assertEqual(len(target.posts), 1)
+        path, check = target.posts[0]
+        self.assertEqual(path, "/repos/HereLiesAz/demo/check-runs")
+        self.assertEqual(check["conclusion"], "cancelled")
+        self.assertEqual(check["details_url"], "https://github.com/HereLiesAz/workflows/actions/runs/42/attempts/2")
+        self.assertIn("https://api.github.com/repos/HereLiesAz/workflows/actions/runs/42/attempts/2/logs",
+                      check["output"]["summary"])
+        publish_terminal_check(target, {**outcome, "execution_repository": "HereLiesAz/demo"})
+        self.assertEqual(len(target.posts), 1)
 
 
 if __name__ == "__main__":

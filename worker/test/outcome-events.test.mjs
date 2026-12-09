@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { observeCompletedRun, outcomeBadge, OBSERVER } from "../src/outcome-events.js";
+import { reportCompletedRun, outcomeBadge, REPORTER } from "../src/outcome-events.js";
 
 const central = "HereLiesAz/workflows";
 const origin = "HereLiesAz/demo";
@@ -12,13 +12,13 @@ const encode = value => ({encoding: "base64", content: Buffer.from(JSON.stringif
 
 test("local completion dispatches exact original run attempt", async () => {
   const calls = [];
-  assert.equal(await observeCompletedRun(local, async (...args) => { calls.push(args); }, consumers), true);
-  assert.deepEqual(calls, [["/repos/HereLiesAz/workflows/actions/workflows/workflow-outcome-agent.yml/dispatches",
+  assert.equal(await reportCompletedRun(local, async (...args) => { calls.push(args); }, consumers), true);
+  assert.deepEqual(calls, [["/repos/HereLiesAz/workflows/actions/workflows/workflow-outcome-report.yml/dispatches",
     "POST", {ref: "main", inputs: {target_repository: origin, target_repository_id: "123",
       execution_repository: origin, run_id: "42", run_attempt: "2"}}]]);
 });
 
-test("central completion uses immutable origin binding and rejects unbound or self-observing runs", async () => {
+test("central completion uses immutable origin binding and rejects unbound or self-reporting runs", async () => {
   const event = {...local, repository: {id: 456, full_name: central, private: false},
     workflow_run: {...local.workflow_run, path: ".github/workflows/central-ci.yml"}};
   const calls = [];
@@ -28,14 +28,14 @@ test("central completion uses immutable origin binding and rejects unbound or se
     calls.push(args);
     return encode(binding);
   };
-  assert.equal(await observeCompletedRun(event, api, consumers), true);
+  assert.equal(await reportCompletedRun(event, api, consumers), true);
   assert.equal(calls[0][0], "/repos/HereLiesAz/workflows/contents/outcomes/bindings/42.json?ref=ci-status");
   assert.deepEqual(calls[1][2].inputs, {target_repository: origin, target_repository_id: "123",
     execution_repository: central, run_id: "42", run_attempt: "2"});
-  assert.equal(await observeCompletedRun(event, async () => { throw Error("GitHub (404)"); }, consumers), false);
-  assert.equal(await observeCompletedRun({...event, workflow_run: {...event.workflow_run, path: OBSERVER}},
-    async () => assert.fail("observer must not observe itself"), consumers), false);
-  assert.equal(await observeCompletedRun({...local, repository: {...local.repository, private: true}},
+  assert.equal(await reportCompletedRun(event, async () => { throw Error("GitHub (404)"); }, consumers), false);
+  assert.equal(await reportCompletedRun({...event, workflow_run: {...event.workflow_run, path: REPORTER}},
+    async () => assert.fail("reporter must not report itself"), consumers), false);
+  assert.equal(await reportCompletedRun({...local, repository: {...local.repository, private: true}},
     async () => assert.fail("private repo"), consumers), false);
 });
 

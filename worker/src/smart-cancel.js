@@ -39,7 +39,7 @@ export function duplicateIdentity(repository, run, registered = []) {
   }
   const path = String(run.path || "");
   // The gateway carries distinct events. Dropping a queued event loses its dispatch.
-  if (path.endsWith("/gateway.yml") || path.endsWith("/workflow-outcome-agent.yml")) return null;
+  if (path.endsWith("/gateway.yml") || path.endsWith("/workflow-outcome-report.yml")) return null;
   // A sync's run-name names its target: syncs of different repositories are not duplicates.
   if (PER_TARGET.has(path)) {
     const title = String(run.display_title || "").trim();

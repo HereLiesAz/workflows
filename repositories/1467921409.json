@@ -4,7 +4,7 @@
     "id": 1467921409,
     "full_name": "HereLiesAz/stencil-artist"
   },
-  "updated_at": "2026-12-09T09:26:37.588Z",
+  "updated_at": "2026-12-09T09:28:14.290Z",
   "workflows": {
     ".github/workflows/ci.yml": {
       "name": "CI",
@@ -68,12 +68,20 @@
               "current_step": "Set up job"
             }
           },
-          "reports": {},
+          "reports": {
+            "artist-workflow": {
+              "status": "failure",
+              "summary": "Job failure. Wasm build: failure; web build has no paint catalogue, private fonts or source map: skipped; browser smoke: skipped; artist workflow and exports: skipped",
+              "data": null,
+              "run_attempt": "1",
+              "reported_at": "2026-12-09T09:28:14.290Z"
+            }
+          },
           "created_at": "2026-12-09T09:26:19.296Z",
           "sha": "dc51fcf81f11384df90e304d06394db7941d315b",
           "branch": "claude/light-before-colour-1796807406",
           "status": "in_progress",
-          "updated_at": "2026-12-09T09:26:26Z",
+          "updated_at": "2026-12-09T09:28:14.290Z",
           "source_updated_at": "2026-12-09T09:26:26Z",
           "run_number": 405,
           "run_attempt": 1,

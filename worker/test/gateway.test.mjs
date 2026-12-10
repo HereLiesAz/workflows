@@ -275,6 +275,7 @@ async function withGitHub(fn) {
     if (u.endsWith("/app/installations?per_page=100")) return Response.json([{ id: 7, account: { id: 103241502, login: "HereLiesAz" } }]);
     if (u.endsWith("/app/installations/7/access_tokens")) return Response.json({ token: "inst", expires_at: new Date(Date.now() + 3600e3).toISOString() }, { status: 201 });
     if (u.endsWith(`/repos/${TARGET.target_repository}`)) return Response.json({ owner: { id: 103241502, login: "HereLiesAz" } });
+    if (u.endsWith("/repos/HereLiesAz/workflows/contents/outcomes/pending?ref=ci-status")) return Response.json({ message: "Not Found" }, { status: 404 });
     if (u.endsWith("/actions/workflows/remote-run-result.yml/dispatches")) {
       dispatches.push(JSON.parse(options.body).inputs);
       return new Response(null, { status: 204 });
@@ -380,6 +381,16 @@ test("the scheduled sweep fails a run still pending after its token expired, onc
     });
     await sweep();
     assert.equal(dispatches.length, 1, "an expired run is failed once");
+  });
+});
+
+test("outcome retry sweep runs independently of the remote-run KV binding", async () => {
+  await withGitHub(async (dispatches) => {
+    const waits = [];
+    await worker.scheduled({ cron: "17 * * * *" }, { ...ENV, GH_APP_ID: "1", GH_PRIVATE_KEY: APP_KEY }, { waitUntil: (p) => waits.push(p) });
+    assert.equal(waits.length, 2);
+    await Promise.all(waits);
+    assert.equal(dispatches.length, 0);
   });
 });
 

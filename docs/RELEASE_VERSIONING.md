@@ -175,3 +175,12 @@ macOS; `setup_android`/`android_packages` install the Android SDK packages the b
 against. Such a repository keeps its single version line, so it is listed in
 `SELF_VERSIONED_REPOSITORIES` (`scripts/sync_repository.py`) and the sync does not add the
 four-part keys to its version file. HereLiesAz/Conveyance is the first such profile.
+
+### Opt-in continuous counters
+
+A project may set `versionCounterPolicy=continuous` in its root `version.properties`.
+The canonical allocator then advances PATCH and lifetime BUILD on each new allocation;
+a higher explicit major/minor starts PATCH at zero without resetting BUILD. BUILD
+is the Android versionCode directly, not a decimal encoding of the other fields.
+A reused trigger retains its exact allocated version for parallel platform builds.
+The legacy contract is unchanged for repositories that do not opt in.

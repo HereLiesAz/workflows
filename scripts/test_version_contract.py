@@ -5,6 +5,7 @@ import version_contract
 from version_contract import (
     Version,
     classify_next,
+    advance_continuous,
     recorded_for_trigger,
     render_properties,
     state_payload,
@@ -54,6 +55,14 @@ def main() -> int:
     expect(recorded_for_trigger(state_payload("abc", Version(1, 2, 3, 4), "run-1"), "abc", "delivery-1"), None)
     expect(recorded_for_trigger("not json", "abc", "delivery-1"), None)
 
+    expect(advance_continuous(Version(0, 10, 20, 691), Version(0, 10, 0, 0)),
+           (Version(0, 10, 21, 692), "patch"))
+    expect(advance_continuous(Version(0, 10, 20, 691), Version(0, 11, 0, 0)),
+           (Version(0, 11, 0, 692), "minor"))
+    expect(advance_continuous(Version(0, 11, 0, 692), Version(0, 11, 0, 0)),
+           (Version(0, 11, 1, 693), "patch"))
+    expect(advance_continuous(Version(0, 11, 999, 99999), None),
+           (Version(0, 11, 1000, 100000), "patch"))
     previous = Version(3, 4, 5, 9)
 
     version, bump = classify_next(

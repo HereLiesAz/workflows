@@ -74,6 +74,9 @@ jobs:
       - name: Enforce generalized workflow policy
         run: python scripts/test_workflow_policy.py
 
+      - name: Test workflow outcome bindings and badges
+        run: python scripts/test_workflow_outcomes.py
+
       - name: Test bounded acquisition runner
         run: python scripts/test_run_acquisition.py
 

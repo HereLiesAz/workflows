@@ -4,9 +4,11 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+import os
 import re
 import time
 import urllib.parse
+import urllib.request
 
 try:
     from .sync_repository_catalog import ApiError, CENTRAL_REPOSITORY
@@ -14,7 +16,6 @@ except ImportError:
     from sync_repository_catalog import ApiError, CENTRAL_REPOSITORY
 
 LEDGER_BRANCH = "ci-status"
-REPORTER = "workflow-outcome-report.yml"
 README_PATH = ".github/README.md"
 BEGIN = "<!-- central-workflow-outcomes:begin -->"
 END = "<!-- central-workflow-outcomes:end -->"
@@ -95,22 +96,33 @@ def ledger_update(gh, path: str, record: dict, *, latest=False) -> bool:
     raise AssertionError("unreachable")
 
 
-def reporter_inputs(repository, repository_id, execution_repository, run_id, attempt):
-    """The reporter revalidates all of these against GitHub and the immutable binding."""
-    return {
-        "target_repository": repository,
-        "target_repository_id": positive_id(repository_id),
-        "execution_repository": execution_repository,
-        "run_id": positive_id(run_id),
-        "run_attempt": positive_id(attempt),
-    }
+def notify_completed_attempt(run_id, attempt):
+    """Repair a fast completion using the existing gateway's OIDC identity, not another run."""
+    request_url = os.environ["ACTIONS_ID_TOKEN_REQUEST_URL"]
+    separator = "&" if "?" in request_url else "?"
+    oidc = urllib.request.Request(
+        request_url + separator + urllib.parse.urlencode({"audience": "hereliesaz-workflows"}),
+        headers={"Authorization": "Bearer " + os.environ["ACTIONS_ID_TOKEN_REQUEST_TOKEN"]},
+    )
+    with urllib.request.urlopen(oidc, timeout=15) as response:
+        token = json.load(response)["value"]
+    request = urllib.request.Request(
+        WORKER_URL + "/outcome/complete",
+        data=json.dumps({"run_id": positive_id(run_id), "attempt": positive_id(attempt)}).encode(),
+        headers={"Authorization": "Bearer " + token, "Content-Type": "application/json"},
+        method="POST",
+    )
+    with urllib.request.urlopen(request, timeout=90) as response:
+        if not json.load(response).get("recorded"):
+            raise RuntimeError("Worker did not record completed central attempt")
 
 
-def record_central_binding(gh, response, repository, repository_id, source_path, central_path, request):
+def record_central_binding(gh, response, repository, repository_id, source_path, central_path, request,
+                           notify=notify_completed_attempt):
     """Associate an API-returned central run ID with its actual origin, not its display name.
 
     The completion webhook can beat this write. Recheck the run after recording the binding;
-    if it already finished, dispatch the same idempotent reporter ourselves.
+    if it already finished, notify the same idempotent Worker from the existing gateway.
     """
     run_id = positive_id((response or {}).get("workflow_run_id"))
     record = {
@@ -125,11 +137,7 @@ def record_central_binding(gh, response, repository, repository_id, source_path,
     ledger_update(gh, binding_path(run_id), record)
     run = gh.json("GET", f"/repos/{CENTRAL_REPOSITORY}/actions/runs/{run_id}")
     if run.get("status") == "completed":
-        gh.json("POST", f"/repos/{CENTRAL_REPOSITORY}/actions/workflows/{REPORTER}/dispatches", {
-            "ref": "main",
-            "inputs": reporter_inputs(repository, repository_id, CENTRAL_REPOSITORY,
-                                      run_id, run.get("run_attempt")),
-        })
+        notify(run_id, run.get("run_attempt"))
     return run_id
 
 
@@ -153,6 +161,7 @@ def render_readme(current, manifest: dict, worker_url=WORKER_URL) -> str:
     section = "\n".join([
         BEGIN, "## Workflow outcomes", "",
         "Latest completed execution across refs. Badges link to the exact run attempt.",
+        "Central logs and outcome records are stored on this repository's `workflow-outcomes` branch.",
         "Central hand-off tracker runs do not count as execution. Reusable workflows are reported by their callers.",
         "A grey unknown badge means no recorded outcome. No logs are stored in this README.",
         "", "| Workflow | Execution | Outcome |", "| --- | --- | --- |", *rows, "", END,

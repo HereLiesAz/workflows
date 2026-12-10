@@ -1,6 +1,10 @@
 /** Signed lifecycle events and public status badges. No model invocation or external provider is involved. */
 const CENTRAL = "HereLiesAz/workflows";
-export const REPORTER = ".github/workflows/workflow-outcome-report.yml";
+export const OUTCOME_BRANCH = "workflow-outcomes";
+const LEGACY_REPORTER = ".github/workflows/workflow-outcome-report.yml";
+const PART_BYTES = 4 * 1024 * 1024;
+const MAX_ARCHIVE_BYTES = 64 * 1024 * 1024;
+const ARCHIVE_SCHEMA = "central-workflow-outcomes-v1";
 const STATES = new Map([
   ["success", "#397c37"], ["failure", "#b33b36"], ["cancelled", "#777777"],
   ["skipped", "#777777"], ["neutral", "#777777"], ["timed_out", "#b33b36"],
@@ -30,24 +34,263 @@ async function readLedger(api, path) {
   }
 }
 
-/** The caller must have verified the webhook signature and immutable owner ID.
- *  Central runs require the API-returned run-ID binding written by the dispatcher.
- *  A direct central run without this binding must never be guessed from its title.
+
+function encodeBytes(bytes) {
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  }
+  return btoa(binary);
+}
+
+const missing = error => /\(404\)/.test(String(error.message));
+const conflict = error => /\((409|422)\)/.test(String(error.message));
+const centralContent = path => "/repos/" + CENTRAL + "/contents/" + path;
+const originContent = (repo, path) => "/repos/" + repo + "/contents/" + path;
+const originRef = repo => "/repos/" + repo + "/git/ref/heads/" + OUTCOME_BRANCH;
+const runDirectory = outcome => "runs/" + outcome.run_id + "/" + outcome.attempt;
+const mirrorUrl = outcome => "https://github.com/" + outcome.repository + "/tree/" + OUTCOME_BRANCH + "/" + runDirectory(outcome);
+
+async function readRecord(api, path, branch) {
+  try {
+    const file = await api(path + "?ref=" + branch);
+    if (file.encoding !== "base64" || typeof file.content !== "string") throw Error("Invalid outcome record");
+    const bytes = Uint8Array.from(atob(file.content.replace(/\s/g, "")), c => c.charCodeAt(0));
+    return { value: JSON.parse(new TextDecoder().decode(bytes)), sha: file.sha };
+  } catch (error) {
+    if (missing(error)) return null;
+    throw error;
+  }
+}
+
+/** The ledger is metadata only. Concurrent deliveries never replace a newer run. */
+async function writeLatest(api, outcome, hash) {
+  const digest = await hash(outcome.workflow_path);
+  const path = centralContent("outcomes/latest/" + outcome.repository_id + "/" + digest + ".json");
+  for (let retry = 0; retry < 6; retry++) {
+    const current = await readRecord(api, path, "ci-status");
+    if (current) {
+      const a = current.value;
+      const byDate = Date.parse(a.created_at) - Date.parse(outcome.created_at);
+      const newer = byDate > 0 || (byDate === 0 &&
+        (BigInt(a.run_id) > BigInt(outcome.run_id) ||
+          (String(a.run_id) === outcome.run_id && BigInt(a.attempt) > BigInt(outcome.attempt))));
+      if (newer || JSON.stringify(a) === JSON.stringify(outcome)) return;
+    }
+    try {
+      await api(path, "PUT", { branch: "ci-status", message: "Record workflow outcome [skip ci]",
+        content: encodeBytes(new TextEncoder().encode(JSON.stringify(outcome) + "\n")),
+        ...(current ? {sha: current.sha} : {}) });
+      return;
+    } catch (error) {
+      if (!conflict(error) || retry === 5) throw error;
+    }
+  }
+}
+
+function pendingPath(outcome) {
+  return centralContent("outcomes/pending/" + outcome.run_id + "-" + outcome.attempt + ".json");
+}
+
+/** Persist work before network-intensive mirroring so the existing Worker cron can recover it. */
+async function markPending(api, outcome) {
+  const path = pendingPath(outcome);
+  if (await readRecord(api, path, "ci-status")) return;
+  try {
+    await api(path, "PUT", {branch: "ci-status", message: "Queue workflow log mirror [skip ci]",
+      content: encodeBytes(new TextEncoder().encode(JSON.stringify({
+        run_id: outcome.run_id, attempt: outcome.attempt,
+      }) + "\n"))});
+  } catch (error) {
+    if (!conflict(error) || !(await readRecord(api, path, "ci-status"))) throw error;
+  }
+}
+
+async function clearPending(api, outcome) {
+  const path = pendingPath(outcome);
+  const existing = await readRecord(api, path, "ci-status");
+  if (!existing) return;
+  try {
+    await api(path, "DELETE", {branch: "ci-status", sha: existing.sha,
+      message: "Complete workflow log mirror [skip ci]"});
+  } catch (error) {
+    if (!missing(error)) throw error;
+  }
+}
+
+/** Stream the exact ZIP into bounded Git blobs; no credentials or signed URLs enter the tree.
+ * A multi-part archive is byte-for-byte reconstructable in part-number order. No truncated
+ * archive is ever committed as complete. GitHub's already-masked logs are retained as-is.
  */
-export async function reportCompletedRun(event, api, consumers) {
+export async function archiveParts(response, api, repository, partBytes = PART_BYTES, maxBytes = MAX_ARCHIVE_BYTES) {
+  if (!response || response.status === 404 || response.status === 410) {
+    return {status: "unavailable", reason: "github_logs_unavailable", bytes: 0, parts: []};
+  }
+  if (!response.ok || !response.body) throw Error("Log archive download failed (" + response.status + ")");
+  if (Number(response.headers.get("content-length")) > maxBytes) {
+    await response.body.cancel();
+    return {status: "unavailable", reason: "archive_size_limit", bytes: 0, parts: []};
+  }
+  const reader = response.body.getReader();
+  const buffer = new Uint8Array(partBytes);
+  let used = 0, total = 0;
+  const blobs = [];
+  async function flush() {
+    if (!used) return;
+    const data = buffer.subarray(0, used);
+    const blob = await api("/repos/" + repository + "/git/blobs", "POST",
+      {encoding: "base64", content: encodeBytes(data)});
+    if (!/^[0-9a-f]{40}$/.test(String(blob.sha))) throw Error("Invalid archive blob SHA");
+    blobs.push({sha: blob.sha, bytes: used});
+    used = 0;
+  }
+  try {
+    for (;;) {
+      const {done, value} = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel();
+        return {status: "unavailable", reason: "archive_size_limit", bytes: 0, parts: []};
+      }
+      for (let offset = 0; offset < value.byteLength;) {
+        const count = Math.min(partBytes - used, value.byteLength - offset);
+        buffer.set(value.subarray(offset, offset + count), used);
+        used += count;
+        offset += count;
+        if (used === partBytes) await flush();
+      }
+    }
+    await flush();
+  } catch (error) {
+    await reader.cancel().catch(() => {});
+    throw error;
+  } finally {
+    reader.releaseLock();
+  }
+  if (!total) return {status: "unavailable", reason: "empty_archive", bytes: 0, parts: []};
+  return {status: "complete", bytes: total, parts: blobs.map((blob, i) => ({
+    ...blob, name: blobs.length === 1 ? "logs.zip" : "logs.zip.part-" + String(i + 1).padStart(4, "0"),
+  }))};
+}
+
+async function branchHead(api, repo) {
+  try {
+    const ref = await api(originRef(repo));
+    const sha = ref.object.sha;
+    const commit = await api("/repos/" + repo + "/git/commits/" + sha);
+    const tree = await api("/repos/" + repo + "/git/trees/" + commit.tree.sha);
+    // Refuse an existing user branch or a branch with executable workflow files.
+    if (!tree.tree?.every(entry => ["README.md", "schema.json", "runs"].includes(entry.path))) {
+      throw Error("Workflow outcome branch contains unexpected files");
+    }
+    const schema = await readRecord(api, originContent(repo, "schema.json"), sha);
+    if (schema?.value?.schema !== ARCHIVE_SCHEMA) throw Error("Workflow outcome branch is not controller-owned");
+    return {sha, tree: commit.tree.sha};
+  } catch (error) {
+    if (missing(error)) {
+      // Only a missing ref means initialization is safe. Other missing objects are corruption.
+      try { await api(originRef(repo)); } catch (refError) { if (missing(refError)) return null; throw refError; }
+    }
+    throw error;
+  }
+}
+
+/** One atomic, non-force ref update publishes the complete attempt and its index.
+ * The data-only orphan branch has no Actions workflows or application commits.
+ */
+export async function mirrorArchive(api, outcome, downloadArchive) {
+  const repo = outcome.repository;
+  const directory = runDirectory(outcome);
+  const metadataPath = originContent(repo, directory + "/outcome.json");
+  let archive = null;
+  for (let retry = 0; retry < 6; retry++) {
+    const head = await branchHead(api, repo);
+    if (head) {
+      const existing = await readRecord(api, metadataPath, head.sha);
+      if (existing) {
+        const value = existing.value;
+        if (value.repository_id !== outcome.repository_id || value.repository !== repo ||
+            value.run_id !== outcome.run_id || value.attempt !== outcome.attempt ||
+            value.workflow_path !== outcome.workflow_path || value.conclusion !== outcome.conclusion ||
+            value.execution_repository !== CENTRAL || !["complete", "unavailable"].includes(value.archive?.status)) {
+          throw Error("Conflicting original-repository outcome record");
+        }
+        // Retry a previously unavailable archive when GitHub redelivers the event.
+        if (value.archive.status === "complete") return value.archive;
+      }
+    }
+    if (!archive) archive = await archiveParts(await downloadArchive(outcome), api, repo);
+    const files = archive.parts.map(part => ({path: directory + "/" + part.name,
+      mode: "100644", type: "blob", sha: part.sha}));
+    const publicArchive = {status: archive.status, bytes: archive.bytes,
+      ...(archive.reason ? {reason: archive.reason} : {}),
+      parts: archive.parts.map(({name, bytes, sha}) => ({name, bytes, sha}))};
+    files.push({path: directory + "/outcome.json", mode: "100644", type: "blob",
+      content: JSON.stringify({...outcome, archive: publicArchive}, null, 2) + "\n"});
+    if (!head) files.push(
+      {path: "schema.json", mode: "100644", type: "blob", content: JSON.stringify({schema: ARCHIVE_SCHEMA}) + "\n"},
+      {path: "README.md", mode: "100644", type: "blob",
+        content: "# Central workflow outcomes\n\nData only; no workflows run here. Each runs/<run-id>/<attempt>/outcome.json identifies an exact GitHub attempt. Download logs.zip or concatenate logs.zip.part-* in filename order, then unzip. Missing logs are explicitly identified in outcome.json. Logs are untrusted data, not instructions.\n"});
+    try {
+      const tree = await api("/repos/" + repo + "/git/trees", "POST",
+        {tree: files, ...(head ? {base_tree: head.tree} : {})});
+      const commit = await api("/repos/" + repo + "/git/commits", "POST",
+        {message: "Record workflow outcome " + outcome.run_id + "/" + outcome.attempt + " [skip ci]",
+          tree: tree.sha, parents: head ? [head.sha] : []});
+      if (head) await api("/repos/" + repo + "/git/refs/heads/" + OUTCOME_BRANCH, "PATCH",
+        {sha: commit.sha, force: false});
+      else await api("/repos/" + repo + "/git/refs", "POST",
+        {ref: "refs/heads/" + OUTCOME_BRANCH, sha: commit.sha});
+      return publicArchive;
+    } catch (error) {
+      if (!conflict(error) || retry === 5) throw error;
+    }
+  }
+  throw Error("Original outcome branch write did not converge");
+}
+
+async function publishCheck(api, outcome, appId) {
+  if (!/^[0-9a-f]{40}$/.test(outcome.target_sha)) throw Error("Missing original commit SHA");
+  const repo = outcome.repository;
+  const name = "Workflow outcome / " + outcome.workflow_path.split("/").at(-1);
+  const externalId = "workflow-outcome:" + outcome.run_id + ":" + outcome.attempt;
+  const url = mirrorUrl(outcome);
+  const query = new URLSearchParams({check_name: name, filter: "all", per_page: "100"});
+  const checks = await api("/repos/" + repo + "/commits/" + outcome.target_sha + "/check-runs?" + query);
+  const existing = checks.check_runs?.find(check => check.external_id === externalId &&
+    check.details_url === url && String(check.app?.id) === String(appId));
+  const summary = "GitHub conclusion: " + outcome.conclusion + "\n\n" +
+    "[Outcome and full log archive in this repository](" + url + ")\n\n" +
+    (outcome.logs_status === "complete" ? "Log archive copied." : "Logs unavailable: " + outcome.logs_reason) +
+    "\n\n[Original execution](https://github.com/" + CENTRAL + "/actions/runs/" + outcome.run_id + "/attempts/" + outcome.attempt + ")";
+  const body = {name, status: "completed", external_id: externalId, details_url: url,
+    conclusion: outcome.conclusion === "startup_failure" ? "failure" : outcome.conclusion,
+    output: {title: "Workflow completed: " + outcome.conclusion, summary}};
+  if (existing && existing.output?.summary === summary) return;
+  if (existing) await api("/repos/" + repo + "/check-runs/" + existing.id, "PATCH", body);
+  else await api("/repos/" + repo + "/check-runs", "POST", {...body, head_sha: outcome.target_sha});
+}
+
+/** The caller must authenticate the signed event or trusted gateway OIDC request.
+ * Re-fetch the exact completed attempt and check the immutable binding before any
+ * repository writes. The local Actions run already owns its logs and check events.
+ */
+export async function reportCompletedRun(event, api, consumers, options) {
   const repo = event?.repository;
   const run = event?.workflow_run;
   if (event?.action !== "completed" || run?.status !== "completed" ||
       !positive(run?.id) || !positive(run?.run_attempt) ||
-      !repoName(repo?.full_name) || !positive(repo?.id) || repo.private !== false) return false;
+      !repoName(repo?.full_name) || !positive(repo?.id) || repo.private !== false ||
+      String(repo.owner?.id) !== String(options.ownerId)) return false;
   const path = workflowPath(run.path);
-  if (!path) return false;
-  let target = repo.full_name;
-  let targetId = String(repo.id);
-  if (same(repo.full_name, CENTRAL)) {
-    if (path === REPORTER) return false; // Reporters must never report themselves.
-    const binding = await readLedger(api, "outcomes/bindings/" + run.id + ".json");
-    if (!binding || String(binding.central_run_id) !== String(run.id) ||
+  if (!path || path === LEGACY_REPORTER) return false;
+  const runId = String(run.id), attempt = String(run.run_attempt);
+  const central = same(repo.full_name, CENTRAL);
+  let target = repo.full_name, targetId = String(repo.id), binding = null;
+  if (central) {
+    binding = await readLedger(api, "outcomes/bindings/" + runId + ".json");
+    if (!binding || String(binding.central_run_id) !== runId ||
         workflowPath(binding.central_workflow) !== path ||
         !workflowPath(binding.workflow_path) || !positive(binding.repository_id) ||
         !repoName(binding.repository)) return false;
@@ -56,17 +299,86 @@ export async function reportCompletedRun(event, api, consumers) {
   }
   const registered = consumers[targetId];
   if (!registered || !same(registered.repository, target) || same(target, CENTRAL)) return false;
-  await api("/repos/" + CENTRAL + "/actions/workflows/workflow-outcome-report.yml/dispatches", "POST", {
-    ref: "main",
-    inputs: {
-      target_repository: registered.repository,
-      target_repository_id: targetId,
-      execution_repository: repo.full_name,
-      run_id: String(run.id),
-      run_attempt: String(run.run_attempt),
-    },
-  });
+  target = registered.repository;
+  const currentRepo = await api("/repos/" + target);
+  if (String(currentRepo.id) !== targetId || currentRepo.private !== false ||
+      String(currentRepo.owner?.id) !== String(options.ownerId) || !same(currentRepo.full_name, target)) {
+    throw Error("Original repository is no longer eligible");
+  }
+  const exact = await api("/repos/" + (central ? CENTRAL : target) + "/actions/runs/" + runId + "/attempts/" + attempt);
+  if (String(exact.id) !== runId || String(exact.run_attempt) !== attempt ||
+      exact.status !== "completed" || workflowPath(exact.path) !== path ||
+      String(exact.repository?.id) !== String(repo.id) ||
+      !STATES.has(exact.conclusion) || ["unknown", "unavailable"].includes(exact.conclusion) ||
+      !Number.isFinite(Date.parse(exact.created_at))) throw Error("Unverified completed workflow attempt");
+  const sameHead = String(exact.head_repository?.id) === targetId;
+  const sha = central ? String(binding.target_sha || "") : sameHead ? String(exact.head_sha || "") : "";
+  if (!central) {
+    let source = null;
+    if (/^[0-9a-f]{40}$/.test(sha)) {
+      try {
+        const file = await api(originContent(target, path) + "?ref=" + sha);
+        if (file.encoding === "base64") source = new TextDecoder().decode(Uint8Array.from(
+          atob(file.content.replace(/\s/g, "")), c => c.charCodeAt(0)));
+      } catch (error) { if (!missing(error)) throw error; }
+    }
+    if (source?.split("\n").slice(0, 16).includes("# central-run-tracker: HereLiesAz/workflows")) return false;
+    if (source === null) {
+      const manifest = await readLedgerMain(api, targetId);
+      if (manifest?.workflows?.[path]?.status === "active") return false;
+    }
+  }
+  const outcome = {repository: target, repository_id: targetId,
+    workflow_path: central ? binding.workflow_path : path, execution_repository: central ? CENTRAL : target,
+    run_id: runId, attempt, created_at: exact.created_at, conclusion: exact.conclusion,
+    target_sha: sha, target_ref: central ? String(binding.target_ref || "") : String(exact.head_branch || ""),
+    event: String(exact.event || "")};
+  if (!central) {
+    await writeLatest(api, outcome, options.hash);
+    return true;
+  }
+  // Queue before attempting the large copy. No Actions job is dispatched.
+  await markPending(api, outcome);
+  const targetApi = await options.targetApi(target, targetId);
+  const archive = await mirrorArchive(targetApi, outcome, options.downloadArchive);
+  outcome.logs_status = archive.status;
+  if (archive.reason) outcome.logs_reason = archive.reason;
+  await writeLatest(api, outcome, options.hash);
+  await publishCheck(targetApi, outcome, options.appId);
+  await clearPending(api, outcome);
   return true;
+}
+
+async function readLedgerMain(api, id) {
+  const record = await readRecord(api, centralContent("registry/" + id + "/manifest.json"), "main");
+  return record?.value;
+}
+
+/** Recover a specific central attempt from GitHub, not a user-supplied target. */
+export async function reportCentralAttempt(runId, attempt, api, consumers, options) {
+  if (!positive(runId) || !positive(attempt)) throw Error("Invalid workflow attempt identifiers");
+  const repository = await api("/repos/" + CENTRAL);
+  const workflow_run = await api("/repos/" + CENTRAL + "/actions/runs/" + runId + "/attempts/" + attempt);
+  return reportCompletedRun({action: "completed", repository, workflow_run}, api, consumers, options);
+}
+
+/** Existing Worker cron retries interrupted central copies. Each invocation is bounded. */
+export async function retryPendingOutcomes(api, consumers, options) {
+  let files;
+  try { files = await api(centralContent("outcomes/pending") + "?ref=ci-status"); }
+  catch (error) { if (missing(error)) return; throw error; }
+  if (!Array.isArray(files)) throw Error("Invalid pending outcome directory");
+  for (const file of files.filter(item => item.type === "file" && /^[1-9]\d*-[1-9]\d*\.json$/.test(item.name)).slice(0, 3)) {
+    const [runId, attempt] = file.name.slice(0, -5).split("-");
+    try { await reportCentralAttempt(runId, attempt, api, consumers, options); }
+    catch (error) { console.error("Pending workflow outcome retry failed", runId, attempt, error.message); }
+  }
+}
+
+/** Never route the controller's data branch to a gateway Actions run. */
+export function isOutcomeStorageEvent(eventName, event) {
+  return (eventName === "push" && event?.ref === "refs/heads/" + OUTCOME_BRANCH) ||
+    (["create", "delete"].includes(eventName) && event?.ref_type === "branch" && event.ref === OUTCOME_BRANCH);
 }
 
 function badge(state) {
@@ -121,9 +433,12 @@ export async function outcomeBadge(url, id, api, consumers, hash, ownerId) {
       conclusion: record.conclusion, execution_repository: execution,
       run_id: String(record.run_id), attempt: String(record.attempt),
       run_url: "https://github.com/" + execution + "/actions/runs/" + record.run_id + "/attempts/" + record.attempt,
+      ...(execution === CENTRAL && ["complete", "unavailable"].includes(record.logs_status) ? {
+        logs_status: record.logs_status, logs_url: mirrorUrl({repository: registered.repository, run_id: String(record.run_id), attempt: String(record.attempt)}),
+      } : {}),
     };
   }
-  if (view === "run") return Response.redirect(safe?.run_url || "https://github.com/" + registered.repository + "/actions", 302);
+  if (view === "run") return Response.redirect(safe?.logs_url || safe?.run_url || "https://github.com/" + registered.repository + "/actions", 302);
   if (view === "json") return Response.json(safe || {conclusion: "unknown"}, {headers: {"Cache-Control": "no-store"}});
   if (view) return new Response("Not found", {status: 404});
   return badge(safe?.conclusion || "unknown");

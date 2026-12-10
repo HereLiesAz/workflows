@@ -53,6 +53,7 @@ run-name: gateway · ${{ inputs.repository || github.event.schedule || 'manual' 
 permissions:
   contents: read
   actions: write
+  id-token: write # Repair a completed outcome through the Worker; no extra Actions run.
 
 # The gateway validates/routes events and then exits; resource-specific
 # serialization belongs in the destination workflow (for example one Google

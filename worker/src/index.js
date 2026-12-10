@@ -9,7 +9,7 @@ import { createRemoteRunToken, markRemoteRunJtiUsed, markRemoteRunReported, reco
 import { receiveWebDeploy } from "./web-deploy.js";
 import { cancelOlderDuplicates } from "./smart-cancel.js";
 import { latestPublicRelease } from "./release-lookup.js";
-import { reportCompletedRun, outcomeBadge } from "./outcome-events.js";
+import { reportCompletedRun, reportCentralAttempt, retryPendingOutcomes, isOutcomeStorageEvent, outcomeBadge } from "./outcome-events.js";
 
 const GITHUB_ISSUER = "https://token.actions.githubusercontent.com";
 const GITHUB_JWKS = "https://token.actions.githubusercontent.com/.well-known/jwks";
@@ -88,7 +88,7 @@ export class RepositoryTokens extends WorkerEntrypoint {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
 
     if (request.method === "GET" && url.pathname === "/health") {
@@ -142,7 +142,7 @@ export default {
         return await registerRepositoryWebhook(request, env, url);
       }
       if (request.method === "POST" && url.pathname === "/webhook") {
-        return await receiveRepositoryWebhook(request, env);
+        return await receiveRepositoryWebhook(request, env, ctx);
       }
       const crashRoute = url.pathname.match(/^\/crash-report\/([A-Za-z0-9_.-]{1,100})$/);
       if (request.method === "POST" && crashRoute) {
@@ -166,6 +166,9 @@ export default {
         }
         return await receiveTestReport(request, testRoute[1], (path, method, body) =>
           githubApi(env, path, method, body));
+      }
+      if (request.method === "POST" && url.pathname === "/outcome/complete") {
+        return await receiveOutcomeCompletion(request, env, ctx);
       }
       if (request.method === "POST" && url.pathname === "/ci-report") {
         return await receiveCiReport(request, env);
@@ -197,6 +200,7 @@ export default {
 
   async scheduled(controller, env, ctx) {
     ctx.waitUntil(sweepRemoteRuns(env).catch((error) => console.error("remote-run sweep failed", error)));
+    ctx.waitUntil(retryPendingOutcomes((path, method, body) => githubApi(env, path, method, body), EVENT_CONSUMERS, outcomeOptions(env)).catch(error => console.error("outcome retry sweep failed", error)));
   },
 };
 
@@ -333,7 +337,7 @@ async function registerRepositoryWebhook(request, env, url) {
   }, existing ? 200 : 201);
 }
 
-async function receiveRepositoryWebhook(request, env) {
+async function receiveRepositoryWebhook(request, env, ctx) {
   requireDispatchToken(env);
   const rawBody = await readRawBody(request);
   const signature = request.headers.get("X-Hub-Signature-256") || "";
@@ -370,7 +374,7 @@ async function receiveRepositoryWebhook(request, env) {
   }
   // A claim for a delivery that then failed to dispatch is released, so a redelivery is not "duplicate".
   try {
-    return await routeWebhook(env, eventName, event, delivery);
+    return await routeWebhook(env, eventName, event, delivery, ctx);
   } catch (error) {
     await releaseOnce(env.WEBHOOK_SEEN, claimKey);
     throw error;
@@ -398,7 +402,7 @@ async function mergePushDropReason(env, repository, event) {
   }
 }
 
-async function routeWebhook(env, eventName, event, delivery) {
+async function routeWebhook(env, eventName, event, delivery, ctx) {
 
   // Target-repository CI runs locally; its run/job lifecycle is recorded on the ci-status ledger.
   // Recording never decides routing: a workflow_run some central workflow consumes still flows on.
@@ -430,14 +434,20 @@ async function routeWebhook(env, eventName, event, delivery) {
     throw new HttpError(403, "Webhook repository is not owned by HereLiesAz");
   }
 
+  if (isOutcomeStorageEvent(eventName, event)) {
+    return json({ok: true, ignored: true, reason: "Workflow outcome data branch"}, 202);
+  }
+
   // Completion delivery is independent of the normal workflow trigger router.
   // The signed owner gate above is mandatory; the reporter also revalidates the run.
   let outcomeRecorded = false;
   let outcomeError = null;
   if (eventName === "workflow_run" && event.action === "completed") {
     try {
-      outcomeRecorded = await reportCompletedRun(event,
-        (path, method, body) => githubApi(env, path, method, body), EVENT_CONSUMERS);
+      const reporting = reportCompletedRun(event,
+        (path, method, body) => githubApi(env, path, method, body), EVENT_CONSUMERS, outcomeOptions(env));
+      ctx?.waitUntil(reporting.catch(() => {}));
+      outcomeRecorded = await reporting;
     } catch (error) {
       outcomeError = error;
       console.error("Workflow outcome delivery failed", error);
@@ -480,7 +490,7 @@ async function routeWebhook(env, eventName, event, delivery) {
       ok: true,
       ignored: true,
       ...(ciRecorded ? { recorded: "ci-status" } : {}),
-      ...(outcomeRecorded ? { outcome_reporter: "dispatched" } : {}),
+      ...(outcomeRecorded ? { outcome_reporter: "recorded" } : {}),
       repository: repository.full_name,
       event_name: eventName,
       reason: dropReason,
@@ -523,7 +533,7 @@ async function routeWebhook(env, eventName, event, delivery) {
     repository: body.repository,
     event_name: eventName,
     delivery,
-    ...(outcomeRecorded ? { outcome_reporter: "dispatched" } : {}),
+    ...(outcomeRecorded ? { outcome_reporter: "recorded" } : {}),
     ...(outcomeError ? { outcome_reporter: "delivery_failed" } : {}),
   }, 202);
 }
@@ -999,8 +1009,64 @@ function requireDispatchToken(env) {
   }
 }
 
-async function githubApi(env, path, method = "GET", body = undefined, allowEmpty = false) {
-  const token = await githubInstallationToken(env);
+
+/** Outcome writes use a single-repository App token; log downloads use only the
+ * trusted controller's credential and never forward it across GitHub's redirect.
+ */
+function outcomeOptions(env) {
+  return {
+    hash: sha256Hex, ownerId: OWNER_ID, appId: env.GH_APP_ID,
+    async targetApi(repository, repositoryId) {
+      const minted = await mintInstallationToken(env, {
+        repository_ids: [Number(repositoryId)], permissions: {contents: "write", checks: "write"},
+      });
+      const prefix = "/repos/" + repository + "/";
+      return (path, method, body) => {
+        if (!path.startsWith(prefix)) throw Error("Outcome write outside original repository");
+        return githubApi(env, path, method, body, false, minted.token);
+      };
+    },
+    async downloadArchive(outcome) {
+      const token = await githubInstallationToken(env);
+      const path = "/repos/" + CENTRAL_REPOSITORY + "/actions/runs/" + outcome.run_id + "/attempts/" + outcome.attempt + "/logs";
+      const response = await fetch("https://api.github.com" + path, {
+        redirect: "manual", headers: {Authorization: "Bearer " + token,
+          Accept: "application/vnd.github+json", "X-GitHub-Api-Version": API_VERSION,
+          "User-Agent": "HereLiesAz-workflows-cloudflare-gateway"},
+      });
+      if (![301, 302, 303, 307, 308].includes(response.status)) return response;
+      const location = new URL(response.headers.get("location") || "invalid", "https://api.github.com");
+      if (location.protocol !== "https:" || location.username || location.password) throw Error("Invalid GitHub log archive redirect");
+      await response.body?.cancel();
+      // Deliberately omit Authorization, including on subsequent storage requests.
+      const archive = await fetch(location, {redirect: "error"});
+      if (!archive.ok) throw Error("GitHub archive storage unavailable (" + archive.status + ")");
+      return archive;
+    },
+  };
+}
+
+/** Close the fast-completion race from the already-running gateway, without a new job. */
+async function receiveOutcomeCompletion(request, env, ctx) {
+  const bearer = (request.headers.get("Authorization") || "").match(/^Bearer\s+(.+)$/i);
+  if (!bearer) throw new HttpError(401, "Missing central gateway OIDC bearer token");
+  const claims = await verifyGitHubOidc(bearer[1]);
+  if (String(claims.repository || "").toLowerCase() !== CENTRAL_REPOSITORY.toLowerCase() ||
+      String(claims.repository_owner_id || "") !== OWNER_ID ||
+      claims.workflow_ref !== CENTRAL_REPOSITORY + "/.github/workflows/gateway.yml@refs/heads/main") {
+    throw new HttpError(403, "Only the main central gateway may request completion repair");
+  }
+  const body = await readJsonBody(request);
+  if (!/^[1-9][0-9]{0,19}$/.test(String(body.run_id)) ||
+      !/^[1-9][0-9]{0,19}$/.test(String(body.attempt))) throw new HttpError(400, "Invalid run attempt");
+  const reporting = reportCentralAttempt(String(body.run_id), String(body.attempt),
+    (path, method, payload) => githubApi(env, path, method, payload), EVENT_CONSUMERS, outcomeOptions(env));
+  ctx?.waitUntil(reporting.catch(() => {}));
+  return json({ok: true, recorded: await reporting}, 202);
+}
+
+async function githubApi(env, path, method = "GET", body = undefined, allowEmpty = false, scopedToken = null) {
+  const token = scopedToken || await githubInstallationToken(env);
   const response = await fetch(`https://api.github.com${path}`, {
     method,
     headers: {
@@ -1015,7 +1081,7 @@ async function githubApi(env, path, method = "GET", body = undefined, allowEmpty
 
   if (!response.ok) {
     const detail = await response.text();
-    if (response.status === 401) {
+    if (response.status === 401 && !scopedToken) {
       githubInstallationTokenCache = "";
       githubInstallationTokenExpiresAt = 0;
     }

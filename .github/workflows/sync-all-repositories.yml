@@ -29,6 +29,7 @@ jobs:
       count: ${{ steps.repos.outputs.count }}
       newest_repository: ${{ steps.repos.outputs.newest_repository }}
       new_count: ${{ steps.repos.outputs.new_count }}
+      readmes_only: ${{ steps.repos.outputs.readmes_only }}
     steps:
       - name: Check out central controller
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -39,9 +40,17 @@ jobs:
         run: |
           set -euo pipefail
 
-          scraped="$(curl --fail-with-body --silent --show-error "${WORKER_URL%/}/repositories")"
-          jq -e '.ok == true and (.repositories | type == "array") and (.repositories | length) > 0' <<<"$scraped" >/dev/null
-
+          readmes_only=false
+          if [[ "$GITHUB_EVENT_NAME" == push ]] && grep -q '^workflow-readme-repair ' .controller/sync-all-epoch; then
+            readmes_only=true
+          fi
+          echo "readmes_only=$readmes_only" >> "$GITHUB_OUTPUT"
+          if [[ "$readmes_only" == true ]]; then
+            scraped='{"ok":true,"repositories":[],"pages_scanned":0}'
+          else
+            scraped="$(curl --fail-with-body --silent --show-error "${WORKER_URL%/}/repositories")"
+            jq -e '.ok == true and (.repositories | type == "array") and (.repositories | length) > 0' <<<"$scraped" >/dev/null
+          fi
           declare -A registered_ids=()
           repositories='[]'
           shopt -s nullglob
@@ -103,6 +112,7 @@ jobs:
       REPOSITORIES: ${{ needs.discover.outputs.repositories }}
       SHARD: ${{ matrix.shard }}
       SHARD_COUNT: 16
+      READMES_ONLY: ${{ needs.discover.outputs.readmes_only }}
       CENTRAL_SYNC_BRANCH: sync-all-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.shard }}
     steps:
       - name: Mint GitHub App installation token
@@ -120,6 +130,7 @@ jobs:
           fetch-depth: 0
 
       - name: Create isolated central shard branch
+        if: ${{ env.READMES_ONLY != 'true' }}
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
         shell: bash
@@ -214,12 +225,17 @@ jobs:
             fi
 
             out="${RUNNER_TEMP}/sync-result-${SHARD}-${repository##*/}.json"
+            mode=()
+            [[ "$READMES_ONLY" != true ]] || mode+=(--readmes-only)
             if timeout --signal=TERM --kill-after=30s 10m \
               python scripts/retry_repository_sync.py \
               --repository "$repository" \
               --worker-url "$WORKER_URL" \
-              --json-output "$out"; then
+              --json-output "$out" "${mode[@]}"; then
               cat "$out"
+              if [[ "$READMES_ONLY" == true && "$(jq -r '.status // empty' "$out")" == archived ]]; then
+                echo "- Archived (read-only): ${repository}" >> "$GITHUB_STEP_SUMMARY"
+              fi
               echo "- ✅ ${repository}" >> "$GITHUB_STEP_SUMMARY"
               jq -nc --arg repo "$repository" --arg status "success" \
                 '{repository:$repo,status:$status,detail:""}' >> "$REPORT_FILE"
@@ -250,7 +266,7 @@ jobs:
 
   commit-central:
     needs: [discover, sync]
-    if: ${{ always() }}
+    if: ${{ always() && needs.discover.outputs.readmes_only != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:

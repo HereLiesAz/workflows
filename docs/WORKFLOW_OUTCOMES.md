@@ -1,6 +1,6 @@
 # Workflow outcomes
 
-Repository synchronization maintains an outcome section in each registered public repository's `.github/README.md`, preserving text outside the managed markers. GitHub may prioritize this README over the root README. Badges report the latest completed real execution across refs. Local CI runs and keeps its native Actions logs locally. Generated central hand-off trackers do not count as executions.
+Repository synchronization maintains an outcome section in each registered public repository's `.github/workflows/README.md`, preserving text outside the managed markers. The old `.github/README.md` path could hide the root README on GitHub; synchronization removes only its controller-owned block and deletes the generated-only file when its creation is proven by history. The README-only repair audits root README blobs in controller rollout commits, preserves later edits, skips archived repositories, and does not change workflow bindings or version files. Badges report the latest completed real execution across refs. Local CI runs and keeps its native Actions logs locally. Generated central hand-off trackers do not count as executions.
 
 ## No reporting Actions runs
 

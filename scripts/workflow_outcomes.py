@@ -16,7 +16,9 @@ except ImportError:
     from sync_repository_catalog import ApiError, CENTRAL_REPOSITORY
 
 LEDGER_BRANCH = "ci-status"
-README_PATH = ".github/README.md"
+README_PATH = ".github/workflows/README.md"
+LEGACY_README_PATH = ".github/README.md"
+GENERATED_HEADER = "# Repository automation\n\n"
 BEGIN = "<!-- central-workflow-outcomes:begin -->"
 END = "<!-- central-workflow-outcomes:end -->"
 WORKER_URL = "https://workflows.hereliesaz.workers.dev"
@@ -142,7 +144,7 @@ def record_central_binding(gh, response, repository, repository_id, source_path,
 
 
 def render_readme(current, manifest: dict, worker_url=WORKER_URL) -> str:
-    """Replace only the controller-owned section of .github/README.md."""
+    """Replace only the controller-owned section of the workflows-directory README."""
     repo = manifest.get("repository") or {}
     repository_id = positive_id(repo["id"])
     rows = []
@@ -167,7 +169,7 @@ def render_readme(current, manifest: dict, worker_url=WORKER_URL) -> str:
         "", "| Workflow | Execution | Outcome |", "| --- | --- | --- |", *rows, "", END,
     ])
     if current is None:
-        return "# Repository automation\n\n" + section + "\n"
+        return GENERATED_HEADER + section + "\n"
     if BEGIN not in current and END not in current:
         return current + ("" if current.endswith("\n\n") else "\n" if current.endswith("\n") else "\n\n") + section + "\n"
     if current.count(BEGIN) != 1 or current.count(END) != 1 or current.index(BEGIN) > current.index(END):
@@ -177,13 +179,85 @@ def render_readme(current, manifest: dict, worker_url=WORKER_URL) -> str:
     return current[:start] + section + current[end:]
 
 
-def stage_readme(gh, repository, branch, manifest, staged, worker_url=WORKER_URL):
-    """Use the existing batched target sync rather than committing on every outcome."""
+def optional_readme(gh, repository, path, ref):
+    """Read only the requested file; absence is different from an empty document."""
     try:
-        current, _ = gh.get_file(repository, README_PATH, ref=branch)
+        return gh.get_file(repository, path, ref=ref)
     except ApiError as exc:
         if "-> 404:" not in str(exc):
             raise
-        current = None
+        return None, None
+
+
+def controller_readme_commits(gh, repository, ref):
+    """Find the known rollout writes in the legacy file's history, newest first.
+
+    Match the exact controller commit messages, not dates, authors or user edits.
+    """
+    query = urllib.parse.urlencode({"sha": ref, "path": LEGACY_README_PATH, "per_page": 100})
+    page = 1
+    while True:
+        commits = gh.json("GET", f"/repos/{repository}/commits?{query}&page={page}")
+        if not isinstance(commits, list):
+            raise RuntimeError("Invalid README commit history")
+        for commit in commits:
+            if commit.get("commit", {}).get("message", "").split("\n", 1)[0] in {
+                "Centralize workflow bindings and version state [skip ci]",
+                "Refresh workflow outcome badges [skip ci]",
+                "Refresh registered workflow outcome badges [skip ci]",
+            }:
+                yield commit
+        if len(commits) < 100:
+            return
+        page += 1
+
+
+def legacy_readme_cleanup(current, original, introduced):
+    """Remove only the owned block, restoring exact prior bytes when possible.
+
+    A generated-only file is deleted only if history proves the file did not
+    exist before the controller introduced the block.
+    """
+    if BEGIN not in current and END not in current:
+        return current
+    if current.count(BEGIN) != 1 or current.count(END) != 1 or current.index(BEGIN) > current.index(END):
+        raise ValueError("ambiguous legacy workflow outcome README section")
+    prefix = current[:current.index(BEGIN)]
+    suffix = current[current.index(END) + len(END):]
+    if introduced:
+        if original is None and prefix == GENERATED_HEADER and suffix == "\n":
+            return None
+        if original is not None:
+            separator = "" if original.endswith("\n\n") else "\n" if original.endswith("\n") else "\n\n"
+            if prefix == original + separator and suffix == "\n":
+                return original
+    # Keep all user-authored text outside the managed markers. Do not infer ownership
+    # from the header alone if historical evidence is missing.
+    if introduced and original is None and prefix == GENERATED_HEADER:
+        prefix = ""
+    return prefix + suffix
+
+
+def stage_readme(gh, repository, branch, manifest, staged, worker_url=WORKER_URL):
+    """Stage the nested report and migrate the obsolete landing-page override."""
+    current, _ = optional_readme(gh, repository, README_PATH, branch)
+    legacy, _ = optional_readme(gh, repository, LEGACY_README_PATH, branch)
     staged[README_PATH] = (render_readme(current, manifest, worker_url or WORKER_URL),
                            "Refresh repository workflow outcome badges")
+    if legacy is None or (BEGIN not in legacy and END not in legacy):
+        return
+    original = None
+    introduced = False
+    for commit in controller_readme_commits(gh, repository, branch):
+        parents = commit.get("parents") or []
+        if not parents:
+            continue
+        before, _ = optional_readme(gh, repository, LEGACY_README_PATH, parents[0]["sha"])
+        if before is None or (BEGIN not in before and END not in before):
+            after, _ = optional_readme(gh, repository, LEGACY_README_PATH, commit["sha"])
+            if after is not None and BEGIN in after and END in after:
+                original, introduced = before, True
+                break
+    restored = legacy_readme_cleanup(legacy, original, introduced)
+    if restored != legacy:
+        staged[LEGACY_README_PATH] = (restored, "Restore original GitHub landing-page README")

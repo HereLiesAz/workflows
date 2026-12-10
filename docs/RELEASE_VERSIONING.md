@@ -195,3 +195,12 @@ management (rather than automatic feature-commit classification) and use BUILD
 as its legacy Android code output. Ordinary Android publishers still resolve
 their code independently from Play and recorded versionCode. Existing persistence
 scope and shared-trigger reuse remain unchanged.
+
+For canonical MCPserved main-push desktop releases, each platform's verified
+installer artifact is eligible for publication even if another matrix job fails.
+The complete Linux DEB/RPM pair is required whenever Linux is published; empty,
+duplicate or mixed-version assets fail validation. Upload still follows a
+successful package build and live tunnel test. The overall build remains failed
+if any platform fails. Retrying a failed platform can add its verified files to
+the same immutable-version history without replacing existing assets. Legacy
+rolling and other desktop release modes still require the complete matrix.

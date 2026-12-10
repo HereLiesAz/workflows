@@ -765,7 +765,7 @@ with _tempfile.TemporaryDirectory(prefix="mcpserved-version-") as _tmp:
     # All OS lanes consume the single allocation from the existing start job.
     _allocator = next(s for s in _desktop_doc["jobs"]["central_check_start"]["steps"] if s.get("name") == "Allocate shared MCPserved version")
     assert "/.github/actions/version-contract@" in _allocator["uses"]
-    assert _allocator["with"]["trigger_id"] == expression("inputs.target_run_id")
+    assert _allocator["with"]["trigger_id"] == expression("inputs.target_event_name == 'push' && inputs.target_ref_name == 'main' && inputs.target_sha || inputs.target_run_id")
     for _allocated in ("0.9.1.13", "0.9.2.14", "0.10.0.15", "0.10.1.16", "2.1.100.10000"):
         _env_file = _root / "env"
         _env_file.write_text("", encoding="utf-8")

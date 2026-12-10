@@ -140,7 +140,9 @@ jobs:
           target_sha: ${{ inputs.target_sha }}
           target_ref_name: ${{ inputs.target_ref_name }}
           target_ref_type: ${{ inputs.target_ref_type }}
-          trigger_id: ${{ inputs.target_run_id }}
+          # MCPserved's local Android publisher and this central desktop build
+          # share one allocation for the same main push. Manual builds get new IDs.
+          trigger_id: ${{ inputs.target_event_name == 'push' && inputs.target_ref_name == 'main' && inputs.target_sha || inputs.target_run_id }}
           default_branch_only: "true"
           token: ${{ secrets.GH_TOKEN }}
 

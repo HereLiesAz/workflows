@@ -286,6 +286,16 @@ def classify_next(
     return Version(previous.major, previous.minor, previous.patch + 1, 1), "patch"
 
 
+def advance_continuous(previous: Version, source: Version | None) -> tuple[Version, str]:
+    """Opt-in contract: patch and lifetime build advance for every new allocation."""
+    if source and (source.major, source.minor) > (previous.major, previous.minor):
+        return Version(source.major, source.minor, 0, max(previous.build, source.build) + 1), "minor"
+    patch = max(previous.patch, source.patch if source and
+                (source.major, source.minor) == (previous.major, previous.minor) else 0)
+    return Version(previous.major, previous.minor, patch + 1,
+                   max(previous.build, source.build if source else 0) + 1), "patch"
+
+
 def write_github_file(path: str | None, values: dict[str, str]) -> None:
     if not path:
         return
@@ -345,6 +355,8 @@ def apply_contract(
 
         source_props = git_show(target_sha, "version.properties")
         source_version = version_from_properties(source_props)
+        _, source_values = parse_property_lines(source_props)
+        continuous = source_values.get("versionCounterPolicy") == "continuous"
 
         if previous is None:
             previous = source_version or version_from_text(
@@ -352,12 +364,24 @@ def apply_contract(
             ) or Version(0, 0, 0, 0)
 
         if state_version is not None:
-            previous = state_version
+            if continuous and previous is not None:
+                # A reviewed migration baseline can advance stale recorded state; never lower the lifetime counter.
+                baseline = max(previous, state_version)
+                previous = Version(baseline.major, baseline.minor, baseline.patch, max(previous.build, state_version.build))
+            else:
+                previous = state_version
         if not state_source:
             state_source = target_sha
 
         if recorded is not None:
             version, bump = recorded, "reuse"
+        elif continuous:
+            if on_default_branch and state_source != target_sha and state_version is not None and subprocess.run(
+                ["git", "merge-base", "--is-ancestor", target_sha, state_source],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            ).returncode == 0:
+                raise RuntimeError("Superseded source: refusing to allocate a newer version to an older revision")
+            version, bump = advance_continuous(previous, source_version)
         else:
             version, bump = classify_next(
                 previous,
@@ -369,7 +393,9 @@ def apply_contract(
 
         # Fail early if this build may need an Android versionCode.
         try:
-            android_code = version.android_version_code
+            android_code = version.build if continuous else version.android_version_code
+            if not 1 <= android_code <= 2_100_000_000:
+                raise ValueError("Android versionCode exceeds supported range")
         except ValueError:
             android_code = -1
 
@@ -377,8 +403,12 @@ def apply_contract(
         # default-branch-only family never writes version state.
         if recorded is None and persist and persist_version_state:
             run("git", "switch", "--detach", branch_ref)
+            rendered = render_properties(persisted_props or source_props, version)
+            if continuous:
+                rendered = re.sub(r"(?m)^versionMinorLast=.*\n?", "", rendered)
+                rendered += f"versionMinorLast={version.minor}\n"
             Path("version.properties").write_text(
-                render_properties(persisted_props or source_props, version),
+                rendered,
                 encoding="utf-8",
             )
             Path(".version-state.json").write_text(

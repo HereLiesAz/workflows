@@ -6,6 +6,7 @@ from version_contract import (
     Version,
     classify_next,
     recorded_for_trigger,
+    published_version_floor,
     render_properties,
     state_payload,
     version_from_properties,
@@ -125,6 +126,16 @@ def main() -> int:
     )
     expect((version, bump), (Version(3, 4, 6, 10), "patch"))
 
+    # Legacy rolling releases can have no four-part tag. Recover the actual
+    # product's highest build without interpreting native three-part versions.
+    floor = published_version_floor(
+        Version(0, 8, 20, 1),
+        "0.9.4.700\nlatest-debug-v0.10\n",
+        "MCPserved-0.10.0.417-github-debug.apk\nMCPserved-0.10.0.346-linux.deb\nMCPserved-1.8.0.msi\nOther-99.99.99.99999.zip",
+        "HereLiesAz/MCPserved",
+    )
+    expect(floor, Version(0, 10, 0, 700))
+    expect(classify_next(floor, "same", "same", Version(0, 10, 0, 0), "")[0], Version(0, 10, 1, 701))
     # Literal expectations across consecutive allocations, including beyond the old field widths.
     previous = Version(1, 8, 98, 9998)
     prior_sha = "same"

@@ -173,9 +173,9 @@ def render_properties(existing: str, version: Version) -> str:
     return "\n".join(out).rstrip() + "\n"
 
 
-def state_payload(source_sha: str, version: Version, run_id: str, trigger_id: str = "") -> str:
+def state_payload(source_sha: str, version: Version, run_id: str, trigger_id: str = "", *, migrated: bool = False) -> str:
     payload = {
-        "schema": 1,
+        "schema": 2 if migrated else 1,
         "source_sha": source_sha,
         "version": str(version),
         "run_id": run_id,
@@ -220,6 +220,28 @@ def recorded_for_trigger(state_text: str, target_sha: str, trigger_id: str) -> V
     if str(data.get("source_sha") or "") != target_sha or str(data.get("trigger_id") or "") != trigger_id:
         return None
     return version_from_text(str(data.get("version") or ""))
+
+
+def published_version_floor(previous: Version, tags: str, assets: str, repository: str) -> Version:
+    """Recover counters from exact four-part tags and product-named release assets.
+
+    Older desktop releases may use rolling tags, so the asset filename is the only
+    published four-part identity. Three-part native installer versions and unrelated
+    dependency names are deliberately excluded. Build is a lifetime high-water mark.
+    """
+    tag_re = re.compile(r"(?:desktop-v|v)?(\d+\.\d+\.\d+\.\d+)")
+    asset_re = re.compile(
+        re.escape(repository.rsplit("/", 1)[-1]) + r"[-_.]v?(\d+\.\d+\.\d+\.\d+)(?=[-_.]|$)",
+        re.IGNORECASE,
+    )
+    observed = [previous]
+    for lines, pattern in ((tags, tag_re), (assets, asset_re)):
+        for line in lines.splitlines():
+            match = pattern.fullmatch(line) if pattern is tag_re else pattern.match(line)
+            if match:
+                observed.append(Version(*(int(part) for part in match.group(1).split("."))))
+    highest = max(observed)
+    return Version(highest.major, highest.minor, highest.patch, max(item.build for item in observed))
 
 
 def git_show(ref: str, path: str) -> str:
@@ -358,6 +380,26 @@ def apply_contract(
         if not state_source:
             state_source = target_sha
 
+        # Migrate old counters before allocating the first new version. Some old
+        # publishers reset build on every patch or only stored it in release assets.
+        # Read actual publication evidence once; a failure must not allocate a lower build.
+        try:
+            migrated = json.loads(persisted_state).get("schema") == 2
+        except (ValueError, AttributeError):
+            migrated = False
+        if recorded is None and not migrated:
+            floor = published_version_floor(
+                previous,
+                run("git", "tag", "--list"),
+                run("gh", "api", "--paginate", f"repos/{repository}/releases?per_page=100",
+                    "--jq", ".[] | .assets[]?.name"),
+                repository,
+            )
+            if (floor.major, floor.minor) > (previous.major, previous.minor):
+                # A release on the newer line is already evidence that it began.
+                state_source = target_sha
+            previous = floor
+
         if recorded is not None:
             version, bump = recorded, "reuse"
         else:
@@ -384,7 +426,7 @@ def apply_contract(
                 encoding="utf-8",
             )
             Path(".version-state.json").write_text(
-                state_payload(target_sha, version, run_id, trigger_id),
+                state_payload(target_sha, version, run_id, trigger_id, migrated=True),
                 encoding="utf-8",
             )
             run("git", "config", "user.name", "github-actions[bot]")

@@ -29,7 +29,11 @@ It can return the derived version as outputs and optionally export it into the c
 This action formats a version from a caller-supplied build identity; it is not the
 canonical counter allocator. Workflows allocating a new canonical build must use the version
 contract rather than assume the checked-in PATCH is the next build's patch.
-Persisted four-part counters are not reset to zero between releases.
+Persisted four-part counters are not reset to zero between releases. On its first allocation
+under the new rule, the canonical contract recovers the lifetime build high-water mark
+from existing state, exact four-part tags, and product-named release assets (including
+assets on rolling releases). A legacy three-part native package version is not a
+four-part product version.
 
 ## Patch-grouped GitHub Releases
 

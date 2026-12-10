@@ -127,7 +127,7 @@ def render_properties(existing: str, version: Version) -> str:
     if not existing.strip():
         lines = [
             "# Canonical version: major.minor.patch.build",
-            "# Major is owner-managed; minor is AI-managed for features; patch is automatic for other source changes; build increments on every compilation.",
+            "# Major is owner-managed; minor is AI-managed for features; patch and build advance on each new build. Patch resets on a minor or major increase; build never resets.",
         ]
     canonical = {
         "versionMajor": str(version.major),
@@ -154,6 +154,8 @@ def render_properties(existing: str, version: Version) -> str:
             # file never sits at a fields-say-X, name-says-Y midpoint between this commit and the
             # post-publish versionCode record.
             out.append(f"versionName={version}")
+        elif key == "versionMinorLast":
+            out.append(f"{key}={version.minor}")
         elif key in alias_values:
             canonical_key = next(k for k, aliases in ALIASES.items() if key in aliases)
             if key == canonical_key:
@@ -255,11 +257,11 @@ def classify_next(
     source_version: Version | None,
     message: str,
 ) -> tuple[Version, str]:
-    if previous_source_sha == target_sha:
-        return Version(previous.major, previous.minor, previous.patch, previous.build + 1), "build"
+    """Allocate a new build; build never resets and patch resets only on a new version line."""
+    build = max(previous.build, source_version.build if source_version is not None else 0) + 1
 
     if source_version is not None and source_version.major > previous.major:
-        return Version(source_version.major, 0, 0, 1), "major"
+        return Version(source_version.major, 0, 0, build), "major"
     if source_version is not None and source_version.major < previous.major:
         source_version = None
 
@@ -268,22 +270,16 @@ def classify_next(
         and source_version.major == previous.major
         and source_version.minor > previous.minor
     ):
-        return Version(previous.major, source_version.minor, 0, 1), "minor"
+        return Version(previous.major, source_version.minor, 0, build), "minor"
 
-    if FEATURE_RE.search(message):
-        return Version(previous.major, previous.minor + 1, 0, 1), "minor"
+    if previous_source_sha != target_sha and FEATURE_RE.search(message):
+        return Version(previous.major, previous.minor + 1, 0, build), "minor"
 
-    # A hand-edited patch ahead of the recorded one is the new baseline, as a hand-edited
-    # major or minor is: the commit is its first build, not one more patch past the old state.
-    if (
-        source_version is not None
-        and source_version.major == previous.major
-        and source_version.minor == previous.minor
-        and source_version.patch > previous.patch
-    ):
-        return Version(previous.major, previous.minor, source_version.patch, 1), "patch"
-
-    return Version(previous.major, previous.minor, previous.patch + 1, 1), "patch"
+    # A manually advanced patch is a floor, not permission to reuse that number.
+    patch = previous.patch
+    if source_version is not None and (source_version.major, source_version.minor) == (previous.major, previous.minor):
+        patch = max(patch, source_version.patch)
+    return Version(previous.major, previous.minor, patch + 1, build), "patch"
 
 
 def write_github_file(path: str | None, values: dict[str, str]) -> None:
@@ -352,7 +348,13 @@ def apply_contract(
             ) or Version(0, 0, 0, 0)
 
         if state_version is not None:
-            previous = state_version
+            # Legacy state may lag the checked-in properties. Preserve its allocated
+            # line for bump classification, but never regress an observed build counter.
+            patch = max(state_version.patch, previous.patch) if (
+                state_version.major, state_version.minor
+            ) == (previous.major, previous.minor) else state_version.patch
+            previous = Version(state_version.major, state_version.minor, patch,
+                               max(state_version.build, previous.build))
         if not state_source:
             state_source = target_sha
 

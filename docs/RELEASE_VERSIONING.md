@@ -13,6 +13,11 @@ Projects that use four-part versions use:
 `MAJOR.MINOR.PATCH.BUILD`
 
 The first three components identify the patch line. BUILD identifies one exact CI build.
+The canonical allocator (`scripts/version_contract.py`) increments PATCH and BUILD for
+each newly allocated build, even when recompiling the same source commit. PATCH resets to
+zero when MINOR or MAJOR advances; BUILD never resets. A manually increased counter is
+a floor, not a reason to reuse an old number. Related artifacts from the same triggering
+event reuse one allocation, so the same build has one version across platforms.
 
 The reusable action:
 
@@ -21,8 +26,10 @@ The reusable action:
 derives the exact build version from a checked-in four-part baseline plus the supplied build number.
 It can return the derived version as outputs and optionally export it into the caller environment.
 
-A project should keep BUILD at `0` in source when BUILD is supplied by CI. A workflow run changes
-only BUILD.
+This action formats a version from a caller-supplied build identity; it is not the
+canonical counter allocator. Workflows allocating a new canonical build must use the version
+contract rather than assume the checked-in PATCH is the next build's patch.
+Persisted four-part counters are not reset to zero between releases.
 
 ## Patch-grouped GitHub Releases
 

@@ -127,7 +127,7 @@ def render_properties(existing: str, version: Version) -> str:
     if not existing.strip():
         lines = [
             "# Canonical version: major.minor.patch.build",
-            "# Major is owner-managed; minor is AI-managed for features; patch and build advance on each new build. Patch resets on a minor or major increase; build never resets.",
+            "# Major is owner-managed; minor is AI-managed for features; patch and build advance together. Patch resets on a minor or major advance; build never resets.",
         ]
     canonical = {
         "versionMajor": str(version.major),
@@ -279,29 +279,26 @@ def classify_next(
     source_version: Version | None,
     message: str,
 ) -> tuple[Version, str]:
-    """Allocate a new build; build never resets and patch resets only on a new version line."""
-    build = max(previous.build, source_version.build if source_version is not None else 0) + 1
-
-    if source_version is not None and source_version.major > previous.major:
-        return Version(source_version.major, 0, 0, build), "major"
-    if source_version is not None and source_version.major < previous.major:
-        source_version = None
-
-    if (
-        source_version is not None
-        and source_version.major == previous.major
-        and source_version.minor > previous.minor
-    ):
-        return Version(previous.major, source_version.minor, 0, build), "minor"
-
+    """Retain automatic feature classification, but share continuous counter allocation."""
+    source = source_version
+    floor = max(previous.build, source.build if source else 0)
+    if source is not None and source.major > previous.major:
+        return advance_continuous(previous, Version(source.major, 0, 0, floor))
+    if source is not None and (source.major, source.minor) > (previous.major, previous.minor):
+        return advance_continuous(previous, source)
     if previous_source_sha != target_sha and FEATURE_RE.search(message):
-        return Version(previous.major, previous.minor + 1, 0, build), "minor"
+        return advance_continuous(previous, Version(previous.major, previous.minor + 1, 0, floor))
+    return advance_continuous(previous, source)
 
-    # A manually advanced patch is a floor, not permission to reuse that number.
-    patch = previous.patch
-    if source_version is not None and (source_version.major, source_version.minor) == (previous.major, previous.minor):
-        patch = max(patch, source_version.patch)
-    return Version(previous.major, previous.minor, patch + 1, build), "patch"
+
+def advance_continuous(previous: Version, source: Version | None) -> tuple[Version, str]:
+    """One counter rule: patch and lifetime build advance for every new allocation."""
+    if source and (source.major, source.minor) > (previous.major, previous.minor):
+        return Version(source.major, source.minor, 0, max(previous.build, source.build) + 1), ("major" if source.major > previous.major else "minor")
+    patch = max(previous.patch, source.patch if source and
+                (source.major, source.minor) == (previous.major, previous.minor) else 0)
+    return Version(previous.major, previous.minor, patch + 1,
+                   max(previous.build, source.build if source else 0) + 1), "patch"
 
 
 def write_github_file(path: str | None, values: dict[str, str]) -> None:
@@ -363,6 +360,8 @@ def apply_contract(
 
         source_props = git_show(target_sha, "version.properties")
         source_version = version_from_properties(source_props)
+        _, source_values = parse_property_lines(source_props)
+        continuous = source_values.get("versionCounterPolicy") == "continuous"
 
         if previous is None:
             previous = source_version or version_from_text(
@@ -402,6 +401,13 @@ def apply_contract(
 
         if recorded is not None:
             version, bump = recorded, "reuse"
+        elif continuous:
+            if on_default_branch and state_source != target_sha and state_version is not None and subprocess.run(
+                ["git", "merge-base", "--is-ancestor", target_sha, state_source],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            ).returncode == 0:
+                raise RuntimeError("Superseded source: refusing to allocate a newer version to an older revision")
+            version, bump = advance_continuous(previous, source_version)
         else:
             version, bump = classify_next(
                 previous,
@@ -413,7 +419,9 @@ def apply_contract(
 
         # Fail early if this build may need an Android versionCode.
         try:
-            android_code = version.android_version_code
+            android_code = version.build if continuous else version.android_version_code
+            if continuous and not 1 <= android_code <= 2_100_000_000:
+                raise ValueError("Android versionCode exceeds supported range")
         except ValueError:
             android_code = -1
 
@@ -421,8 +429,12 @@ def apply_contract(
         # default-branch-only family never writes version state.
         if recorded is None and persist and persist_version_state:
             run("git", "switch", "--detach", branch_ref)
+            rendered = render_properties(persisted_props or source_props, version)
+            if continuous:
+                rendered = re.sub(r"(?m)^versionMinorLast=.*\n?", "", rendered)
+                rendered += f"versionMinorLast={version.minor}\n"
             Path("version.properties").write_text(
-                render_properties(persisted_props or source_props, version),
+                rendered,
                 encoding="utf-8",
             )
             Path(".version-state.json").write_text(

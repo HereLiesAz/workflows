@@ -187,4 +187,11 @@ against. Such a repository keeps its single version line, so it is listed in
 `SELF_VERSIONED_REPOSITORIES` (`scripts/sync_repository.py`) and the sync does not add the
 four-part keys to its version file. HereLiesAz/Conveyance is the first such profile.
 
-MCPserved automatic desktop packaging allocates a version once in its existing central start job; all matrix lanes consume that allocation. Explicit historical tag/manual version inputs remain reproduction paths rather than counter allocations. Native package version limits do not define the public four-part product version.
+### Explicit version-line policy
+
+All canonical allocations use continuous patch and lifetime build counters.
+A project may set `versionCounterPolicy=continuous` to retain explicit major/minor
+management (rather than automatic feature-commit classification) and use BUILD
+as its legacy Android code output. Ordinary Android publishers still resolve
+their code independently from Play and recorded versionCode. Existing persistence
+scope and shared-trigger reuse remain unchanged.

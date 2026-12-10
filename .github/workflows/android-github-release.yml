@@ -548,7 +548,7 @@ jobs:
       # Play term is skipped (recorded + 1). A Play query that fails fails the job.
       - name: Resolve next versionCode
         id: android_version
-        uses: HereLiesAz/workflows/.github/actions/android-version@4d2888767eeaf77573382206213b1f037986136f # main
+        uses: HereLiesAz/workflows/.github/actions/android-version@5e58a9ed339a84b1bf68745fe423b8ce0ec807ac # main
         with:
           mode: next
           version-file: ${{ fromJSON(inputs.purpose_profile_json).android_version_file || 'version.properties' }}
@@ -746,7 +746,7 @@ jobs:
         # Tag-triggered QuicLoc releases also consume a versionCode; record it
         # on main, where app/version.properties is the authoritative counter.
         if: ${{ env.ON_DEFAULT_BRANCH == 'true' || fromJSON(inputs.purpose_profile_json).external_versioning == true }}
-        uses: HereLiesAz/workflows/.github/actions/android-version@4d2888767eeaf77573382206213b1f037986136f # main
+        uses: HereLiesAz/workflows/.github/actions/android-version@5e58a9ed339a84b1bf68745fe423b8ce0ec807ac # main
         with:
           mode: record
           version-file: ${{ fromJSON(inputs.purpose_profile_json).android_version_file || 'version.properties' }}

@@ -153,6 +153,7 @@ test("central event commits original-repository logs before notifying and clears
     targetApi: async (repo, id) => { assert.equal(repo, origin); assert.equal(id, "123"); return targetApi; },
     downloadArchive: async outcome => {
       assert.ok(records.has(pending));
+      assert.equal(JSON.parse(Buffer.from(records.get(latest).content, "base64").toString()).logs_status, "pending");
       assert.equal(outcome.execution_repository, central);
       return new Response(new Uint8Array([80, 75, 3, 4]));
     },
@@ -161,6 +162,39 @@ test("central event commits original-repository logs before notifying and clears
   assert.equal(records.has(pending), false);
   assert.equal(JSON.parse(Buffer.from(records.get(latest).content, "base64").toString()).logs_status, "complete");
   assert.ok([...centralCalls, ...targetCalls].every(([path]) => !path.includes("/dispatches")));
+});
+
+test("HTTP delivery acknowledges durable metadata before log copy and records a sanitized retry failure", async () => {
+  const pending = "/repos/HereLiesAz/workflows/contents/outcomes/pending/42-2.json";
+  const latest = "/repos/HereLiesAz/workflows/contents/outcomes/latest/123/fixture-hash.json";
+  const records = new Map(), deferred = [];
+  const api = async (path, method, body) => {
+    if (path.includes("/outcomes/bindings/")) return encode(binding);
+    if (path === "/repos/HereLiesAz/demo") return targetRepo;
+    if (path.includes("/actions/runs/42/attempts/2")) return {...centralEvent.workflow_run, repository: centralRepo,
+      conclusion: "failure", created_at: "2026-01-01T00:00:00Z"};
+    if (method === "PUT") {
+      records.set(path, {encoding: "base64", content: body.content, sha: "record-sha"});
+      return {};
+    }
+    const file = records.get(path.split("?")[0]);
+    if (file) return file;
+    throw Error("GitHub (404)");
+  };
+  let rejectToken;
+  const token = new Promise((resolve, reject) => { rejectToken = reject; });
+  const recorded = await reportCompletedRun(centralEvent, api, consumers, {...options,
+    defer: p => deferred.push(p), targetApi: () => token, downloadArchive: () => assert.fail("no token")});
+  assert.equal(recorded, true);
+  assert.equal(deferred.length, 1);
+  const decode = path => JSON.parse(Buffer.from(records.get(path).content, "base64").toString());
+  assert.equal(decode(latest).conclusion, "failure");
+  assert.equal(decode(latest).logs_status, "pending");
+  assert.ok(records.has(pending));
+  rejectToken(Error("GitHub App token creation failed (422): sensitive detail"));
+  await Promise.all(deferred);
+  assert.deepEqual(decode(pending).last_failure, {stage: "mint_origin_token", http_status: 422, type: "operation_failed"});
+  assert.ok(!JSON.stringify(decode(pending)).includes("sensitive detail"));
 });
 
 test("storage ref never routes push, creation or deletion into Actions", () => {

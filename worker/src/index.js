@@ -448,10 +448,8 @@ async function routeWebhook(env, eventName, event, delivery, ctx) {
   let outcomeError = null;
   if (eventName === "workflow_run" && event.action === "completed") {
     try {
-      const reporting = reportCompletedRun(event,
-        (path, method, body) => githubApi(env, path, method, body), EVENT_CONSUMERS, outcomeOptions(env));
-      ctx?.waitUntil(reporting.catch(() => {}));
-      outcomeRecorded = await reporting;
+      outcomeRecorded = await reportCompletedRun(event,
+        (path, method, body) => githubApi(env, path, method, body), EVENT_CONSUMERS, outcomeOptions(env, ctx));
     } catch (error) {
       outcomeError = error;
       console.error("Workflow outcome delivery failed", error);
@@ -1017,9 +1015,10 @@ function requireDispatchToken(env) {
 /** Outcome writes use a single-repository App token; log downloads use only the
  * trusted controller's credential and never forward it across GitHub's redirect.
  */
-function outcomeOptions(env) {
+function outcomeOptions(env, ctx = null) {
   return {
     hash: sha256Hex, ownerId: OWNER_ID, appId: env.GH_APP_ID,
+    ...(ctx ? {defer: promise => ctx.waitUntil(promise)} : {}),
     async targetApi(repository, repositoryId) {
       const id = Number(repositoryId);
       if (!Number.isSafeInteger(id) || String(id) !== String(repositoryId)) throw Error("Invalid original repository ID");
@@ -1035,19 +1034,24 @@ function outcomeOptions(env) {
     async downloadArchive(outcome) {
       const token = await githubInstallationToken(env);
       const path = "/repos/" + CENTRAL_REPOSITORY + "/actions/runs/" + outcome.run_id + "/attempts/" + outcome.attempt + "/logs";
-      const response = await fetch("https://api.github.com" + path, {
+      let location = new URL("https://api.github.com" + path);
+      let response = await fetch(location, {
         redirect: "manual", headers: {Authorization: "Bearer " + token,
           Accept: "application/vnd.github+json", "X-GitHub-Api-Version": API_VERSION,
           "User-Agent": "HereLiesAz-workflows-cloudflare-gateway"},
       });
-      if (![301, 302, 303, 307, 308].includes(response.status)) return response;
-      const location = new URL(response.headers.get("location") || "invalid", "https://api.github.com");
-      if (location.protocol !== "https:" || location.username || location.password) throw Error("Invalid GitHub log archive redirect");
-      await response.body?.cancel();
-      // Deliberately omit Authorization, including on subsequent storage requests.
-      const archive = await fetch(location, {redirect: "error"});
-      if (!archive.ok) throw Error("GitHub archive storage unavailable (" + archive.status + ")");
-      return archive;
+      const redirect = status => [301, 302, 303, 307, 308].includes(status);
+      for (let hops = 0; redirect(response.status); hops++) {
+        if (hops >= 4) throw Error("Too many GitHub log archive redirects");
+        const next = response.headers.get("location");
+        if (!next) throw Error("Missing GitHub log archive redirect");
+        location = new URL(next, location);
+        if (location.protocol !== "https:" || location.username || location.password) throw Error("Invalid GitHub log archive redirect");
+        await response.body?.cancel().catch(() => {});
+        // The API credential is never forwarded, even if storage redirects again.
+        response = await fetch(location, {redirect: "manual"});
+      }
+      return response;
     },
   };
 }
@@ -1065,10 +1069,9 @@ async function receiveOutcomeCompletion(request, env, ctx) {
   const body = await readJsonBody(request);
   if (!/^[1-9][0-9]{0,19}$/.test(String(body.run_id)) ||
       !/^[1-9][0-9]{0,19}$/.test(String(body.attempt))) throw new HttpError(400, "Invalid run attempt");
-  const reporting = reportCentralAttempt(String(body.run_id), String(body.attempt),
-    (path, method, payload) => githubApi(env, path, method, payload), EVENT_CONSUMERS, outcomeOptions(env));
-  ctx?.waitUntil(reporting.catch(() => {}));
-  return json({ok: true, recorded: await reporting}, 202);
+  const recorded = await reportCentralAttempt(String(body.run_id), String(body.attempt),
+    (path, method, payload) => githubApi(env, path, method, payload), EVENT_CONSUMERS, outcomeOptions(env, ctx));
+  return json({ok: true, recorded}, 202);
 }
 
 async function githubApi(env, path, method = "GET", body = undefined, allowEmpty = false, scopedToken = null) {

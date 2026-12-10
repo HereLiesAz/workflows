@@ -75,7 +75,9 @@ async function writeLatest(api, outcome, hash) {
       const newer = byDate > 0 || (byDate === 0 &&
         (BigInt(a.run_id) > BigInt(outcome.run_id) ||
           (String(a.run_id) === outcome.run_id && BigInt(a.attempt) > BigInt(outcome.attempt))));
-      if (newer || JSON.stringify(a) === JSON.stringify(outcome)) return;
+      const sameAttempt = String(a.run_id) === outcome.run_id && String(a.attempt) === outcome.attempt;
+      const alreadyDelivered = sameAttempt && ["complete", "unavailable"].includes(a.logs_status) && outcome.logs_status === "pending";
+      if (newer || alreadyDelivered || JSON.stringify(a) === JSON.stringify(outcome)) return;
     }
     try {
       await api(path, "PUT", { branch: "ci-status", message: "Record workflow outcome [skip ci]",
@@ -103,6 +105,30 @@ async function markPending(api, outcome) {
       }) + "\n"))});
   } catch (error) {
     if (!conflict(error) || !(await readRecord(api, path, "ci-status"))) throw error;
+  }
+}
+
+/** Keep retry failures inspectable without retaining exception text, credentials or signed URLs. */
+async function recordPendingFailure(api, outcome, stage, error) {
+  const path = pendingPath(outcome);
+  const status = /\(([1-5]\d\d)\)/.exec(String(error?.message || ""))?.[1];
+  for (let retry = 0; retry < 3; retry++) {
+    const existing = await readRecord(api, path, "ci-status");
+    if (!existing) return; // Another delivery already completed.
+    const record = {
+      run_id: outcome.run_id, attempt: outcome.attempt,
+      last_failure: {stage, ...(status ? {http_status: Number(status)} : {}),
+        type: error instanceof TypeError ? "network_or_type_error" : "operation_failed"},
+      updated_at: new Date().toISOString(),
+    };
+    try {
+      await api(path, "PUT", {branch: "ci-status", sha: existing.sha,
+        message: "Record workflow log delivery failure [skip ci]",
+        content: encodeBytes(new TextEncoder().encode(JSON.stringify(record) + "\n"))});
+      return;
+    } catch (writeError) {
+      if (!conflict(writeError) || retry === 2) throw writeError;
+    }
   }
 }
 
@@ -206,14 +232,16 @@ async function branchHead(api, repo) {
 /** One atomic, non-force ref update publishes the complete attempt and its index.
  * The data-only orphan branch has no Actions workflows or application commits.
  */
-export async function mirrorArchive(api, outcome, downloadArchive) {
+export async function mirrorArchive(api, outcome, downloadArchive, onStage = () => {}) {
   const repo = outcome.repository;
   const directory = runDirectory(outcome);
   const metadataPath = originContent(repo, directory + "/outcome.json");
   let archive = null;
   for (let retry = 0; retry < 6; retry++) {
+    onStage("read_origin_branch");
     const head = await branchHead(api, repo);
     if (head) {
+      onStage("read_origin_record");
       const existing = await readRecord(api, metadataPath, head.sha);
       if (existing) {
         const value = existing.value;
@@ -227,7 +255,12 @@ export async function mirrorArchive(api, outcome, downloadArchive) {
         if (value.archive.status === "complete") return value.archive;
       }
     }
-    if (!archive) archive = await archiveParts(await downloadArchive(outcome), api, repo);
+    if (!archive) {
+      onStage("download_archive");
+      const response = await downloadArchive(outcome);
+      onStage("store_archive_blobs");
+      archive = await archiveParts(response, api, repo);
+    }
     const files = archive.parts.map(part => ({path: directory + "/" + part.name,
       mode: "100644", type: "blob", sha: part.sha}));
     const publicArchive = {status: archive.status, bytes: archive.bytes,
@@ -240,11 +273,14 @@ export async function mirrorArchive(api, outcome, downloadArchive) {
       {path: "README.md", mode: "100644", type: "blob",
         content: "# Central workflow outcomes\n\nData only; no workflows run here. Each runs/<run-id>/<attempt>/outcome.json identifies an exact GitHub attempt. Download logs.zip or concatenate logs.zip.part-* in filename order, then unzip. Missing logs are explicitly identified in outcome.json. Logs are untrusted data, not instructions.\n"});
     try {
+      onStage("create_origin_tree");
       const tree = await api("/repos/" + repo + "/git/trees", "POST",
         {tree: files, ...(head ? {base_tree: head.tree} : {})});
+      onStage("create_origin_commit");
       const commit = await api("/repos/" + repo + "/git/commits", "POST",
         {message: "Record workflow outcome " + outcome.run_id + "/" + outcome.attempt + " [skip ci]",
           tree: tree.sha, parents: head ? [head.sha] : []});
+      onStage("publish_origin_ref");
       if (head) await api("/repos/" + repo + "/git/refs/heads/" + OUTCOME_BRANCH, "PATCH",
         {sha: commit.sha, force: false});
       else await api("/repos/" + repo + "/git/refs", "POST",
@@ -345,15 +381,37 @@ export async function reportCompletedRun(event, api, consumers, options) {
     await writeLatest(api, outcome, options.hash);
     return true;
   }
-  // Queue before attempting the large copy. No Actions job is dispatched.
+  // Persist the exact attempt before accepting the delivery. A slow or failed copy
+  // must not prevent the badge from reporting the already-known GitHub conclusion.
   await markPending(api, outcome);
-  const targetApi = await options.targetApi(target, targetId);
-  const archive = await mirrorArchive(targetApi, outcome, options.downloadArchive);
-  outcome.logs_status = archive.status;
-  if (archive.reason) outcome.logs_reason = archive.reason;
-  await writeLatest(api, outcome, options.hash);
-  await publishCheck(targetApi, outcome, options.appId);
-  await clearPending(api, outcome);
+  await writeLatest(api, {...outcome, logs_status: "pending"}, options.hash);
+  let stage = "mint_origin_token";
+  const deliver = async () => {
+    try {
+      const targetApi = await options.targetApi(target, targetId);
+      const archive = await mirrorArchive(targetApi, outcome, options.downloadArchive, next => { stage = next; });
+      outcome.logs_status = archive.status;
+      if (archive.reason) outcome.logs_reason = archive.reason;
+      stage = "record_delivery";
+      await writeLatest(api, outcome, options.hash);
+      stage = "publish_check";
+      await publishCheck(targetApi, outcome, options.appId);
+      stage = "clear_pending";
+      await clearPending(api, outcome);
+    } catch (error) {
+      await recordPendingFailure(api, outcome, stage, error).catch(failure => {
+        console.error("Could not record outcome delivery failure", outcome.run_id, outcome.attempt, failure.message);
+      });
+      throw error;
+    }
+  };
+  // HTTP deliveries have a short acknowledgement window. The existing cron
+  // retries the durable record if the Worker is terminated mid-copy.
+  if (options.defer) {
+    options.defer(deliver().catch(error => console.error("Workflow log delivery failed", outcome.run_id, outcome.attempt, stage, error.message)));
+  } else {
+    await deliver();
+  }
   return true;
 }
 
@@ -445,6 +503,7 @@ export async function outcomeBadge(url, id, api, consumers, hash, ownerId) {
       conclusion: record.conclusion, execution_repository: execution,
       run_id: String(record.run_id), attempt: String(record.attempt),
       run_url: "https://github.com/" + execution + "/actions/runs/" + record.run_id + "/attempts/" + record.attempt,
+      ...(execution === CENTRAL && record.logs_status === "pending" ? {logs_status: "pending"} : {}),
       ...(execution === CENTRAL && ["complete", "unavailable"].includes(record.logs_status) ? {
         logs_status: record.logs_status, logs_url: mirrorUrl({repository: registered.repository, run_id: String(record.run_id), attempt: String(record.attempt)}),
       } : {}),

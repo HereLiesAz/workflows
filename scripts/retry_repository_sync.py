@@ -152,6 +152,7 @@ def main() -> int:
     parser.add_argument("--repository", required=True, help="owner/repository")
     parser.add_argument("--worker-url", default=os.environ.get("WORKER_URL", ""))
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--readmes-only", action="store_true", help="Repair only workflow report and landing-page README files")
     parser.add_argument("--json-output")
     args = parser.parse_args()
 
@@ -159,7 +160,8 @@ def main() -> int:
         core.CATALOG_PATH_OVERRIDES[path] = central_workflow
 
     gh = IdempotentGitHub(os.environ.get("GH_TOKEN", ""))
-    result = sync.sync_repository(gh, args.repository, args.worker_url, args.dry_run)
+    operation = sync.repair_workflow_readmes if args.readmes_only else sync.sync_repository
+    result = operation(gh, args.repository, args.worker_url, args.dry_run)
     output = json.dumps(result, indent=2, sort_keys=True)
     print(output)
     if args.json_output:

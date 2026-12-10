@@ -51,9 +51,9 @@ except ImportError:
 
 
 try:
-    from .workflow_outcomes import stage_readme
+    from .workflow_outcomes import stage_readme, controller_readme_commits, optional_readme, README_PATH, LEGACY_README_PATH
 except ImportError:
-    from workflow_outcomes import stage_readme
+    from workflow_outcomes import stage_readme, controller_readme_commits, optional_readme, README_PATH, LEGACY_README_PATH
 
 
 _base_compile_central = core.compile_central
@@ -964,6 +964,7 @@ def _commit_staged_target_files(
     repository: str,
     branch: str,
     staged: dict[str, tuple[str | None, str]],
+    *, expected_head: str | None = None,
 ) -> dict:
     """Commit all target-repository sync writes as one push.
 
@@ -998,6 +999,8 @@ def _commit_staged_target_files(
     head_sha = str(ref["object"].get("sha") or "")
     if not head_sha:
         raise RuntimeError(f"Could not resolve head SHA for {repository}:{branch}")
+    if expected_head is not None and head_sha != expected_head:
+        raise RuntimeError("Repository changed during README repair; retry from the current head")
 
     head_commit = gh.json("GET", f"/repos/{repository}/git/commits/{head_sha}")
     if not isinstance(head_commit, dict) or not isinstance(head_commit.get("tree"), dict):
@@ -1199,6 +1202,72 @@ def _refresh_event_consumers(gh, repository_id: int, attempts: int = 5) -> dict:
             last_error = exc
             time.sleep(attempt)
     raise RuntimeError(f"Could not update {event_consumers.MODULE_PATH}: {last_error}")
+
+
+def repair_workflow_readmes(gh, repository: str, worker_url: str, dry_run: bool = False):
+    """Repair only README files, independently of workflow admission or versioning.
+
+    Audit exact controller rollout commits. Restore a root README only if a
+    rollout actually changed it and no subsequent change would be overwritten.
+    """
+    info = gh.repo(repository)
+    repository_id = int(info["id"])
+    if info.get("private") or str(info.get("owner", {}).get("id")) != str(core.OWNER_ID):
+        raise RuntimeError(f"Refusing README repair outside the registered public owner: {repository}")
+    if repository_id == 1452456930 or repository.casefold() == core.CENTRAL_REPOSITORY.casefold():
+        raise RuntimeError(f"Self-managed repository is excluded: {repository}")
+    if info.get("archived"):
+        return {"repository": repository, "status": "archived", "changed": False, "paths": []}
+    manifest = core.load_manifest(gh, repository_id)
+    registered = manifest.get("repository") or {}
+    if str(registered.get("id")) != str(repository_id) or str(registered.get("full_name", "")).casefold() != repository.casefold():
+        raise RuntimeError(f"README repair requires a matching registered repository: {repository}")
+    branch = str(info["default_branch"])
+    branch_ref = urllib.parse.quote(branch, safe="")
+    head = gh.json("GET", f"/repos/{repository}/git/ref/heads/{branch_ref}")["object"]["sha"]
+    staged = {}
+    stage_readme(gh, repository, head, manifest, staged, worker_url)
+    if not set(staged).issubset({README_PATH, LEGACY_README_PATH}):
+        raise RuntimeError("README-only repair staged an unrelated path")
+
+    # Compare root README blob identities in every known rollout commit, not
+    # merely the current root file against an old snapshot containing later edits.
+    def root_readmes(commit_sha):
+        commit = gh.json("GET", f"/repos/{repository}/git/commits/{commit_sha}")
+        tree = gh.json("GET", f"/repos/{repository}/git/trees/{commit['tree']['sha']}")
+        if tree.get("truncated"):
+            raise RuntimeError("Root tree truncated; cannot audit README files")
+        return {item["path"]: item["sha"] for item in tree["tree"]
+                if item["type"] == "blob" and re.fullmatch(r"README(?:\.[^/]+)?", item["path"], re.I)}
+
+    current_root = root_readmes(head)
+    audit = []
+    for commit in controller_readme_commits(gh, repository, head):
+        parents = commit.get("parents") or []
+        if not parents:
+            continue
+        before_sha = parents[0]["sha"]
+        before, after = root_readmes(before_sha), root_readmes(commit["sha"])
+        for path in sorted(before.keys() | after.keys()):
+            if before.get(path) == after.get(path):
+                continue
+            if path in staged:
+                raise RuntimeError(f"Multiple rollout changes to {path}; manual history review required")
+            if current_root.get(path) == before.get(path):
+                audit.append({"path": path, "status": "already_restored", "commit": commit["sha"]})
+                continue
+            if current_root.get(path) != after.get(path):
+                raise RuntimeError(f"Later edits to {path}; refusing to overwrite them")
+            original, original_sha = optional_readme(gh, repository, path, before_sha)
+            if original_sha != before.get(path):
+                raise RuntimeError(f"Could not verify original README blob: {path}")
+            staged[path] = (original, "Restore original root README from rollout parent")
+            audit.append({"path": path, "status": "restore", "commit": commit["sha"]})
+    result = {"changed": False, "paths": []}
+    if not dry_run:
+        result = _commit_staged_target_files(gh, repository, branch, staged, expected_head=head)
+    return {"repository": repository, "status": "repaired", "root_readme_audit": audit,
+            "root_readmes_before": current_root, **result}
 
 
 def sync_repository(gh, repository: str, worker_url: str, dry_run: bool):

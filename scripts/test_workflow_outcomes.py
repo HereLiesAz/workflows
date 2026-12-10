@@ -6,6 +6,7 @@ import unittest
 from sync_repository_catalog import ApiError
 from workflow_outcomes import (
     BEGIN, END, binding_path, ledger_update, record_central_binding, render_readme,
+    stage_readme, legacy_readme_cleanup,
 )
 
 
@@ -45,6 +46,46 @@ class OutcomeTests(unittest.TestCase):
         self.assertNotIn("reuse.yml", result)
         self.assertIn("workflow=.github%2Fworkflows%2Fbuild.yml&view=run", result)
         self.assertEqual(result, render_readme(result, manifest, "https://example.test"))
+
+    def test_legacy_cleanup_preserves_exact_original_and_custom_text(self):
+        generated = "# Repository automation\n\n" + BEGIN + "\nmanaged\n" + END + "\n"
+        self.assertIsNone(legacy_readme_cleanup(generated, None, True))
+        self.assertEqual(legacy_readme_cleanup(generated, "# Repository automation", True),
+                         "# Repository automation")
+        self.assertEqual(legacy_readme_cleanup(generated, None, False), "# Repository automation\n\n\n")
+        original = "# Real documentation\n\nKeep whitespace.  "
+        self.assertEqual(legacy_readme_cleanup(original + "\n\n" + BEGIN + "\nmanaged\n" + END + "\n",
+                                              original, True), original)
+        self.assertEqual(legacy_readme_cleanup(generated + "\nUser's addition\n", None, True),
+                         "\n\nUser's addition\n")
+        with self.assertRaises(ValueError):
+            legacy_readme_cleanup(BEGIN + "\n", None, False)
+
+    def test_stage_report_uses_nested_path_and_removes_only_proven_override(self):
+        manifest = {"repository": {"id": 123}, "workflows": {}}
+        generated = "# Repository automation\n\n" + BEGIN + "\nmanaged\n" + END + "\n"
+
+        class ReadmeFixture:
+            def get_file(self, repo, path, ref):
+                if path == "README.md":
+                    raise AssertionError("Root README must not be read or staged by normal sync")
+                if path == ".github/README.md" and ref in ("head", "introduced"):
+                    return generated, "fixture"
+                if path == ".github/workflows/README.md" and ref == "head":
+                    return "# Existing workflows guide\n", "fixture"
+                raise ApiError("GET fixture -> 404: missing")
+
+            def json(self, method, path):
+                if method != "GET" or "/commits?" not in path:
+                    raise AssertionError(path)
+                return [{"sha": "introduced", "parents": [{"sha": "before"}],
+                         "commit": {"message": "Centralize workflow bindings and version state [skip ci]"}}]
+
+        staged = {}
+        stage_readme(ReadmeFixture(), "HereLiesAz/example", "head", manifest, staged)
+        self.assertEqual(set(staged), {".github/workflows/README.md", ".github/README.md"})
+        self.assertTrue(staged[".github/workflows/README.md"][0].startswith("# Existing workflows guide\n"))
+        self.assertIsNone(staged[".github/README.md"][0])
 
     def test_latest_does_not_regress_and_receipt_is_immutable(self):
         gh = FakeGitHub()

@@ -34,7 +34,7 @@ Runtime results are reported back to the target SHA using **commit statuses**, m
 ## Repository workflow outcomes
 
 Repository synchronization maintains an outcome-badge section in each registered repository's
-`.github/README.md`. It preserves any existing content outside the managed markers.
+`.github/workflows/README.md`. It preserves existing content outside the managed markers and never creates a competing landing-page README.
 A badge represents the latest completed real run, not a hand-off tracker. See
 [workflow outcomes and repository-local logs](docs/WORKFLOW_OUTCOMES.md). Central log archives live on the original repository’s data-only `workflow-outcomes` branch. The existing Worker writes them directly without starting another Actions job.
 

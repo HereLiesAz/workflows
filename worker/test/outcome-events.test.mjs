@@ -59,7 +59,7 @@ test("local run writes metadata without a new Actions run or log download", asyn
 });
 
 test("archives preserve every byte in order and reject oversized downloads without a partial result", async () => {
-  const bytes = new Uint8Array([0, 1, 255, 3, 4, 5, 6]);
+  const bytes = new Uint8Array([80, 75, 3, 4, 0, 255, 6]);
   const blobs = [];
   const api = async (path, method, body) => {
     assert.equal(path, "/repos/HereLiesAz/demo/git/blobs");
@@ -76,6 +76,7 @@ test("archives preserve every byte in order and reject oversized downloads witho
   assert.equal(overflow.status, "unavailable");
   assert.equal(overflow.reason, "archive_size_limit");
   assert.deepEqual(overflow.parts, []);
+  await assert.rejects(archiveParts(new Response("not a zip"), api, origin, 3, 20), /other than a ZIP/);
 });
 
 test("first mirror creates a data-only orphan ref and atomically commits exact attempt", async () => {
@@ -102,6 +103,64 @@ test("first mirror creates a data-only orphan ref and atomically commits exact a
   assert.match(commit.message, /\[skip ci\]/);
   assert.deepEqual(calls.at(-1)[2], {ref: "refs/heads/workflow-outcomes", sha: "d".repeat(40)});
   assert.ok(calls.every(([path]) => !path.includes("/dispatches")));
+});
+
+
+test("central event commits original-repository logs before notifying and clears its pending record", async () => {
+  const centralCalls = [], targetCalls = [], records = new Map();
+  const attemptPath = "/repos/HereLiesAz/workflows/actions/runs/42/attempts/2";
+  const pending = "/repos/HereLiesAz/workflows/contents/outcomes/pending/42-2.json";
+  const latest = "/repos/HereLiesAz/workflows/contents/outcomes/latest/123/fixture-hash.json";
+  const api = async (path, method, body) => {
+    centralCalls.push([path, method, body]);
+    if (path.includes("/outcomes/bindings/")) return encode(binding);
+    if (path === "/repos/HereLiesAz/demo") return targetRepo;
+    if (path === attemptPath) return {...centralEvent.workflow_run, repository: centralRepo,
+      conclusion: "cancelled", created_at: "2026-01-01T00:00:00Z"};
+    if (method === "PUT") {
+      assert.ok([pending, latest].includes(path));
+      records.set(path, {encoding: "base64", content: body.content, sha: "record-sha"});
+      return {};
+    }
+    if (method === "DELETE") {
+      assert.equal(path, pending);
+      records.delete(path);
+      return {};
+    }
+    const file = records.get(path.split("?")[0]);
+    if (file) return file;
+    throw Error("GitHub (404)");
+  };
+  const targetApi = async (path, method, body) => {
+    targetCalls.push([path, method, body]);
+    assert.ok(path.startsWith("/repos/HereLiesAz/demo/"));
+    if (path.includes("/git/ref/heads/")) throw Error("GitHub (404)");
+    if (path.endsWith("/git/blobs")) return {sha: "b".repeat(40)};
+    if (path.endsWith("/git/trees")) return {sha: "c".repeat(40)};
+    if (path.endsWith("/git/commits")) return {sha: "d".repeat(40)};
+    if (path.endsWith("/git/refs")) return {};
+    if (path.includes("/commits/") && path.includes("/check-runs?")) return {check_runs: []};
+    if (path.endsWith("/check-runs")) {
+      assert.ok(targetCalls.some(([p, m]) => p.endsWith("/git/refs") && m === "POST"));
+      assert.equal(body.head_sha, "a".repeat(40));
+      assert.equal(body.conclusion, "cancelled");
+      assert.equal(body.details_url, "https://github.com/HereLiesAz/demo/tree/workflow-outcomes/runs/42/2");
+      return {};
+    }
+    assert.fail(path);
+  };
+  const result = await reportCompletedRun(centralEvent, api, consumers, {...options,
+    targetApi: async (repo, id) => { assert.equal(repo, origin); assert.equal(id, "123"); return targetApi; },
+    downloadArchive: async outcome => {
+      assert.ok(records.has(pending));
+      assert.equal(outcome.execution_repository, central);
+      return new Response(new Uint8Array([80, 75, 3, 4]));
+    },
+  });
+  assert.equal(result, true);
+  assert.equal(records.has(pending), false);
+  assert.equal(JSON.parse(Buffer.from(records.get(latest).content, "base64").toString()).logs_status, "complete");
+  assert.ok([...centralCalls, ...targetCalls].every(([path]) => !path.includes("/dispatches")));
 });
 
 test("storage ref never routes push, creation or deletion into Actions", () => {

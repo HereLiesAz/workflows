@@ -134,6 +134,7 @@ export async function archiveParts(response, api, repository, partBytes = PART_B
   const reader = response.body.getReader();
   const buffer = new Uint8Array(partBytes);
   let used = 0, total = 0;
+  const signature = [];
   const blobs = [];
   async function flush() {
     if (!used) return;
@@ -149,6 +150,11 @@ export async function archiveParts(response, api, repository, partBytes = PART_B
       const {done, value} = await reader.read();
       if (done) break;
       total += value.byteLength;
+      for (let i = 0; i < value.byteLength && signature.length < 4; i++) signature.push(value[i]);
+      if (signature.length === 4 && !(signature[0] === 80 && signature[1] === 75 &&
+          ((signature[2] === 3 && signature[3] === 4) || (signature[2] === 5 && signature[3] === 6)))) {
+        throw Error("GitHub returned something other than a ZIP log archive");
+      }
       if (total > maxBytes) {
         await reader.cancel();
         return {status: "unavailable", reason: "archive_size_limit", bytes: 0, parts: []};
@@ -161,6 +167,7 @@ export async function archiveParts(response, api, repository, partBytes = PART_B
         if (used === partBytes) await flush();
       }
     }
+    if (total && signature.length < 4) throw Error("Incomplete ZIP log archive header");
     await flush();
   } catch (error) {
     await reader.cancel().catch(() => {});
@@ -308,7 +315,8 @@ export async function reportCompletedRun(event, api, consumers, options) {
   const exact = await api("/repos/" + (central ? CENTRAL : target) + "/actions/runs/" + runId + "/attempts/" + attempt);
   if (String(exact.id) !== runId || String(exact.run_attempt) !== attempt ||
       exact.status !== "completed" || workflowPath(exact.path) !== path ||
-      String(exact.repository?.id) !== String(repo.id) ||
+      String(exact.repository?.id) !== String(repo.id) || exact.repository?.private !== false ||
+      String(exact.repository?.owner?.id) !== String(options.ownerId) ||
       !STATES.has(exact.conclusion) || ["unknown", "unavailable"].includes(exact.conclusion) ||
       !Number.isFinite(Date.parse(exact.created_at))) throw Error("Unverified completed workflow attempt");
   const sameHead = String(exact.head_repository?.id) === targetId;
@@ -368,7 +376,11 @@ export async function retryPendingOutcomes(api, consumers, options) {
   try { files = await api(centralContent("outcomes/pending") + "?ref=ci-status"); }
   catch (error) { if (missing(error)) return; throw error; }
   if (!Array.isArray(files)) throw Error("Invalid pending outcome directory");
-  for (const file of files.filter(item => item.type === "file" && /^[1-9]\d*-[1-9]\d*\.json$/.test(item.name)).slice(0, 3)) {
+  const pending = files.filter(item => item.type === "file" && /^[1-9]\d*-[1-9]\d*\.json$/.test(item.name));
+  if (!pending.length) return;
+  // Rotate the bounded sweep so a permanently failing earlier copy cannot starve later ones.
+  const start = Math.floor(Date.now() / 3600000) % pending.length;
+  for (const file of Array.from({length: Math.min(3, pending.length)}, (_, i) => pending[(start + i) % pending.length])) {
     const [runId, attempt] = file.name.slice(0, -5).split("-");
     try { await reportCentralAttempt(runId, attempt, api, consumers, options); }
     catch (error) { console.error("Pending workflow outcome retry failed", runId, attempt, error.message); }

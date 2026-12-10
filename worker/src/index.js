@@ -1017,8 +1017,10 @@ function outcomeOptions(env) {
   return {
     hash: sha256Hex, ownerId: OWNER_ID, appId: env.GH_APP_ID,
     async targetApi(repository, repositoryId) {
+      const id = Number(repositoryId);
+      if (!Number.isSafeInteger(id) || String(id) !== String(repositoryId)) throw Error("Invalid original repository ID");
       const minted = await mintInstallationToken(env, {
-        repository_ids: [Number(repositoryId)], permissions: {contents: "write", checks: "write"},
+        repository_ids: [id], permissions: {contents: "write", checks: "write"},
       });
       const prefix = "/repos/" + repository + "/";
       return (path, method, body) => {

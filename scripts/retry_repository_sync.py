@@ -159,7 +159,8 @@ def main() -> int:
     for path, central_workflow in REPOSITORY_CATALOG_OVERRIDES.get(args.repository.casefold(), {}).items():
         core.CATALOG_PATH_OVERRIDES[path] = central_workflow
 
-    gh = IdempotentGitHub(os.environ.get("GH_TOKEN", ""))
+    # README-only repair reads the authoritative registry, not a sync shard branch.
+    gh = (core.GitHub if args.readmes_only else IdempotentGitHub)(os.environ.get("GH_TOKEN", ""))
     operation = sync.repair_workflow_readmes if args.readmes_only else sync.sync_repository
     result = operation(gh, args.repository, args.worker_url, args.dry_run)
     output = json.dumps(result, indent=2, sort_keys=True)

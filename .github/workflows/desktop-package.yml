@@ -302,7 +302,9 @@ jobs:
 
   release:
     needs: [central_check_start, package]
-    if: ${{ always() && needs.central_check_start.result == 'success' && needs.package.result == 'success' && fromJSON(inputs.purpose_profile_json).release_mode != 'none' }}
+    # Canonical MCPserved releases are immutable/versioned. A failed platform
+    # cannot block the other platforms' verified packages, but remains a CI failure.
+    if: ${{ always() && needs.central_check_start.result == 'success' && fromJSON(inputs.purpose_profile_json).release_mode != 'none' && (needs.package.result == 'success' || (needs.package.result == 'failure' && fromJSON(inputs.purpose_profile_json).release_mode == 'mcpserved' && needs.central_check_start.outputs.mcpserved_version != '' && inputs.target_event_name == 'push' && inputs.target_ref_type == 'branch' && inputs.target_ref_name == 'main')) }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -531,6 +533,7 @@ jobs:
           TAG: ${{ steps.target.outputs.tag }}
           STANDALONE: ${{ steps.target.outputs.standalone }}
           MCPSERVED_CANONICAL_VERSION: ${{ needs.central_check_start.outputs.mcpserved_version }}
+          PACKAGE_RESULT: ${{ needs.package.result }}
           PRERELEASE: ${{ steps.target.outputs.prerelease }}
         run: |
           set -euo pipefail
@@ -538,9 +541,16 @@ jobs:
           [ ${#files[@]} -gt 0 ] || { echo "::error::No desktop packages were downloaded" >&2; exit 1; }
           mode="$(jq -r '.release_mode' <<<"$PROFILE_JSON")"
           if [ "$mode" = "mcpserved" ]; then
-            [ "${#files[@]}" -eq 4 ] || { echo "::error::Expected four MCPserved installers"; exit 1; }
+            partial=false
+            if [ -n "$MCPSERVED_CANONICAL_VERSION" ] && [ "$TARGET_REF_NAME" = main ] && [ "$PACKAGE_RESULT" = failure ]; then
+              partial=true
+            fi
+            if [ "$partial" = false ]; then
+              [ "${#files[@]}" -eq 4 ] || { echo "::error::Expected four MCPserved installers"; exit 1; }
+            fi
             version=""
             for file in "${files[@]}"; do
+              [ -s "$file" ] || { echo "::error::Empty installer"; exit 1; }
               name="${file##*/}"
               [[ "$name" =~ ^MCPserved-([0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?)-(linux\.(deb|rpm)|macos\.dmg|windows\.msi)$ ]] || {
                 echo "::error::Unexpected MCPserved asset: $name"; exit 1;
@@ -553,8 +563,25 @@ jobs:
               for file in "${files[@]}"; do
                 if [ "${file##*/}" = "MCPserved-$version-$suffix" ]; then matches=$((matches + 1)); fi
               done
-              [ "$matches" -eq 1 ] || { echo "::error::Missing or duplicate $suffix"; exit 1; }
+              [ "$matches" -le 1 ] || { echo "::error::Duplicate $suffix"; exit 1; }
+              if [ "$partial" = false ]; then
+                [ "$matches" -eq 1 ] || { echo "::error::Missing $suffix"; exit 1; }
+              elif [ "$matches" -eq 0 ]; then
+                echo "::warning::No verified $suffix installer for $version"
+              fi
             done
+            # Linux uploads DEB and RPM as one artifact only after both tests pass.
+            # Reject an incomplete Linux pair, even when another platform fails.
+            if [ "$partial" = true ]; then
+              deb=0; rpm=0
+              for file in "${files[@]}"; do
+                case "${file##*/}" in
+                  "MCPserved-$version-linux.deb") deb=1 ;;
+                  "MCPserved-$version-linux.rpm") rpm=1 ;;
+                esac
+              done
+              [ "$deb" = "$rpm" ] || { echo "::error::Incomplete Linux installer pair"; exit 1; }
+            fi
             if [ -n "$MCPSERVED_CANONICAL_VERSION" ] && [ "$TARGET_REF_NAME" = main ]; then
               [ "$version" = "$MCPSERVED_CANONICAL_VERSION" ] || { echo "::error::Asset version disagrees with canonical allocation"; exit 1; }
               # The shared patch publisher below retains exact tags and historical releases.

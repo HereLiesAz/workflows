@@ -365,9 +365,13 @@ def apply_contract(
 
         if state_version is not None:
             if continuous and previous is not None:
-                # A reviewed migration baseline can advance stale recorded state; never lower the lifetime counter.
-                baseline = max(previous, state_version)
-                previous = Version(baseline.major, baseline.minor, baseline.patch, max(previous.build, state_version.build))
+                # The recorded line is the last allocation, not the newly edited source minor.
+                # Retain a higher build floor without swallowing the pending minor reset.
+                patch = max(previous.patch, state_version.patch) if (
+                    previous.major, previous.minor
+                ) == (state_version.major, state_version.minor) else state_version.patch
+                previous = Version(state_version.major, state_version.minor, patch,
+                                   max(previous.build, state_version.build))
             else:
                 previous = state_version
         if not state_source:
@@ -394,7 +398,7 @@ def apply_contract(
         # Fail early if this build may need an Android versionCode.
         try:
             android_code = version.build if continuous else version.android_version_code
-            if not 1 <= android_code <= 2_100_000_000:
+            if continuous and not 1 <= android_code <= 2_100_000_000:
                 raise ValueError("Android versionCode exceeds supported range")
         except ValueError:
             android_code = -1

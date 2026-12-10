@@ -105,6 +105,8 @@ concurrency:
 jobs:
   central_check_start:
     runs-on: ubuntu-latest
+    outputs:
+      mcpserved_version: ${{ steps.mcpserved-version.outputs.version }}
     steps:
       - name: Validate immutable target identity
         env:
@@ -118,6 +120,38 @@ jobs:
           DETAILS_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         shell: bash
         run: "set -euo pipefail\npayload=\"$(jq -n --arg state \"pending\" --arg context \"$STATUS_CONTEXT\" --arg description \"Running from HereLiesAz/workflows.\" --arg target_url \"$DETAILS_URL\" '{state:$state,context:$context,description:$description,target_url:$target_url}')\"\ngh api --method POST \"repos/${TARGET_REPOSITORY}/statuses/${TARGET_CHECK_SHA}\" --input - <<<\"$payload\""
+
+      - name: Checkout MCPserved version source
+        if: ${{ fromJSON(inputs.purpose_profile_json).version_mode == 'mcpserved' && inputs.target_ref_type == 'branch' }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ inputs.target_repository }}
+          ref: ${{ inputs.target_sha }}
+          token: ${{ secrets.GH_TOKEN }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check for continuous version policy
+        id: continuous
+        if: ${{ fromJSON(inputs.purpose_profile_json).version_mode == 'mcpserved' && inputs.target_ref_type == 'branch' }}
+        shell: bash
+        run: |
+          if grep -qx 'versionCounterPolicy=continuous' version.properties; then
+            echo 'enabled=true' >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Allocate shared MCPserved version
+        id: mcpserved-version
+        if: ${{ steps.continuous.outputs.enabled == 'true' }}
+        uses: HereLiesAz/workflows/.github/actions/version-contract@547bbb3dba50a8f794234efd859df2f29f2dd83b
+        with:
+          target_repository: ${{ inputs.target_repository }}
+          target_sha: ${{ inputs.target_sha }}
+          target_ref_name: ${{ inputs.target_ref_name }}
+          target_ref_type: ${{ inputs.target_ref_type }}
+          trigger_id: ${{ inputs.target_sha }}
+          default_branch_only: "true"
+          token: ${{ secrets.GH_TOKEN }}
 
       - name: Mint target check token
         id: target-check-token
@@ -151,6 +185,7 @@ jobs:
     env:
       PROFILE_JSON: ${{ inputs.purpose_profile_json }}
       TARGET_INPUTS_JSON: ${{ inputs.target_inputs_json }}
+      MCPSERVED_CANONICAL_VERSION: ${{ needs.central_check_start.outputs.mcpserved_version }}
       TARGET_REF_TYPE: ${{ inputs.target_ref_type }}
       TARGET_REF_NAME: ${{ inputs.target_ref_name }}
     steps:
@@ -188,7 +223,9 @@ jobs:
               version="$(jq -r '.fixed_version // empty' <<<"$PROFILE_JSON")"
               ;;
             mcpserved)
-              if [ "$TARGET_REF_TYPE" = "tag" ] && [[ "$TARGET_REF_NAME" == desktop-v* ]]; then
+              if [ -n "$MCPSERVED_CANONICAL_VERSION" ]; then
+                version="$MCPSERVED_CANONICAL_VERSION"
+              elif [ "$TARGET_REF_TYPE" = "tag" ] && [[ "$TARGET_REF_NAME" == desktop-v* ]]; then
                 version="${TARGET_REF_NAME#desktop-v}"
               else
                 requested="$(jq -r '.version // empty' <<<"$TARGET_INPUTS_JSON")"
@@ -517,6 +554,7 @@ jobs:
           TARGET_REPOSITORY_NAME: ${{ inputs.target_repository_name }}
           TAG: ${{ steps.target.outputs.tag }}
           STANDALONE: ${{ steps.target.outputs.standalone }}
+          MCPSERVED_CANONICAL_VERSION: ${{ needs.central_check_start.outputs.mcpserved_version }}
           PRERELEASE: ${{ steps.target.outputs.prerelease }}
         run: |
           set -euo pipefail
@@ -541,6 +579,11 @@ jobs:
               done
               [ "$matches" -eq 1 ] || { echo "::error::Missing or duplicate $suffix"; exit 1; }
             done
+            if [ -n "$MCPSERVED_CANONICAL_VERSION" ] && [ "$TARGET_REF_NAME" = main ]; then
+              [ "$version" = "$MCPSERVED_CANONICAL_VERSION" ] || { echo "::error::Asset version disagrees with canonical allocation"; exit 1; }
+              # The shared patch publisher below retains exact tags and historical releases.
+              exit 0
+            fi
             if [ "$TARGET_REF_NAME" = main ]; then
               current="$(gh api "repos/$TARGET_REPOSITORY/git/ref/heads/main" --jq '.object.sha')"
               if [ "$current" != "$TARGET_SHA" ]; then
@@ -572,6 +615,21 @@ jobs:
               fi
             done < <(gh release view "$TAG" --repo "$TARGET_REPOSITORY" --json assets --jq '.assets[].name')
           fi
+
+      - name: Publish versioned MCPserved installers
+        if: ${{ steps.target.outputs.should == 'true' && fromJSON(inputs.purpose_profile_json).release_mode == 'mcpserved' && needs.central_check_start.outputs.mcpserved_version != '' && inputs.target_ref_name == 'main' }}
+        uses: HereLiesAz/workflows/.github/actions/patch-grouped-release@547bbb3dba50a8f794234efd859df2f29f2dd83b
+        with:
+          github-token: ${{ secrets.GH_TOKEN }}
+          target-repository: ${{ inputs.target_repository }}
+          target-sha: ${{ inputs.target_sha }}
+          build-version: ${{ needs.central_check_start.outputs.mcpserved_version }}
+          assets: "artifacts/**/*"
+          title-prefix: MCPserved
+          asset-name-mode: require-version
+          prerelease: "true"
+          make-latest: "false"
+          migrate-legacy-build-releases: "false"
 
   central_check_finish:
     if: ${{ always() }}

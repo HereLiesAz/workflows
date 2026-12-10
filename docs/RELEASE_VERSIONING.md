@@ -186,3 +186,5 @@ macOS; `setup_android`/`android_packages` install the Android SDK packages the b
 against. Such a repository keeps its single version line, so it is listed in
 `SELF_VERSIONED_REPOSITORIES` (`scripts/sync_repository.py`) and the sync does not add the
 four-part keys to its version file. HereLiesAz/Conveyance is the first such profile.
+
+MCPserved automatic desktop packaging allocates a version once in its existing central start job; all matrix lanes consume that allocation. Explicit historical tag/manual version inputs remain reproduction paths rather than counter allocations. Native package version limits do not define the public four-part product version.

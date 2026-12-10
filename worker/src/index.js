@@ -200,7 +200,11 @@ export default {
 
   async scheduled(controller, env, ctx) {
     ctx.waitUntil(sweepRemoteRuns(env).catch((error) => console.error("remote-run sweep failed", error)));
-    ctx.waitUntil(retryPendingOutcomes((path, method, body) => githubApi(env, path, method, body), EVENT_CONSUMERS, outcomeOptions(env)).catch(error => console.error("outcome retry sweep failed", error)));
+    // A deployment without GitHub App credentials cannot mirror outcomes. Keep the
+    // remote-run sweep independent and avoid a guaranteed failed API request.
+    if (env.GH_APP_ID && env.GH_PRIVATE_KEY) {
+      ctx.waitUntil(retryPendingOutcomes((path, method, body) => githubApi(env, path, method, body), EVENT_CONSUMERS, outcomeOptions(env)).catch(error => console.error("outcome retry sweep failed", error)));
+    }
   },
 };
 

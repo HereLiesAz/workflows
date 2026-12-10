@@ -47,9 +47,13 @@ def git_auth_env() -> dict[str, str]:
     basic = base64.b64encode(f"x-access-token:{os.environ['GH_TOKEN']}".encode()).decode()
     return {
         **os.environ,
-        "GIT_CONFIG_COUNT": "1",
+        # An empty extraHeader resets headers inherited from checkout's config.
+        # Otherwise Git sends two Authorization headers and GitHub rejects both.
+        "GIT_CONFIG_COUNT": "2",
         "GIT_CONFIG_KEY_0": "http.https://github.com/.extraheader",
-        "GIT_CONFIG_VALUE_0": f"AUTHORIZATION: basic {basic}",
+        "GIT_CONFIG_VALUE_0": "",
+        "GIT_CONFIG_KEY_1": "http.https://github.com/.extraheader",
+        "GIT_CONFIG_VALUE_1": f"AUTHORIZATION: basic {basic}",
     }
 
 

@@ -34,6 +34,27 @@ class TokenNotOnDiskTest(unittest.TestCase):
         self.assertIn('"fetch", "--force", "--tags", "origin", env=git_auth_env()', text)
         self.assertEqual(text.count('["git", "push", "origin", ref],\n        env=git_auth_env(),'), 2)
 
+    def test_inherited_checkout_header_is_reset_without_modifying_config(self):
+        os.environ["GH_TOKEN"] = TOKEN
+        with tempfile.TemporaryDirectory() as raw:
+            subprocess.run(["git", "init", "-q", raw], check=True)
+            key = "http.https://github.com/.extraheader"
+            subprocess.run(["git", "-C", raw, "config", "--add", key,
+                            "AUTHORIZATION: basic old_checkout_header"], check=True)
+            config = Path(raw) / ".git/config"
+            original = config.read_bytes()
+            values = subprocess.run(["git", "-C", raw, "config", "--get-all", key],
+                                    env=load_auth_env()(), text=True,
+                                    stdout=subprocess.PIPE, check=True).stdout.splitlines()
+            # Git's documented empty-value reset clears the previous header list.
+            reset = values.index("")
+            self.assertIn("AUTHORIZATION: basic old_checkout_header", values[:reset])
+            self.assertEqual(values[reset + 1:], [
+                "AUTHORIZATION: basic " + base64.b64encode(
+                    f"x-access-token:{TOKEN}".encode()).decode()
+            ])
+            self.assertEqual(config.read_bytes(), original)
+
     def test_header_reaches_git_but_never_the_repository_config(self):
         os.environ["GH_TOKEN"] = TOKEN
         env = load_auth_env()()

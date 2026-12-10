@@ -182,7 +182,7 @@ jobs:
       # _PATCH / _BUILD land in the environment for prepare_command.
       - name: Resolve canonical version
         if: ${{ fromJSON(inputs.purpose_profile_json).version_contract == true }}
-        uses: HereLiesAz/workflows/.github/actions/version-contract@4d90e979513a663302f0696a759e9461ef280699 # main
+        uses: HereLiesAz/workflows/.github/actions/version-contract@ce4ab5dcbe24754160f61558f85095e3f5d1093c # main
         with:
           target_repository: ${{ inputs.target_repository }}
           target_sha: ${{ inputs.target_sha }}

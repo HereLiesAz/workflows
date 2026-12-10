@@ -2,9 +2,10 @@ name: Android version
 description: >-
   The one versioning rule for every Android release. versionCode is one more than the highest of
   the code recorded in the repository and every code Google Play has ever accepted for the package
-  (all tracks, all statuses, drafts included). versionName keeps the hand-managed major.minor.patch
-  from version.properties and raises only its last field by one. Nothing else is added, multiplied
-  or derived. `record` writes the published pair back to the repository's default branch.
+  (all tracks, all statuses, drafts included). For externally managed versionName, patch and build
+  advance together; patch resets when the version line advances and build never resets.
+  Ordinary publishers use their separately allocated canonical versionName.
+  `record` writes the published pair back to the repository's default branch.
 inputs:
   mode:
     description: "`next` computes the next pair; `record` writes a published pair back."

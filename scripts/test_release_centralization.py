@@ -762,20 +762,19 @@ _desktop_steps = _desktop_doc["jobs"]["package"]["steps"]
 _desktop_resolve = next(s["run"] for s in _desktop_steps if s.get("name") == "Resolve desktop package version")
 with _tempfile.TemporaryDirectory(prefix="mcpserved-version-") as _tmp:
     _root = Path(_tmp)
-    # A checked-in baseline may be reused by successive central packaging runs.
-    # Fix the run number explicitly; never inherit the validator's own run number.
-    for _baseline, _run_number, _expected in [
-        ("versionMajor=0\nversionMinor=9\nversionPatch=7\nversionMinorLast=8\nversionBuild=1\n", "11", "0.9.0.13"),
-        ("versionMajor=0\nversionMinor=9\nversionPatch=7\nversionMinorLast=8\nversionBuild=1\n", "12", "0.9.0.14"),
-        ("versionMajor=0\nversionMinor=9\nversionPatch=3\nversionMinorLast=9\nversionBuild=41\n", "11", "0.9.4.53"),
-        ("versionMajor=2\nversionMinor=1\nversionPatch=0\nversionMinorLast=1\nversionBuild=8\n", "11", "2.1.1.20"),
-    ]:
-        (_root / "version.properties").write_text(_baseline, encoding="utf-8")
+    # All OS lanes consume the single allocation from the existing start job.
+    _allocator = next(s for s in _desktop_doc["jobs"]["central_check_start"]["steps"] if s.get("name") == "Allocate shared MCPserved version")
+    assert "/.github/actions/version-contract@" in _allocator["uses"]
+    assert _allocator["with"]["trigger_id"] == expression("inputs.target_event_name == 'push' && inputs.target_ref_name == 'main' && inputs.target_sha || inputs.target_run_id")
+    for _allocated in ("0.9.1.13", "0.9.2.14", "0.10.0.15", "0.10.1.16", "2.1.100.10000"):
         _env_file = _root / "env"
         _env_file.write_text("", encoding="utf-8")
-        _env = {**_os.environ, "PROFILE_JSON": '{"version_mode":"mcpserved"}', "TARGET_INPUTS_JSON": "{}", "TARGET_REF_TYPE": "branch", "TARGET_REF_NAME": "main", "GITHUB_RUN_NUMBER": _run_number, "GITHUB_ENV": str(_env_file)}
+        _env = {**_os.environ, "PROFILE_JSON": '{"version_mode":"mcpserved"}', "TARGET_INPUTS_JSON": "{}", "TARGET_REF_TYPE": "branch", "TARGET_REF_NAME": "main", "MCPSERVED_CANONICAL_VERSION": _allocated, "GITHUB_ENV": str(_env_file)}
         _subprocess.run(["bash", "-c", _desktop_resolve], cwd=_root, env=_env, check=True)
-        assert _env_file.read_text(encoding="utf-8") == f"DESKTOP_VERSION={_expected}\n"
+        assert _env_file.read_text(encoding="utf-8") == f"DESKTOP_VERSION={_allocated}\n"
+    _env_file.write_text("")
+    _missing = _subprocess.run(["bash", "-c", _desktop_resolve], cwd=_root, env={**_env, "MCPSERVED_CANONICAL_VERSION": ""}, capture_output=True)
+    assert _missing.returncode != 0, "missing shared version must not fall back to stale properties"
     _rename = next(s["run"] for s in _desktop_steps if s.get("name") == "Name MCPserved installers by public product version")
     (_root / "dist").mkdir()
     for _name in ("mcpserved_0.9.0.2_amd64.deb", "mcpserved-0.9.0.2-1.x86_64.rpm"):

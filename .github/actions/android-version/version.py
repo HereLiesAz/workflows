@@ -56,8 +56,10 @@ def recorded_pair(props: dict[str, str]) -> tuple[int, list[int]]:
 
 
 def next_pair(props: dict[str, str], play_highest: int) -> tuple[int, str]:
-    """versionCode = max(recorded, Play) + 1; versionName = hand-managed major.minor.patch with the
-    last field of the previous name + 1."""
+    """Advance patch and build in external project version state.
+    versionCode stays independent: max(recorded, Play) + 1.
+    Ordinary Android publishers use the canonical contract's versionName.
+    """
     code, fields = recorded_pair(props)
     if all(_int(props.get(k)) is not None for k in ("VERSION_A", "VERSION_B", "VERSION_C", "VERSION_D")):
         # QuicLoc's Gradle release task increments VERSION_C and VERSION_D
@@ -66,15 +68,18 @@ def next_pair(props: dict[str, str], play_highest: int) -> tuple[int, str]:
         return max(code, play_highest) + 1, (
             f"{fields[0]}.{fields[1]}.{fields[2] + 1}.{max(code, play_highest) + 1}"
         )
-    last = fields[-1] if len(fields) >= 4 else 0
-    head = [
-        _int(props.get("versionMajor")),
-        _int(props.get("versionMinor")),
-        _int(props.get("versionPatch")),
-    ]
-    if any(value is None for value in head):
-        head = (fields[:3] + [0, 0, 0])[:3]
-    return max(code, play_highest) + 1, ".".join(str(part) for part in [*head, last + 1])
+    recorded = (fields + [0, 0, 0, 0])[:4]
+    major = _int(props.get("versionMajor"))
+    minor = _int(props.get("versionMinor"))
+    patch = _int(props.get("versionPatch"))
+    source_line = (recorded[0] if major is None else major, recorded[1] if minor is None else minor)
+    old_line = tuple(recorded[:2])
+    line = max(old_line, source_line)
+    previous_minor = _int(props.get("versionMinorLast"))
+    reset = line > old_line or (previous_minor is not None and previous_minor < line[1] and source_line == line)
+    next_patch = 0 if reset else max(recorded[2], (patch or 0) if source_line == line else 0) + 1
+    build = max(recorded[3], _int(props.get("versionBuild")) or 0) + 1
+    return max(code, play_highest) + 1, f"{line[0]}.{line[1]}.{next_patch}.{build}"
 
 
 def render_recorded(text: str, code: int, name: str = "") -> str:
@@ -105,7 +110,17 @@ def render_recorded(text: str, code: int, name: str = "") -> str:
     current = _int(props.get("versionCode")) or 0
     updates = {"versionCode": str(max(code, current))}
     if name and code >= current:
-        updates.update({"versionName": name, "versionBuild": name.rsplit(".", 1)[-1]})
+        parts = name.split(".")
+        if len(parts) != 4 or any(_int(part) is None or int(part) < 0 for part in parts):
+            raise ValueError("expected four-part versionName")
+        # Never roll back a newer public allocation, even if a late publisher has a higher code.
+        _, fields = recorded_pair(props)
+        current_build = max(fields[3] if len(fields) >= 4 else 0, _int(props.get("versionBuild")) or 0)
+        if int(parts[3]) >= current_build:
+            updates.update({"versionName": name, "versionBuild": parts[3]})
+            for key, part in zip(("versionMajor", "versionMinor", "versionPatch", "versionMinorLast"), (*parts[:3], parts[1])):
+                if key in props:
+                    updates[key] = part
     out: list[str] = []
     seen: set[str] = set()
     for line in text.splitlines():

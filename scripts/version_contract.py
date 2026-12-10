@@ -127,7 +127,7 @@ def render_properties(existing: str, version: Version) -> str:
     if not existing.strip():
         lines = [
             "# Canonical version: major.minor.patch.build",
-            "# Major is owner-managed; minor is AI-managed for features; patch is automatic for other source changes; build increments on every compilation.",
+            "# Major is owner-managed; minor is AI-managed for features; patch and build advance together. Patch resets on a minor or major advance; build never resets.",
         ]
     canonical = {
         "versionMajor": str(version.major),
@@ -154,6 +154,8 @@ def render_properties(existing: str, version: Version) -> str:
             # file never sits at a fields-say-X, name-says-Y midpoint between this commit and the
             # post-publish versionCode record.
             out.append(f"versionName={version}")
+        elif key == "versionMinorLast":
+            out.append(f"{key}={version.minor}")
         elif key in alias_values:
             canonical_key = next(k for k, aliases in ALIASES.items() if key in aliases)
             if key == canonical_key:
@@ -171,9 +173,9 @@ def render_properties(existing: str, version: Version) -> str:
     return "\n".join(out).rstrip() + "\n"
 
 
-def state_payload(source_sha: str, version: Version, run_id: str, trigger_id: str = "") -> str:
+def state_payload(source_sha: str, version: Version, run_id: str, trigger_id: str = "", *, migrated: bool = False) -> str:
     payload = {
-        "schema": 1,
+        "schema": 2 if migrated else 1,
         "source_sha": source_sha,
         "version": str(version),
         "run_id": run_id,
@@ -220,6 +222,28 @@ def recorded_for_trigger(state_text: str, target_sha: str, trigger_id: str) -> V
     return version_from_text(str(data.get("version") or ""))
 
 
+def published_version_floor(previous: Version, tags: str, assets: str, repository: str) -> Version:
+    """Recover counters from exact four-part tags and product-named release assets.
+
+    Older desktop releases may use rolling tags, so the asset filename is the only
+    published four-part identity. Three-part native installer versions and unrelated
+    dependency names are deliberately excluded. Build is a lifetime high-water mark.
+    """
+    tag_re = re.compile(r"(?:desktop-v|v)?(\d+\.\d+\.\d+\.\d+)")
+    asset_re = re.compile(
+        re.escape(repository.rsplit("/", 1)[-1]) + r"[-_.]v?(\d+\.\d+\.\d+\.\d+)(?=[-_.]|$)",
+        re.IGNORECASE,
+    )
+    observed = [previous]
+    for lines, pattern in ((tags, tag_re), (assets, asset_re)):
+        for line in lines.splitlines():
+            match = pattern.fullmatch(line) if pattern is tag_re else pattern.match(line)
+            if match:
+                observed.append(Version(*(int(part) for part in match.group(1).split("."))))
+    highest = max(observed)
+    return Version(highest.major, highest.minor, highest.patch, max(item.build for item in observed))
+
+
 def git_show(ref: str, path: str) -> str:
     return run("git", "show", f"{ref}:{path}", check=False)
 
@@ -255,41 +279,22 @@ def classify_next(
     source_version: Version | None,
     message: str,
 ) -> tuple[Version, str]:
-    if previous_source_sha == target_sha:
-        return Version(previous.major, previous.minor, previous.patch, previous.build + 1), "build"
-
-    if source_version is not None and source_version.major > previous.major:
-        return Version(source_version.major, 0, 0, 1), "major"
-    if source_version is not None and source_version.major < previous.major:
-        source_version = None
-
-    if (
-        source_version is not None
-        and source_version.major == previous.major
-        and source_version.minor > previous.minor
-    ):
-        return Version(previous.major, source_version.minor, 0, 1), "minor"
-
-    if FEATURE_RE.search(message):
-        return Version(previous.major, previous.minor + 1, 0, 1), "minor"
-
-    # A hand-edited patch ahead of the recorded one is the new baseline, as a hand-edited
-    # major or minor is: the commit is its first build, not one more patch past the old state.
-    if (
-        source_version is not None
-        and source_version.major == previous.major
-        and source_version.minor == previous.minor
-        and source_version.patch > previous.patch
-    ):
-        return Version(previous.major, previous.minor, source_version.patch, 1), "patch"
-
-    return Version(previous.major, previous.minor, previous.patch + 1, 1), "patch"
+    """Retain automatic feature classification, but share continuous counter allocation."""
+    source = source_version
+    floor = max(previous.build, source.build if source else 0)
+    if source is not None and source.major > previous.major:
+        return advance_continuous(previous, Version(source.major, 0, 0, floor))
+    if source is not None and (source.major, source.minor) > (previous.major, previous.minor):
+        return advance_continuous(previous, source)
+    if previous_source_sha != target_sha and FEATURE_RE.search(message):
+        return advance_continuous(previous, Version(previous.major, previous.minor + 1, 0, floor))
+    return advance_continuous(previous, source)
 
 
 def advance_continuous(previous: Version, source: Version | None) -> tuple[Version, str]:
-    """Opt-in contract: patch and lifetime build advance for every new allocation."""
+    """One counter rule: patch and lifetime build advance for every new allocation."""
     if source and (source.major, source.minor) > (previous.major, previous.minor):
-        return Version(source.major, source.minor, 0, max(previous.build, source.build) + 1), "minor"
+        return Version(source.major, source.minor, 0, max(previous.build, source.build) + 1), ("major" if source.major > previous.major else "minor")
     patch = max(previous.patch, source.patch if source and
                 (source.major, source.minor) == (previous.major, previous.minor) else 0)
     return Version(previous.major, previous.minor, patch + 1,
@@ -364,18 +369,35 @@ def apply_contract(
             ) or Version(0, 0, 0, 0)
 
         if state_version is not None:
-            if continuous and previous is not None:
-                # The recorded line is the last allocation, not the newly edited source minor.
-                # Retain a higher build floor without swallowing the pending minor reset.
-                patch = max(previous.patch, state_version.patch) if (
-                    previous.major, previous.minor
-                ) == (state_version.major, state_version.minor) else state_version.patch
-                previous = Version(state_version.major, state_version.minor, patch,
-                                   max(previous.build, state_version.build))
-            else:
-                previous = state_version
+            # Legacy state may lag the checked-in properties. Preserve its allocated
+            # line for bump classification, but never regress an observed build counter.
+            patch = max(state_version.patch, previous.patch) if (
+                state_version.major, state_version.minor
+            ) == (previous.major, previous.minor) else state_version.patch
+            previous = Version(state_version.major, state_version.minor, patch,
+                               max(state_version.build, previous.build))
         if not state_source:
             state_source = target_sha
+
+        # Migrate old counters before allocating the first new version. Some old
+        # publishers reset build on every patch or only stored it in release assets.
+        # Read actual publication evidence once; a failure must not allocate a lower build.
+        try:
+            migrated = json.loads(persisted_state).get("schema") == 2
+        except (ValueError, AttributeError):
+            migrated = False
+        if recorded is None and not migrated:
+            floor = published_version_floor(
+                previous,
+                run("git", "tag", "--list"),
+                run("gh", "api", "--paginate", f"repos/{repository}/releases?per_page=100",
+                    "--jq", ".[] | .assets[]?.name"),
+                repository,
+            )
+            if (floor.major, floor.minor) > (previous.major, previous.minor):
+                # A release on the newer line is already evidence that it began.
+                state_source = target_sha
+            previous = floor
 
         if recorded is not None:
             version, bump = recorded, "reuse"
@@ -416,7 +438,7 @@ def apply_contract(
                 encoding="utf-8",
             )
             Path(".version-state.json").write_text(
-                state_payload(target_sha, version, run_id, trigger_id),
+                state_payload(target_sha, version, run_id, trigger_id, migrated=True),
                 encoding="utf-8",
             )
             run("git", "config", "user.name", "github-actions[bot]")

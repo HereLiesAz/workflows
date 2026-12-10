@@ -12,19 +12,19 @@ v = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(v)
 
 props = v.parse_properties("versionMajor=0\nversionMinor=11\nversionPatch=7\nversionBuild=1\n")
-assert v.next_pair(props, 0) == (1, "0.11.7.2"), "first release: code 1, last field +1"
-assert v.next_pair(props, 110070001) == (110070002, "0.11.7.2"), "Play's highest wins, plus exactly one"
+assert v.next_pair(props, 0) == (1, "0.11.8.2"), "first release: code 1, patch and build +1"
+assert v.next_pair(props, 110070001) == (110070002, "0.11.8.2"), "Play's highest wins, plus exactly one"
 
 recorded = v.parse_properties("versionMajor=1\nversionMinor=2\nversionPatch=3\nversionCode=57\nversionName=1.2.3.9\n")
-assert v.next_pair(recorded, 40) == (58, "1.2.3.10"), "recorded code wins over a lower Play code"
-assert v.next_pair(recorded, 57) == (58, "1.2.3.10"), "equal codes still advance by one"
+assert v.next_pair(recorded, 40) == (58, "1.2.4.10"), "recorded code wins over a lower Play code"
+assert v.next_pair(recorded, 57) == (58, "1.2.4.10"), "equal codes still advance by one"
 
 bumped = v.parse_properties("versionMajor=1\nversionMinor=3\nversionPatch=0\nversionCode=57\nversionName=1.2.3.9\n")
-assert v.next_pair(bumped, 0) == (58, "1.3.0.10"), "hand-edited major.minor.patch is taken; last field still +1"
+assert v.next_pair(bumped, 0) == (58, "1.3.0.10"), "minor advance resets patch; build advances"
 
 text = "# header\nversionMajor=1\nversionBuild=9\nversionName=old\nother=x\n"
-out = v.render_recorded(text, 58, "1.2.3.10")
-assert out == "# header\nversionMajor=1\nversionBuild=10\nversionName=1.2.3.10\nother=x\nversionCode=58\n", out
+out = v.render_recorded(text, 58, "1.2.4.10")
+assert out == "# header\nversionMajor=1\nversionBuild=10\nversionName=1.2.4.10\nother=x\nversionCode=58\n", out
 assert v.render_recorded("", 1, "0.0.0.1") == "versionCode=1\nversionName=0.0.0.1\nversionBuild=1\n"
 assert v.render_recorded("versionCode=90\nversionName=1.2.3.9\n", 58, "") == "versionCode=90\nversionName=1.2.3.9\n", \
     "a recorded versionCode is never lowered"
@@ -33,6 +33,17 @@ assert v.render_recorded("versionCode=57\nversionName=1.2.3.9\nversionBuild=9\n"
 
 lowered = v.render_recorded("versionCode=20\nversionName=1.0.0.5\nversionBuild=5\n", 10, "1.0.0.3")
 assert lowered == "versionCode=20\nversionName=1.0.0.5\nversionBuild=5\n", "an older record lowers no field"
+
+# Public version counters are independent of Play's code and old field widths.
+advanced = v.parse_properties("versionMajor=1\nversionMinor=8\nversionPatch=99\nversionBuild=10000\nversionName=1.8.99.10000\n")
+assert v.next_pair(advanced, 500) == (501, "1.8.100.10001")
+changed_minor = v.parse_properties("versionMajor=1\nversionMinor=9\nversionPatch=0\nversionBuild=0\nversionName=1.8.100.10001\n")
+assert v.next_pair(changed_minor, 501) == (502, "1.9.0.10002")
+rendered = v.render_recorded("versionMajor=1\nversionMinor=9\nversionPatch=0\nversionBuild=0\nversionMinorLast=8\n", 502, "1.9.0.10002")
+assert v.next_pair(v.parse_properties(rendered), 502) == (503, "1.9.1.10003")
+assert v.render_recorded("versionCode=20\nversionName=1.9.1.10003\nversionBuild=10003\n", 21, "1.9.0.10002") == (
+    "versionCode=21\nversionName=1.9.1.10003\nversionBuild=10003\n"
+)
 
 # QuicLoc's existing file is app/version.properties, not the root contract.
 # Gradle increments VERSION_C and VERSION_D once on each assemble/bundle.

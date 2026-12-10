@@ -7,6 +7,7 @@ from version_contract import (
     classify_next,
     advance_continuous,
     recorded_for_trigger,
+    published_version_floor,
     render_properties,
     state_payload,
     version_from_properties,
@@ -72,7 +73,7 @@ def main() -> int:
         Version(3, 4, 5, 9),
         "recompile",
     )
-    expect((version, bump), (Version(3, 4, 5, 10), "build"))
+    expect((version, bump), (Version(3, 4, 6, 10), "patch"))
 
     version, bump = classify_next(
         previous,
@@ -81,7 +82,7 @@ def main() -> int:
         Version(4, 99, 99, 99),
         "Owner changes major",
     )
-    expect((version, bump), (Version(4, 0, 0, 1), "major"))
+    expect((version, bump), (Version(4, 0, 0, 100), "major"))
 
     version, bump = classify_next(
         previous,
@@ -90,7 +91,7 @@ def main() -> int:
         Version(3, 5, 99, 99),
         "AI feature version edit",
     )
-    expect((version, bump), (Version(3, 5, 0, 1), "minor"))
+    expect((version, bump), (Version(3, 5, 0, 100), "minor"))
 
     version, bump = classify_next(
         previous,
@@ -99,7 +100,7 @@ def main() -> int:
         Version(3, 4, 5, 9),
         "feat: add new functionality",
     )
-    expect((version, bump), (Version(3, 5, 0, 1), "minor"))
+    expect((version, bump), (Version(3, 5, 0, 10), "minor"))
 
     version, bump = classify_next(
         previous,
@@ -108,7 +109,7 @@ def main() -> int:
         Version(3, 4, 5, 9),
         "Refactor existing behavior\n\nVersion-Impact: minor",
     )
-    expect((version, bump), (Version(3, 5, 0, 1), "minor"))
+    expect((version, bump), (Version(3, 5, 0, 10), "minor"))
 
     version, bump = classify_next(
         previous,
@@ -117,13 +118,13 @@ def main() -> int:
         Version(3, 4, 99, 99),
         "fix: change existing behavior",
     )
-    expect((version, bump), (Version(3, 4, 99, 1), "patch"))  # hand-edited patch is honoured
+    expect((version, bump), (Version(3, 4, 100, 100), "patch"))  # hand-edited counters are floors
 
     version, bump = classify_next(previous, "old", "new", Version(3, 4, 2, 9), "fix: stale source")
-    expect((version, bump), (Version(3, 4, 6, 1), "patch"))  # a lower source patch never lowers it
+    expect((version, bump), (Version(3, 4, 6, 10), "patch"))  # a lower source patch never lowers it
 
     version, bump = classify_next(previous, "old", "new", Version(3, 4, 99, 1), "feat: wins over patch edit")
-    expect((version, bump), (Version(3, 5, 0, 1), "minor"))
+    expect((version, bump), (Version(3, 5, 0, 10), "minor"))
 
     version, bump = classify_next(
         previous,
@@ -132,7 +133,32 @@ def main() -> int:
         Version(3, 4, 5, 9),
         "docs: ordinary non-feature source change",
     )
-    expect((version, bump), (Version(3, 4, 6, 1), "patch"))
+    expect((version, bump), (Version(3, 4, 6, 10), "patch"))
+
+    # Legacy rolling releases can have no four-part tag. Recover the actual
+    # product's highest build without interpreting native three-part versions.
+    floor = published_version_floor(
+        Version(0, 8, 20, 1),
+        "0.9.4.700\nlatest-debug-v0.10\n",
+        "MCPserved-0.10.0.417-github-debug.apk\nMCPserved-0.10.0.346-linux.deb\nMCPserved-1.8.0.msi\nOther-99.99.99.99999.zip",
+        "HereLiesAz/MCPserved",
+    )
+    expect(floor, Version(0, 10, 0, 700))
+    expect(classify_next(floor, "same", "same", Version(0, 10, 0, 0), "")[0], Version(0, 10, 1, 701))
+    # Literal expectations across consecutive allocations, including beyond the old field widths.
+    previous = Version(1, 8, 98, 9998)
+    prior_sha = "same"
+    for sha, source, message, expected in [
+        ("same", None, "rebuild", Version(1, 8, 99, 9999)),
+        ("same", None, "rebuild", Version(1, 8, 100, 10000)),
+        ("new", Version(1, 9, 0, 0), "feature", Version(1, 9, 0, 10001)),
+        ("new", None, "rebuild", Version(1, 9, 1, 10002)),
+        ("major", Version(2, 0, 0, 0), "owner bump", Version(2, 0, 0, 10003)),
+    ]:
+        version, _ = classify_next(previous, prior_sha, sha, source, message)
+        expect(version, expected)
+        previous, prior_sha = version, sha
+    assert "versionMinorLast=9" in render_properties("versionMinorLast=8\n", Version(1, 9, 0, 10001)).splitlines()
 
     print("version contract regression test passed")
     # Default-branch-only families (Android releases) read and write state on the default

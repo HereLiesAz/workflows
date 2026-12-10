@@ -13,6 +13,11 @@ Projects that use four-part versions use:
 `MAJOR.MINOR.PATCH.BUILD`
 
 The first three components identify the patch line. BUILD identifies one exact CI build.
+The canonical allocator (`scripts/version_contract.py`) increments PATCH and BUILD for
+each newly allocated build, even when recompiling the same source commit. PATCH resets to
+zero when MINOR or MAJOR advances; BUILD never resets. A manually increased counter is
+a floor, not a reason to reuse an old number. Related artifacts from the same triggering
+event reuse one allocation, so the same build has one version across platforms.
 
 The reusable action:
 
@@ -21,8 +26,14 @@ The reusable action:
 derives the exact build version from a checked-in four-part baseline plus the supplied build number.
 It can return the derived version as outputs and optionally export it into the caller environment.
 
-A project should keep BUILD at `0` in source when BUILD is supplied by CI. A workflow run changes
-only BUILD.
+This action formats a version from a caller-supplied build identity; it is not the
+canonical counter allocator. Workflows allocating a new canonical build must use the version
+contract rather than assume the checked-in PATCH is the next build's patch.
+Persisted four-part counters are not reset to zero between releases. On its first allocation
+under the new rule, the canonical contract recovers the lifetime build high-water mark
+from existing state, exact four-part tags, and product-named release assets (including
+assets on rolling releases). A legacy three-part native package version is not a
+four-part product version.
 
 ## Patch-grouped GitHub Releases
 
@@ -176,11 +187,11 @@ against. Such a repository keeps its single version line, so it is listed in
 `SELF_VERSIONED_REPOSITORIES` (`scripts/sync_repository.py`) and the sync does not add the
 four-part keys to its version file. HereLiesAz/Conveyance is the first such profile.
 
-### Opt-in continuous counters
+### Explicit version-line policy
 
-A project may set `versionCounterPolicy=continuous` in its root `version.properties`.
-The canonical allocator then advances PATCH and lifetime BUILD on each new allocation;
-a higher explicit major/minor starts PATCH at zero without resetting BUILD. BUILD
-is the Android versionCode directly, not a decimal encoding of the other fields.
-A reused trigger retains its exact allocated version for parallel platform builds.
-The legacy contract is unchanged for repositories that do not opt in.
+All canonical allocations use continuous patch and lifetime build counters.
+A project may set `versionCounterPolicy=continuous` to retain explicit major/minor
+management (rather than automatic feature-commit classification) and use BUILD
+as its legacy Android code output. Ordinary Android publishers still resolve
+their code independently from Play and recorded versionCode. Existing persistence
+scope and shared-trigger reuse remain unchanged.

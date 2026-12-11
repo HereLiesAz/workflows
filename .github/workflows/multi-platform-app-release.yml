@@ -424,7 +424,7 @@ jobs:
 
       - name: Publish patch-grouped release
         if: ${{ steps.policy.outputs.publish == 'true' && steps.grouping.outputs.grouped == 'true' }}
-        uses: HereLiesAz/workflows/.github/actions/patch-grouped-release@57d4b2445b50cd93d76199708aba0e2195014d1a # main
+        uses: HereLiesAz/workflows/.github/actions/patch-grouped-release@175e2d6e1d7c3a6ac8ab2c1bca98cd0611a8a5ef # main
         with:
           github-token: ${{ secrets.GH_TOKEN }}
           target-repository: ${{ inputs.target_repository }}

@@ -6,7 +6,7 @@ import unittest
 from sync_repository_catalog import ApiError
 from workflow_outcomes import (
     BEGIN, END, binding_path, ledger_update, record_central_binding, render_readme,
-    stage_readme, legacy_readme_cleanup,
+    stage_readme, legacy_readme_cleanup, prepend_agents_guidance,
 )
 
 
@@ -47,6 +47,24 @@ class OutcomeTests(unittest.TestCase):
         self.assertIn("workflow=.github%2Fworkflows%2Fbuild.yml&view=run", result)
         self.assertEqual(result, render_readme(result, manifest, "https://example.test"))
 
+    def test_agents_guidance_prepend_is_lossless_and_idempotent(self):
+        original = "# Local instructions\r\n\r\nKeep these spaces.  "
+        result = prepend_agents_guidance(original)
+        self.assertTrue(result.startswith("## Workflow outcomes and events\n\nBefore polling GitHub,"))
+        self.assertTrue(result.endswith("\n\n" + original))
+        self.assertIn("`subscribe_pr_activity`", result)
+        self.assertIn("runs/<run-id>/<attempt>/", result)
+        self.assertIn("A pending check is not a passing one.", result)
+        self.assertEqual(prepend_agents_guidance(result), result)
+        crlf = result.replace("\r\n", "\n").replace("\n", "\r\n")
+        self.assertEqual(prepend_agents_guidance(crlf), crlf)
+        missing = prepend_agents_guidance(None)
+        self.assertEqual(prepend_agents_guidance(missing), missing)
+        self.assertEqual(prepend_agents_guidance(""), missing)
+        self.assertEqual(missing.splitlines()[-1], "- **Honesty:** if you could not run a check, say so. A pending check is not a passing one.")
+        partial = "# Local\n\n## Workflow outcomes and events\n\nEdited notes."
+        self.assertTrue(prepend_agents_guidance(partial).endswith("\n\n" + partial))
+
     def test_legacy_cleanup_preserves_exact_original_and_custom_text(self):
         generated = "# Repository automation\n\n" + BEGIN + "\nmanaged\n" + END + "\n"
         self.assertIsNone(legacy_readme_cleanup(generated, None, True))
@@ -83,9 +101,34 @@ class OutcomeTests(unittest.TestCase):
 
         staged = {}
         stage_readme(ReadmeFixture(), "HereLiesAz/example", "head", manifest, staged)
-        self.assertEqual(set(staged), {".github/workflows/README.md", ".github/README.md"})
+        self.assertEqual(set(staged), {".github/workflows/README.md", ".github/README.md", "AGENTS.md"})
+        self.assertTrue(staged["AGENTS.md"][0].startswith("## Workflow outcomes and events\n"))
         self.assertTrue(staged[".github/workflows/README.md"][0].startswith("# Existing workflows guide\n"))
         self.assertIsNone(staged[".github/README.md"][0])
+
+    def test_sync_repairs_missing_report_and_prepends_existing_agents_in_same_stage(self):
+        manifest = {"repository": {"id": 123}, "workflows": {}}
+        original = "# Existing AGENTS\n\nDo not remove.  "
+        files = {"AGENTS.md": original}
+
+        class Fixture:
+            def get_file(self, repo, path, ref):
+                if path not in files:
+                    raise ApiError("GET fixture -> 404: missing")
+                return files[path], "fixture"
+
+        staged = {}
+        stage_readme(Fixture(), "HereLiesAz/example", "head", manifest, staged)
+        self.assertEqual(set(staged), {".github/workflows/README.md", "AGENTS.md"})
+        self.assertTrue(staged["AGENTS.md"][0].endswith("\n\n" + original))
+        files.update({path: value[0] for path, value in staged.items()})
+        staged = {}
+        stage_readme(Fixture(), "HereLiesAz/example", "head", manifest, staged)
+        self.assertNotIn("AGENTS.md", staged)
+        del files["AGENTS.md"]
+        staged = {}
+        stage_readme(Fixture(), "HereLiesAz/example", "head", manifest, staged)
+        self.assertTrue(staged["AGENTS.md"][0].startswith("## Workflow outcomes and events\n"))
 
     def test_latest_does_not_regress_and_receipt_is_immutable(self):
         gh = FakeGitHub()

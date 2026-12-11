@@ -178,7 +178,7 @@ export function routingDropReason(repositoryId, eventName, event, consumers = EV
     if (!defaultBranch || typeof event.ref !== "string" ||
         (entry.default_branch && entry.default_branch !== defaultBranch)) return null;
     if (event.ref === `refs/heads/${defaultBranch}` &&
-        (files === null || files.some(path => path.startsWith(".github/workflows/") || path === ".github/workflow-request.yml"))) return null;
+        (files === null || files.some(path => path.startsWith(".github/workflows/") || path === ".github/workflow-request.yml" || path === "AGENTS.md"))) return null;
   }
   return rules.some(rule => ruleMayMatch(rule, eventName, event, files))
     ? null : "No active workflow matches the delivered action, ref or known changed paths";

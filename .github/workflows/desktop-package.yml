@@ -621,7 +621,7 @@ jobs:
 
       - name: Publish versioned MCPserved installers
         if: ${{ steps.target.outputs.should == 'true' && fromJSON(inputs.purpose_profile_json).release_mode == 'mcpserved' && needs.central_check_start.outputs.mcpserved_version != '' && inputs.target_ref_name == 'main' }}
-        uses: HereLiesAz/workflows/.github/actions/patch-grouped-release@547bbb3dba50a8f794234efd859df2f29f2dd83b
+        uses: HereLiesAz/workflows/.github/actions/patch-grouped-release@175e2d6e1d7c3a6ac8ab2c1bca98cd0611a8a5ef
         with:
           github-token: ${{ secrets.GH_TOKEN }}
           target-repository: ${{ inputs.target_repository }}

@@ -152,7 +152,7 @@ def main() -> int:
     parser.add_argument("--repository", required=True, help="owner/repository")
     parser.add_argument("--worker-url", default=os.environ.get("WORKER_URL", ""))
     parser.add_argument("--dry-run", action="store_true")
-    parser.add_argument("--readmes-only", action="store_true", help="Repair only workflow report and landing-page README files")
+    parser.add_argument("--readmes-only", action="store_true", help="Repair only workflow report, agent guidance and landing-page README files")
     parser.add_argument("--json-output")
     args = parser.parse_args()
 

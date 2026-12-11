@@ -2,7 +2,7 @@
 """A push that changes a repository's workflow setup requests a sync of that repository."""
 from __future__ import annotations
 
-from dispatch_request import _request_sync_if_setup_changed
+from dispatch_request import _request_sync_if_setup_changed, _changed_files
 
 
 class FakeGitHub:
@@ -21,7 +21,7 @@ def run(ref: str, changed: list[str] | None):
 
 
 # Workflow files or the request menu changed on the default branch: sync that repository.
-for path in (".github/workflows/deploy.yml", ".github/workflow-request.yml"):
+for path in (".github/workflows/deploy.yml", ".github/workflow-request.yml", ".github/workflows/README.md", "AGENTS.md"):
     result, calls = run("refs/heads/main", ["src/app.js", path])
     assert result and result["changed"] == [path], result
     assert calls == [(
@@ -30,14 +30,34 @@ for path in (".github/workflows/deploy.yml", ".github/workflow-request.yml"):
         {"ref": "main", "inputs": {"repository": "HereLiesAz/example"}},
     )], calls
 
-# Other branches, other files, or unknown file lists never request a sync.
+# Other branches and unrelated files never request a sync.
 for ref, changed in (
     ("refs/heads/feature", [".github/workflows/deploy.yml"]),
     ("refs/heads/main", ["src/app.js", ".github/ISSUE_TEMPLATE/bug.yml"]),
-    ("refs/heads/main", None),
+    ("refs/heads/main", ["docs/AGENTS.md", "AGENTS.md.bak"]),
+    ("refs/heads/feature", ["AGENTS.md"]),
     ("refs/tags/v1", [".github/workflows/deploy.yml"]),
 ):
     result, calls = run(ref, changed)
     assert result is None and calls == [], (ref, changed)
+
+# A merge webhook with omitted paths must recover a deletion from the compare API.
+class CompareGitHub(FakeGitHub):
+    def json(self, method, path, body=None):
+        assert method == "GET" and "/compare/" in path
+        return {"files": [{"filename": "AGENTS.md", "status": "removed"},
+                          {"filename": "docs/old.md", "previous_filename": ".github/workflows/README.md"}]}
+
+merge = {"ref": "refs/heads/main", "before": "a" * 40, "after": "b" * 40,
+         "size": 1, "commits": [{"added": [], "modified": [], "removed": []}],
+         "head_commit": {"added": [], "modified": [], "removed": []}}
+changed = _changed_files(CompareGitHub(), "HereLiesAz/example", "push", merge)
+assert changed == [".github/workflows/README.md", "AGENTS.md", "docs/old.md"], changed
+result, calls = run("refs/heads/main", changed)
+assert result and result["changed"] == [".github/workflows/README.md", "AGENTS.md"] and len(calls) == 1
+result, calls = run("refs/heads/main", None)
+assert result and result["changed"] is None and len(calls) == 1
+result, calls = run("refs/heads/feature", None)
+assert result is None and calls == []
 
 print("sync-on-setup-change regression test passed")

@@ -17,6 +17,16 @@ except ImportError:
 
 LEDGER_BRANCH = "ci-status"
 README_PATH = ".github/workflows/README.md"
+AGENTS_PATH = "AGENTS.md"
+AGENTS_GUIDANCE = """## Workflow outcomes and events
+
+Before polling GitHub, read what the repo already records.
+
+- **Where to look:** `.github/workflows/README.md` has a table with one outcome badge per workflow (Execution: Central or Local). Each badge URL on `workflows.hereliesaz.workers.dev` returns the latest outcome. Append `&view=run` for the run itself.
+- **Logs:** per-run `outcome.json` and `logs.zip` live on the `workflow-outcomes` branch under `runs/<run-id>/<attempt>/`. Fetch the branch and read them before guessing why a run failed. Central hand-off runs are trackers, not execution.
+- **Hooking in:** do not poll or sleep. Subscribe to the PR (`subscribe_pr_activity`). CI results, reviews and comments arrive as events. When nothing is left to do, end your turn. An event wakes you.
+- **Bots:** summaries and "review unavailable" notices are information, not tasks. Act only on a finding you have verified.
+- **Honesty:** if you could not run a check, say so. A pending check is not a passing one."""
 LEGACY_README_PATH = ".github/README.md"
 GENERATED_HEADER = "# Repository automation\n\n"
 BEGIN = "<!-- central-workflow-outcomes:begin -->"
@@ -238,12 +248,30 @@ def legacy_readme_cleanup(current, original, introduced):
     return prefix + suffix
 
 
+def prepend_agents_guidance(current: str | None) -> str:
+    """Prepend shared guidance without modifying repository-authored text.
+
+    An intact prefix is already synchronized. If the file or guidance is
+    removed, restore the complete prefix and keep all remaining text.
+    """
+    if current is None or current == "":
+        return AGENTS_GUIDANCE + "\n"
+    normalized = current.replace("\r\n", "\n")
+    if normalized == AGENTS_GUIDANCE or normalized.startswith(AGENTS_GUIDANCE + "\n"):
+        return current
+    return AGENTS_GUIDANCE + "\n\n" + current
+
+
 def stage_readme(gh, repository, branch, manifest, staged, worker_url=WORKER_URL):
-    """Stage the nested report and migrate the obsolete landing-page override."""
+    """Stage the nested report and root agent guidance together; migrate the legacy override."""
     current, _ = optional_readme(gh, repository, README_PATH, branch)
     legacy, _ = optional_readme(gh, repository, LEGACY_README_PATH, branch)
     staged[README_PATH] = (render_readme(current, manifest, worker_url or WORKER_URL),
                            "Refresh repository workflow outcome badges")
+    agents, _ = optional_readme(gh, repository, AGENTS_PATH, branch)
+    guidance = prepend_agents_guidance(agents)
+    if guidance != agents:
+        staged[AGENTS_PATH] = (guidance, "Prepend workflow outcomes and events guidance")
     if legacy is None or (BEGIN not in legacy and END not in legacy):
         return
     original = None

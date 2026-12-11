@@ -51,9 +51,9 @@ except ImportError:
 
 
 try:
-    from .workflow_outcomes import stage_readme, controller_readme_commits, optional_readme, README_PATH, LEGACY_README_PATH
+    from .workflow_outcomes import stage_readme, controller_readme_commits, optional_readme, README_PATH, LEGACY_README_PATH, AGENTS_PATH
 except ImportError:
-    from workflow_outcomes import stage_readme, controller_readme_commits, optional_readme, README_PATH, LEGACY_README_PATH
+    from workflow_outcomes import stage_readme, controller_readme_commits, optional_readme, README_PATH, LEGACY_README_PATH, AGENTS_PATH
 
 
 _base_compile_central = core.compile_central
@@ -978,7 +978,7 @@ def _commit_staged_target_files(
     pending: dict[str, str | None] = {}
     for path, (content, _message) in staged.items():
         try:
-            current, _ = gh.get_file(repository, path, ref=branch)
+            current, _ = gh.get_file(repository, path, ref=expected_head or branch)
         except core.ApiError as exc:
             if "-> 404:" not in str(exc):
                 raise
@@ -1000,7 +1000,7 @@ def _commit_staged_target_files(
     if not head_sha:
         raise RuntimeError(f"Could not resolve head SHA for {repository}:{branch}")
     if expected_head is not None and head_sha != expected_head:
-        raise RuntimeError("Repository changed during README repair; retry from the current head")
+        raise RuntimeError("Repository changed during documentation staging; retry from the current head")
 
     head_commit = gh.json("GET", f"/repos/{repository}/git/commits/{head_sha}")
     if not isinstance(head_commit, dict) or not isinstance(head_commit.get("tree"), dict):
@@ -1205,7 +1205,7 @@ def _refresh_event_consumers(gh, repository_id: int, attempts: int = 5) -> dict:
 
 
 def repair_workflow_readmes(gh, repository: str, worker_url: str, dry_run: bool = False):
-    """Repair only README files, independently of workflow admission or versioning.
+    """Repair only workflow documentation, independently of workflow admission or versioning.
 
     Audit exact controller rollout commits. Restore a root README only if a
     rollout actually changed it and no subsequent change would be overwritten.
@@ -1227,8 +1227,8 @@ def repair_workflow_readmes(gh, repository: str, worker_url: str, dry_run: bool 
     head = gh.json("GET", f"/repos/{repository}/git/ref/heads/{branch_ref}")["object"]["sha"]
     staged = {}
     stage_readme(gh, repository, head, manifest, staged, worker_url)
-    if not set(staged).issubset({README_PATH, LEGACY_README_PATH}):
-        raise RuntimeError("README-only repair staged an unrelated path")
+    if not set(staged).issubset({README_PATH, LEGACY_README_PATH, AGENTS_PATH}):
+        raise RuntimeError("Documentation-only repair staged an unrelated path")
 
     # Compare root README blob identities in every known rollout commit, not
     # merely the current root file against an old snapshot containing later edits.
@@ -1338,9 +1338,6 @@ def sync_repository(gh, repository: str, worker_url: str, dry_run: bool):
         finalize_manifest(gh, core, int(result["repository_id"]), dry_run=dry_run)
         _stage_trackers(gh, core.load_manifest(gh, repository_id), staged_target_files)
         _stage_retired_removals(core.load_manifest(gh, repository_id), staged_target_files)
-        if not dry_run:
-            stage_readme(gh, repository, default_branch, core.load_manifest(gh, repository_id),
-                         staged_target_files, worker_url)
         local_cancellation_updates = _stage_local_cancellation_policy(
             gh, repository, default_branch,
             core.load_manifest(gh, repository_id), staged_target_files,
@@ -1350,11 +1347,17 @@ def sync_repository(gh, repository: str, worker_url: str, dry_run: bool):
 
     target_batch = {"changed": False, "paths": []}
     if not dry_run:
+        # Render documentation against an immutable snapshot and reject a concurrent target push.
+        branch_ref = urllib.parse.quote(default_branch, safe="")
+        head = gh.json("GET", f"/repos/{repository}/git/ref/heads/{branch_ref}")["object"]["sha"]
+        stage_readme(gh, repository, head, core.load_manifest(gh, repository_id),
+                     staged_target_files, worker_url)
         target_batch = _commit_staged_target_files(
             gh,
             repository,
             default_branch,
             staged_target_files,
+            expected_head=head,
         )
 
     removed: list[str] = []

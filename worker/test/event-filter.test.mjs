@@ -68,6 +68,13 @@ test("early routing preserves explicit PR actions, default branches, tags and wo
   assert.equal(routingDropReason(1, "push", push("refs/heads/refs/tags/main", "src/a"), map), null);
   assert.ok(routingDropReason(1, "push", push("refs/heads/main", "README.md"), map));
   assert.equal(routingDropReason(1, "push", push("refs/heads/main", ".github/workflows/new.yml"), map), null);
+  for (const path of ["AGENTS.md", ".github/workflows/README.md"]) {
+    const removed = {added: [], modified: [], removed: [path]};
+    const delivery = {...push("refs/heads/main", path), commits: [removed], head_commit: removed};
+    assert.equal(routingDropReason(1, "push", delivery, map), null);
+    assert.ok(routingDropReason(1, "push", {...delivery, ref: "refs/heads/feature"}, map));
+  }
+  assert.ok(routingDropReason(1, "push", push("refs/heads/main", "docs/AGENTS.md"), map));
   assert.equal(routingDropReason(1, "push", push("refs/tags/v1", "README.md"), map), null);
   assert.equal(routingDropReason(1, "push", {...push("refs/heads/main", "README.md"), size: 2}, map), null);
   assert.equal(routingDropReason(1, "push", {...push("refs/heads/feature", "src/a"), repository: {default_branch: "feature"}}, map), null);

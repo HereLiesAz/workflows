@@ -349,6 +349,30 @@ def _changed_files(gh: GitHub, repository: str, event_name: str, event: dict) ->
             for key in ("added", "modified", "removed"):
                 for path in head.get(key) or []:
                     files.add(str(path))
+        # Merge deliveries and oversized pushes may omit all or some paths.
+        # Recover them before deciding whether managed documentation needs repair.
+        commits = event.get("commits") or []
+        complete = (isinstance(event.get("size"), int) and event["size"] == len(commits)
+                    and bool(files) and all(isinstance(commit, dict) and
+                    all(isinstance(commit.get(key), list) for key in ("added", "modified", "removed"))
+                    for commit in [*commits, head]))
+        before, after = event.get("before"), event.get("after")
+        if not complete and all(isinstance(sha, str) and re.fullmatch(r"[0-9a-f]{40}", sha)
+                                and sha != "0" * 40 for sha in (before, after)):
+            try:
+                comparison = gh.json("GET", f"/repos/{repository}/compare/{before}...{after}?per_page=100")
+            except ApiError:
+                # Fail open rather than losing a possible documentation deletion.
+                return None
+            compared = comparison.get("files") if isinstance(comparison, dict) else None
+            if not isinstance(compared, list) or len(compared) >= 300:
+                return None
+            for item in compared:
+                if not isinstance(item, dict):
+                    return None
+                for key in ("filename", "previous_filename"):
+                    if isinstance(item.get(key), str):
+                        files.add(item[key])
         return sorted(files)
 
     if event_name == "pull_request":
@@ -380,7 +404,7 @@ def _changed_files(gh: GitHub, repository: str, event_name: str, event: dict) ->
 
     return []
 
-WORKFLOW_SETUP_PATHS = (".github/workflows/", ".github/workflow-request.yml")
+WORKFLOW_SETUP_PATHS = (".github/workflows/", ".github/workflow-request.yml", "AGENTS.md")
 
 
 def _request_sync_if_setup_changed(central_gh: GitHub, repository: str, default_branch: str, event: dict, changed: list[str] | None) -> dict | None:
@@ -393,8 +417,9 @@ def _request_sync_if_setup_changed(central_gh: GitHub, repository: str, default_
     """
     if str(event.get("ref") or "") != f"refs/heads/{default_branch}":
         return None
-    touched = [path for path in (changed or []) if path.startswith(WORKFLOW_SETUP_PATHS[0]) or path == WORKFLOW_SETUP_PATHS[1]]
-    if not touched:
+    touched = None if changed is None else [path for path in changed
+        if path.startswith(WORKFLOW_SETUP_PATHS[0]) or path in WORKFLOW_SETUP_PATHS[1:]]
+    if touched == []:
         return None
     central_gh.json(
         "POST",

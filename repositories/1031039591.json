@@ -4,7 +4,7 @@
     "id": 1031039591,
     "full_name": "HereLiesAz/aive"
   },
-  "updated_at": "2026-12-11T09:56:04.083Z",
+  "updated_at": "2026-12-11T09:56:06.055Z",
   "workflows": {
     ".github/workflows/bitcos-engine.yml": {
       "name": "BITCOS Engine",
@@ -668,6 +668,23 @@
     ".github/workflows/multiplatform.yml": {
       "name": "Build and Deploy",
       "runs": [
+        {
+          "run_id": 48758793104,
+          "jobs": {},
+          "reports": {},
+          "created_at": "2026-12-11T09:56:06.055Z",
+          "source_updated_at": "2026-12-11T09:56:03Z",
+          "run_number": 3462,
+          "run_attempt": 1,
+          "event": "push",
+          "branch": "main",
+          "sha": "d6b5068d372fb8f5ab030f3982d39fe85452c11f",
+          "status": "queued",
+          "conclusion": null,
+          "html_url": "https://github.com/HereLiesAz/aive/actions/runs/48758793104",
+          "started_at": "2026-12-11T09:56:03Z",
+          "updated_at": "2026-12-11T09:56:03Z"
+        },
         {
           "run_id": 48757841710,
           "jobs": {
@@ -2272,116 +2289,6 @@
           "conclusion": "cancelled",
           "html_url": "https://github.com/HereLiesAz/aive/actions/runs/48249539437",
           "started_at": "2026-12-09T07:09:01Z"
-        },
-        {
-          "run_id": 48036541687,
-          "jobs": {
-            "build": {
-              "run_attempt": 1,
-              "status": "in_progress",
-              "conclusion": null,
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/48036541687/job/147374646617",
-              "started_at": "2026-12-08T10:08:13Z",
-              "completed_at": null,
-              "steps_completed": 0,
-              "steps_total": 1,
-              "current_step": "Set up job"
-            },
-            "Desktop installer (windows)": {
-              "run_attempt": 1,
-              "status": "in_progress",
-              "conclusion": null,
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/48036541687/job/147374797058",
-              "started_at": "2026-12-08T10:08:29Z",
-              "completed_at": null,
-              "steps_completed": 0,
-              "steps_total": 1,
-              "current_step": "Set up job"
-            },
-            "Desktop installer (macos)": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "cancelled",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/48036541687/job/147374796965",
-              "started_at": "2026-12-08T10:08:25Z",
-              "completed_at": "2026-12-08T10:23:26Z",
-              "steps_completed": 0,
-              "steps_total": 0,
-              "current_step": null
-            },
-            "Claude connector tests (Node)": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "success",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/48036541687/job/147374647136",
-              "started_at": "2026-12-08T10:08:12Z",
-              "completed_at": "2026-12-08T10:08:41Z",
-              "steps_completed": 7,
-              "steps_total": 7,
-              "current_step": null
-            },
-            "Desktop installer (linux)": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "success",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/48036541687/job/147374797009",
-              "started_at": "2026-12-08T10:08:28Z",
-              "completed_at": "2026-12-08T10:14:03Z",
-              "steps_completed": 16,
-              "steps_total": 16,
-              "current_step": null
-            },
-            "Publish patch-grouped release": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "skipped",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/48036541687/job/147384606609",
-              "started_at": "2026-12-08T10:24:57Z",
-              "completed_at": "2026-12-08T10:24:56Z",
-              "steps_completed": 0,
-              "steps_total": 0,
-              "current_step": null
-            },
-            "deploy-pages": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "success",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/48036541687/job/147384603861",
-              "started_at": "2026-12-08T10:25:00Z",
-              "completed_at": "2026-12-08T10:25:25Z",
-              "steps_completed": 12,
-              "steps_total": 12,
-              "current_step": null
-            }
-          },
-          "reports": {
-            "desktop-packages": {
-              "status": "success",
-              "summary": "",
-              "data": null,
-              "run_attempt": "1",
-              "reported_at": "2026-12-08T10:18:10.107Z"
-            },
-            "build": {
-              "status": "failure",
-              "summary": "",
-              "data": null,
-              "run_attempt": "1",
-              "reported_at": "2026-12-08T10:24:40.335Z"
-            }
-          },
-          "created_at": "2026-12-08T10:08:39.316Z",
-          "source_updated_at": "2026-12-08T10:25:26Z",
-          "run_number": 3442,
-          "run_attempt": 1,
-          "event": "push",
-          "branch": "main",
-          "sha": "d3c4c920d697b7e83ad998bc4352e3ee99103891",
-          "status": "completed",
-          "conclusion": "failure",
-          "html_url": "https://github.com/HereLiesAz/aive/actions/runs/48036541687",
-          "started_at": "2026-12-08T10:08:10Z",
-          "updated_at": "2026-12-08T10:25:26Z"
         }
       ]
     },

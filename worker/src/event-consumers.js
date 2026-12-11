@@ -353,7 +353,14 @@ export const EVENT_CONSUMERS = {
   "1051919467": {
     "repository": "HereLiesAz/BarCodeNcrypt",
     "events": [
-      "push"
+      "push",
+      "workflow_dispatch"
+    ],
+    "ci": [
+      {
+        "path": ".github/workflows/ci.yml",
+        "name": "CI"
+      }
     ]
   },
   "1058883325": {

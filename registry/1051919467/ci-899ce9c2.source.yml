@@ -60,21 +60,15 @@ jobs:
       - name: Release APK and bundle
         run: ./gradlew :app:assembleRelease :app:bundleRelease --stacktrace
 
-      # The app has no network code; make sure no library put INTERNET back in the manifest.
+      # The app has no network code, and its permissions are a closed list: INTERNET must not return,
+      # and a library cannot add one unseen. The list and the reasons are in the script.
       - name: Check merged manifest permissions
         run: |
           set -eu
+          python3 -m unittest discover -s scripts -p 'test_*.py'
           manifest=$(find app/build/intermediates -path '*merged_manifest*' -name AndroidManifest.xml | grep -i release | head -n 1)
           echo "Checking $manifest"
-          grep 'uses-permission' "$manifest" || true
-          if grep -q 'android.permission.INTERNET' "$manifest"; then
-            echo "INTERNET must not be in the merged manifest"
-            exit 1
-          fi
-          if ! grep -q 'android.permission.CAMERA' "$manifest"; then
-            echo "CAMERA is expected in the merged manifest"
-            exit 1
-          fi
+          python3 scripts/check-manifest-permissions.py "$manifest"
 
       - name: Upload release outputs
         if: always()

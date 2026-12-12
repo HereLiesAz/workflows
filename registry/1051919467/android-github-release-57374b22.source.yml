@@ -1,13 +1,14 @@
-# CleanUnderwear: built, signed and published by HereLiesAz/workflows
+# BarCodeNcrypt: built, signed and published by HereLiesAz/workflows
 # (.github/workflows/android-github-release.yml): a GitHub Release with the signed APK.
 # This file is the trigger contract; the central sync replaces it with a tracker.
 name: Android GitHub Release
 permissions: {}
 on:
   push:
-    branches: [main]
+    branches: [master]
     paths:
       - "app/**"
+      - "shared/**"
       - "gradle/**"
       - "*.gradle.kts"
       - "gradle.properties"
@@ -16,4 +17,4 @@ jobs:
   hand-off:
     runs-on: ubuntu-latest
     steps:
-      - run: echo "CleanUnderwear Android GitHub Release runs centrally in HereLiesAz/workflows."
+      - run: echo "BarCodeNcrypt Android GitHub Release runs centrally in HereLiesAz/workflows."

@@ -70,6 +70,8 @@ SEMANTIC_WORKFLOWS: Final[dict[str, dict[str, object]]] = {
             "53349028cffc368ccfbe136de8b8172f2e630bef5f3af7b03bb82d928e79060c",
             # HereLiesAz/IDEaz:.github/workflows/android-play-release.yml (play build type AAB)
             "c7e122f70a64cbbe2e7ea3f19b61c68313686693ada5e2b804f766f2fc7bb361",
+            # HereLiesAz/BarCodeNcrypt:.github/workflows/android-play-release.yml (default branch master)
+            "e9c5ba36a9b494bf92d79514d40dc97110d9331eeb2b7ec7060df8782501ce47",
             # HereLiesAz/illumera:.github/workflows/android-play-release.yml
             "2d029665f7809ab5218d583d5ad5b98ce5d85b9cc064831ed07a58bd3894af49",
             # HereLiesAz/CleanUnderwear:.github/workflows/android-play-release.yml
@@ -141,6 +143,8 @@ SEMANTIC_WORKFLOWS: Final[dict[str, dict[str, object]]] = {
             "9499cb9e58121ffdd6224419428fbbe547aea333580b565b3992d3459af0f53d",
             # HereLiesAz/IDEaz:.github/workflows/android-github-release.yml (universal APK via bundletool)
             "9ee4ac3912b49da83bba40abd121f12eae09825b5ce25a32acbbc42e72506920",
+            # HereLiesAz/BarCodeNcrypt:.github/workflows/android-github-release.yml (default branch master)
+            "7e2589947ac5662d2fa61136bb131c8a413bbfdea5229f9850060ec0886d3098",
             # HereLiesAz/illumera:.github/workflows/android-github-release.yml
             "4104c9193e797a14d126b161d4bca1da9e373c8033eb7293f5a5d0583744374f",
             # HereLiesAz/CleanUnderwear:.github/workflows/android-github-release.yml
@@ -954,6 +958,15 @@ PURPOSE_PROFILES: Final[dict[str, dict[str, object]]] = {
     "9499cb9e58121ffdd6224419428fbbe547aea333580b565b3992d3459af0f53d": {"signing": "pem-chain", "chain_secret": "KEYSTORE_CHAIN", "java_version": "21", "google_services": "template", "inject_signing_args": True, "build_command": "./gradlew :app:assembleRelease --no-daemon --stacktrace", "artifact_glob": "app/build/outputs/apk/release/*.apk", "mapping_file": "app/build/outputs/mapping/release/mapping.txt", "persist_version": False, "app_name": "The Lexorcist"},
     "c7e122f70a64cbbe2e7ea3f19b61c68313686693ada5e2b804f766f2fc7bb361": {"signing": "pem-chain", "java_version": "21", "google_services": "none", "inject_signing_args": False, "version_arg": "versionCodeOverride", "package_name": "com.hereliesaz.ideaz", "build_command": "bash scripts/central-release-build.sh aab", "aab_glob": "app/build/outputs/bundle/play/*.aab", "mapping_file": "app/build/outputs/mapping/play/mapping.txt", "publish_on_push": True, "publish_default": True, "tracks": PLAY_TRACKS, "release_app_name": "IDEaz"},
     "9ee4ac3912b49da83bba40abd121f12eae09825b5ce25a32acbbc42e72506920": {"signing": "pem-chain", "chain_secret": "KEYSTORE_CHAIN", "java_version": "21", "google_services": "none", "inject_signing_args": False, "build_command": "bash scripts/central-release-build.sh apk", "artifact_glob": "app/build/outputs/universal/release/*.apk", "mapping_file": "app/build/outputs/mapping/release/mapping.txt", "persist_version": False, "app_name": "IDEaz"},
+
+    # BarCodeNcrypt: KMP app, thin :app over :shared, no Firebase, no network. The app reads
+    # KEYSTORE_PATH / KEYSTORE_PASSWORD / KEY_ALIAS / KEY_PASSWORD from the environment, which
+    # the central build exports unprefixed. CI_RELEASE=true makes the build fail instead of
+    # falling back to the debug key when signing is missing. version.properties carries
+    # versionMajor/Minor/Patch/Build, the keys the central version step rewrites; -PversionBuild
+    # may raise but never lower the code.
+    "7e2589947ac5662d2fa61136bb131c8a413bbfdea5229f9850060ec0886d3098": {"signing": "raw-jks", "java_version": "21", "google_services": "none", "build_command": "CI_RELEASE=true ./gradlew :app:assembleRelease --no-daemon --stacktrace", "artifact_glob": "app/build/outputs/apk/release/*.apk", "mapping_file": "app/build/outputs/mapping/release/mapping.txt", "app_name": "BarCodeNcrypt"},
+    "e9c5ba36a9b494bf92d79514d40dc97110d9331eeb2b7ec7060df8782501ce47": {"signing": "raw-jks", "java_version": "21", "google_services": "none", "package_name": "com.hereliesaz.barcodencrypt", "build_command": "CI_RELEASE=true ./gradlew :app:bundleRelease --no-daemon --stacktrace", "aab_glob": "app/build/outputs/bundle/release/*.aab", "mapping_file": "app/build/outputs/mapping/release/mapping.txt", "publish_on_push": True, "publish_default": True, "tracks": [{"track": "internal", "status": "completed"}], "release_app_name": "BarCodeNcrypt"},
     "2d029665f7809ab5218d583d5ad5b98ce5d85b9cc064831ed07a58bd3894af49": {**ILLUMERA_STREMIO_AARS, "signing": "raw-jks", "java_version": "21", "google_services": "none", "package_name": "com.hereliesaz.illumera", "version_arg": "versionCode", "build_command": "./gradlew :app:testDebugUnitTest :app:lintRelease :app:bundlePlay --no-daemon --stacktrace", "aab_glob": "app/build/outputs/bundle/play/*.aab", "mapping_file": "app/build/outputs/mapping/play/mapping.txt", "publish_on_push": True, "publish_default": True, "persist_version": False, "tracks": PLAY_TRACKS, "release_app_name": "illumera"},
     "4104c9193e797a14d126b161d4bca1da9e373c8033eb7293f5a5d0583744374f": {**ILLUMERA_STREMIO_AARS, "signing": "raw-jks", "java_version": "21", "google_services": "none", "build_command": "./gradlew :app:assembleRelease --no-daemon --stacktrace -PversionCode=\"$ANDROID_VERSION_CODE\" -PversionName=\"$VERSION\"", "artifact_glob": "app/build/outputs/apk/release/*.apk", "mapping_file": "app/build/outputs/mapping/release/mapping.txt", "persist_version": False, "app_name": "illumera"},
     "e02a72a6cc15e9eee828c04ba812cca236b4326e471c55c67816e18d0940ecba": {"signing": "raw-jks", "java_version": "21", "google_services": "none", "inject_signing_args": True, "package_name": "com.hereliesaz.cleanunderwear", "build_command": "./gradlew :app:bundleRelease --no-daemon --stacktrace", "aab_glob": "app/build/outputs/bundle/release/*.aab", "mapping_file": "app/build/outputs/mapping/release/mapping.txt", "publish_on_push": True, "publish_default": True, "tracks": PLAY_TRACKS, "release_app_name": "CleanUnderwear"},

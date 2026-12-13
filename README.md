@@ -6,17 +6,17 @@ full history of the last 20 runs is in `repositories/<repository_id>.json`.
 
 | Repository | Workflow | State | Run | Branch | Commit | Updated | Report |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| [HereLiesAz/aive](https://github.com/HereLiesAz/aive) | Android CI | ❌ failure | [#4166](https://github.com/HereLiesAz/aive/actions/runs/48998074399) | main | `c8f2471` | 2026-12-12T16:37:03Z |  |
-| [HereLiesAz/aive](https://github.com/HereLiesAz/aive) | BITCOS Engine | ❌ failure | [#120](https://github.com/HereLiesAz/aive/actions/runs/48998058613) | main | `3b6cc69` | 2026-12-12T16:32:43Z |  |
+| [HereLiesAz/aive](https://github.com/HereLiesAz/aive) | Android CI | ✅ success | [#4177](https://github.com/HereLiesAz/aive/actions/runs/49154874976) | main | `7ca1df8` | 2026-12-13T19:52:09Z |  |
+| [HereLiesAz/aive](https://github.com/HereLiesAz/aive) | BITCOS Engine | ✅ success | [#122](https://github.com/HereLiesAz/aive/actions/runs/49138433190) | main | `4b74f71` | 2026-12-13T17:11:39Z |  |
 | [HereLiesAz/aive](https://github.com/HereLiesAz/aive) | Dependency Submission | ✅ success | [#185](https://github.com/HereLiesAz/aive/actions/runs/48929627038) | main | `735b98d` | 2026-12-12T04:17:13.932Z |  |
-| [HereLiesAz/aive](https://github.com/HereLiesAz/aive) | Build and Deploy | ❌ failure | [#3513](https://github.com/HereLiesAz/aive/actions/runs/48998074452) | main | `c8f2471` | 2026-12-12T16:47:01Z |  |
-| [HereLiesAz/aive](https://github.com/HereLiesAz/aive) | Termux proot watch | ⏭ skipped | [#119](https://github.com/HereLiesAz/aive/actions/runs/48999656383) | main | `9d94d03` | 2026-12-12T16:47:09Z |  |
+| [HereLiesAz/aive](https://github.com/HereLiesAz/aive) | Build and Deploy | ❌ failure | [#3524](https://github.com/HereLiesAz/aive/actions/runs/49154874956) | main | `7ca1df8` | 2026-12-13T19:50:43.623Z |  |
+| [HereLiesAz/aive](https://github.com/HereLiesAz/aive) | Termux proot watch | ⏭ skipped | [#130](https://github.com/HereLiesAz/aive/actions/runs/49155764899) | main | `d61f9f8` | 2026-12-13T19:50:55.495Z |  |
 | [HereLiesAz/BarCodeNcrypt](https://github.com/HereLiesAz/BarCodeNcrypt) | CI | ✅ success | [#93](https://github.com/HereLiesAz/BarCodeNcrypt/actions/runs/48941753435) | master | `69064f7` | 2026-12-12T06:33:26.098Z |  |
 | [HereLiesAz/camera-unroll](https://github.com/HereLiesAz/camera-unroll) | CI | ✅ success | [#21](https://github.com/HereLiesAz/camera-unroll/actions/runs/46346847129) | main | `e428387` | 2026-11-30T03:26:31Z | android: Debug and release (R8) APKs build; unit tests; lint; test: Common unit tests; web and desktop compile |
 | [HereLiesAz/CaptureTheFlag](https://github.com/HereLiesAz/CaptureTheFlag) | CI | ✅ success | [#61](https://github.com/HereLiesAz/CaptureTheFlag/actions/runs/48727756206) | main | `f98473e` | 2026-12-11T06:25:46Z | test: Node and shared tests |
 | [HereLiesAz/clappiest](https://github.com/HereLiesAz/clappiest) | CI | ✅ success | [#7](https://github.com/HereLiesAz/clappiest/actions/runs/48707753981) | main | `22b0e9f` | 2026-12-11T03:44:40Z | unit-tests: JVM unit tests (:app:testDebugUnitTest) |
-| [HereLiesAz/convey](https://github.com/HereLiesAz/convey) | Build | ✅ success | [#209](https://github.com/HereLiesAz/convey/actions/runs/48934560705) | main | `8ecf1b8` | 2026-12-12T05:13:56.423Z |  |
-| [HereLiesAz/convey-web](https://github.com/HereLiesAz/convey-web) | CI | ✅ success | [#55](https://github.com/HereLiesAz/convey-web/actions/runs/47636906993) | main | `2257978` | 2026-12-06T10:10:56Z |  |
+| [HereLiesAz/convey](https://github.com/HereLiesAz/convey) | Build | ✅ success | [#235](https://github.com/HereLiesAz/convey/actions/runs/49136272636) | main | `1544fdd` | 2026-12-13T16:51:27Z |  |
+| [HereLiesAz/convey-web](https://github.com/HereLiesAz/convey-web) | CI | ✅ success | [#97](https://github.com/HereLiesAz/convey-web/actions/runs/49175585078) | claude/visual-parity-fixes-1 | `6add996` | 2026-12-13T22:59:57Z |  |
 | [HereLiesAz/Conveyance](https://github.com/HereLiesAz/Conveyance) | CI | ✅ success | [#265](https://github.com/HereLiesAz/Conveyance/actions/runs/48735411307) | 0.5.8 | `c9f7c8f` | 2026-12-11T07:22:31Z |  |
 | [HereLiesAz/hahapewpew](https://github.com/HereLiesAz/hahapewpew) | Shift S2.7 visual QA | ✅ success | [#223](https://github.com/HereLiesAz/hahapewpew/actions/runs/44835919601) | main | `837fda9` | 2026-11-20T23:28:15Z |  |
 | [HereLiesAz/HG2Gui](https://github.com/HereLiesAz/HG2Gui) | CI | ✅ success | [#362](https://github.com/HereLiesAz/HG2Gui/actions/runs/48736005633) | master | `52e7471` | 2026-12-11T07:28:29.666Z |  |

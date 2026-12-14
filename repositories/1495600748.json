@@ -4,11 +4,33 @@
     "id": 1495600748,
     "full_name": "HereLiesAz/rifling"
   },
-  "updated_at": "2026-12-14T09:29:55.198Z",
+  "updated_at": "2026-12-14T09:30:17.009Z",
   "workflows": {
     ".github/workflows/android-ci.yml": {
       "name": "Android CI",
       "runs": [
+        {
+          "run_id": 49254853847,
+          "jobs": {
+            "build-test": {
+              "run_attempt": 1,
+              "status": "queued",
+              "conclusion": null,
+              "html_url": "https://github.com/HereLiesAz/rifling/actions/runs/49254853847/job/151533800531",
+              "started_at": "2026-12-14T09:30:16Z",
+              "completed_at": null,
+              "steps_completed": 0,
+              "steps_total": 0,
+              "current_step": null
+            }
+          },
+          "reports": {},
+          "created_at": "2026-12-14T09:30:17.009Z",
+          "sha": "e3ecd750d9d23a0d6a7bf88a0ba0cd0a9f3fb3d7",
+          "branch": "claude/keen-einstein-re72gy",
+          "status": "queued",
+          "updated_at": "2026-12-14T09:30:17.009Z"
+        },
         {
           "run_id": 49254004449,
           "jobs": {
@@ -594,24 +616,6 @@
           "event": "push",
           "branch": "main",
           "updated_at": "2026-12-14T06:54:48.796Z"
-        },
-        {
-          "run_id": 49230097407,
-          "jobs": {},
-          "reports": {
-            "build-test": {
-              "status": "success",
-              "summary": "Android build, JVM tests and instrumentation test APK compilation",
-              "data": null,
-              "run_attempt": "1",
-              "reported_at": "2026-12-14T06:53:32.164Z"
-            }
-          },
-          "created_at": "2026-12-14T06:53:32.164Z",
-          "sha": "ba59e523955babb2f9b847c23a302042300ac313",
-          "event": "pull_request",
-          "branch": "refs/pull/2/merge",
-          "updated_at": "2026-12-14T06:53:32.164Z"
         }
       ]
     }

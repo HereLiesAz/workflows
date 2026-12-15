@@ -4,11 +4,33 @@
     "id": 1495600748,
     "full_name": "HereLiesAz/rifling"
   },
-  "updated_at": "2026-12-15T20:32:06.496Z",
+  "updated_at": "2026-12-15T20:32:07.876Z",
   "workflows": {
     ".github/workflows/android-ci.yml": {
       "name": "Android CI",
       "runs": [
+        {
+          "run_id": 49640589659,
+          "jobs": {
+            "emulator-test": {
+              "run_attempt": 1,
+              "status": "completed",
+              "conclusion": "skipped",
+              "html_url": "https://github.com/HereLiesAz/rifling/actions/runs/49640589659/job/152886113783",
+              "started_at": "2026-12-15T20:32:06Z",
+              "completed_at": "2026-12-15T20:32:06Z",
+              "steps_completed": 0,
+              "steps_total": 0,
+              "current_step": null
+            }
+          },
+          "reports": {},
+          "created_at": "2026-12-15T20:32:07.876Z",
+          "sha": "ecb6c6a69a3d1f9c0ee4b40063318ef8349f94b0",
+          "branch": "main",
+          "status": "in_progress",
+          "updated_at": "2026-12-15T20:32:07.876Z"
+        },
         {
           "run_id": 49640580697,
           "jobs": {
@@ -1163,72 +1185,6 @@
           "html_url": "https://github.com/HereLiesAz/rifling/actions/runs/49489914675",
           "started_at": "2026-12-15T07:39:20Z",
           "updated_at": "2026-12-15T07:45:41Z"
-        },
-        {
-          "run_id": 49488357132,
-          "jobs": {
-            "emulator-test": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "skipped",
-              "html_url": "https://github.com/HereLiesAz/rifling/actions/runs/49488357132/job/152348589090",
-              "started_at": "2026-12-15T07:28:59Z",
-              "completed_at": "2026-12-15T07:28:58Z",
-              "steps_completed": 0,
-              "steps_total": 0,
-              "current_step": null
-            },
-            "lint-and-release-build": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "success",
-              "html_url": "https://github.com/HereLiesAz/rifling/actions/runs/49488357132/job/152348585903",
-              "started_at": "2026-12-15T07:29:01Z",
-              "completed_at": "2026-12-15T07:38:05Z",
-              "steps_completed": 12,
-              "steps_total": 12,
-              "current_step": null
-            },
-            "build-test": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "failure",
-              "html_url": "https://github.com/HereLiesAz/rifling/actions/runs/49488357132/job/152348586359",
-              "started_at": "2026-12-15T07:29:01Z",
-              "completed_at": "2026-12-15T07:33:45Z",
-              "steps_completed": 12,
-              "steps_total": 12,
-              "current_step": null
-            }
-          },
-          "reports": {
-            "build-test": {
-              "status": "failure",
-              "summary": "Android build, JVM tests and instrumentation test APK compilation",
-              "data": null,
-              "run_attempt": "1",
-              "reported_at": "2026-12-15T07:33:30.517Z"
-            },
-            "lint-and-release-build": {
-              "status": "success",
-              "summary": "Android lint and release-configuration build",
-              "data": null,
-              "run_attempt": "1",
-              "reported_at": "2026-12-15T07:37:46.915Z"
-            }
-          },
-          "created_at": "2026-12-15T07:28:59.470Z",
-          "source_updated_at": "2026-12-15T07:38:05Z",
-          "run_number": 103,
-          "run_attempt": 1,
-          "event": "push",
-          "branch": "main",
-          "sha": "104b68647f90c5219b0d36909a9c10ae687075fd",
-          "status": "completed",
-          "conclusion": "failure",
-          "html_url": "https://github.com/HereLiesAz/rifling/actions/runs/49488357132",
-          "started_at": "2026-12-15T07:28:58Z",
-          "updated_at": "2026-12-15T07:38:05Z"
         }
       ]
     }

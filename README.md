@@ -6,11 +6,11 @@ full history of the last 20 runs is in `repositories/<repository_id>.json`.
 
 | Repository | Workflow | State | Run | Branch | Commit | Updated | Report |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| [HereLiesAz/aive](https://github.com/HereLiesAz/aive) | Android CI | ✅ success | [#4475](https://github.com/HereLiesAz/aive/actions/runs/49904971574) | main | `e5ac574` | 2026-12-16T21:11:53Z |  |
+| [HereLiesAz/aive](https://github.com/HereLiesAz/aive) | Android CI | ✅ success | [#4484](https://github.com/HereLiesAz/aive/actions/runs/49925318505) | main | `704c7e2` | 2026-12-16T22:55:40Z |  |
 | [HereLiesAz/aive](https://github.com/HereLiesAz/aive) | BITCOS Engine | ✅ success | [#124](https://github.com/HereLiesAz/aive/actions/runs/49241195470) | main | `1908229` | 2026-12-14T08:14:27.630Z |  |
 | [HereLiesAz/aive](https://github.com/HereLiesAz/aive) | Dependency Submission | ✅ success | [#189](https://github.com/HereLiesAz/aive/actions/runs/49520385377) | main | `50b642e` | 2026-12-15T10:39:37Z |  |
-| [HereLiesAz/aive](https://github.com/HereLiesAz/aive) | Build and Deploy | ⏳ in_progress (4/6 jobs) | [#3822](https://github.com/HereLiesAz/aive/actions/runs/49904971758) | main | `e5ac574` | 2026-12-16T21:29:37.446Z |  |
-| [HereLiesAz/aive](https://github.com/HereLiesAz/aive) | Termux proot watch | ⏭ skipped | [#427](https://github.com/HereLiesAz/aive/actions/runs/49907400397) | main | `358e8d0` | 2026-12-16T21:19:03Z |  |
+| [HereLiesAz/aive](https://github.com/HereLiesAz/aive) | Build and Deploy | ⏹ cancelled | [#3831](https://github.com/HereLiesAz/aive/actions/runs/49925319086) | main | `704c7e2` | 2026-12-17T00:22:36Z |  |
+| [HereLiesAz/aive](https://github.com/HereLiesAz/aive) | Termux proot watch | ⏭ skipped | [#437](https://github.com/HereLiesAz/aive/actions/runs/49940708081) | main | `82f7f25` | 2026-12-17T00:22:49.350Z |  |
 | [HereLiesAz/android-app-template](https://github.com/HereLiesAz/android-app-template) | Android and shared CI | ⏳ queued | #49765790897 | refs/pull/2/merge | `3f246b9` | 2026-12-16T09:37:30.345Z | verify: failure |
 | [HereLiesAz/BarCodeNcrypt](https://github.com/HereLiesAz/BarCodeNcrypt) | CI | ✅ success | [#96](https://github.com/HereLiesAz/BarCodeNcrypt/actions/runs/49271413120) | master | `40ad556` | 2026-12-14T11:08:10Z |  |
 | [HereLiesAz/camera-unroll](https://github.com/HereLiesAz/camera-unroll) | CI | ✅ success | [#21](https://github.com/HereLiesAz/camera-unroll/actions/runs/46346847129) | main | `e428387` | 2026-11-30T03:26:31Z | android: Debug and release (R8) APKs build; unit tests; lint; test: Common unit tests; web and desktop compile |

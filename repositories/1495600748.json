@@ -4,11 +4,28 @@
     "id": 1495600748,
     "full_name": "HereLiesAz/rifling"
   },
-  "updated_at": "2026-12-19T01:17:08.400Z",
+  "updated_at": "2026-12-19T01:18:17.330Z",
   "workflows": {
     ".github/workflows/android-ci.yml": {
       "name": "Android CI",
       "runs": [
+        {
+          "run_id": 50424291382,
+          "jobs": {},
+          "reports": {},
+          "created_at": "2026-12-19T01:18:17.330Z",
+          "source_updated_at": "2026-12-19T01:18:16Z",
+          "run_number": 128,
+          "run_attempt": 1,
+          "event": "pull_request",
+          "branch": "claude/tls",
+          "sha": "2a47423c426f67642c0dda554690bbd198ff7484",
+          "status": "queued",
+          "conclusion": null,
+          "html_url": "https://github.com/HereLiesAz/rifling/actions/runs/50424291382",
+          "started_at": "2026-12-19T01:18:16Z",
+          "updated_at": "2026-12-19T01:18:16Z"
+        },
         {
           "run_id": 50423603010,
           "jobs": {
@@ -1178,72 +1195,6 @@
           "conclusion": "success",
           "html_url": "https://github.com/HereLiesAz/rifling/actions/runs/49513373307",
           "started_at": "2026-12-15T09:58:15Z"
-        },
-        {
-          "run_id": 49513364492,
-          "jobs": {
-            "lint-and-release-build": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "success",
-              "html_url": "https://github.com/HereLiesAz/rifling/actions/runs/49513364492/job/152433601838",
-              "started_at": "2026-12-15T09:58:15Z",
-              "completed_at": "2026-12-15T10:06:34Z",
-              "steps_completed": 12,
-              "steps_total": 12,
-              "current_step": null
-            },
-            "build-test": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "success",
-              "html_url": "https://github.com/HereLiesAz/rifling/actions/runs/49513364492/job/152433602254",
-              "started_at": "2026-12-15T09:58:15Z",
-              "completed_at": "2026-12-15T10:02:38Z",
-              "steps_completed": 12,
-              "steps_total": 12,
-              "current_step": null
-            },
-            "emulator-test": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "skipped",
-              "html_url": "https://github.com/HereLiesAz/rifling/actions/runs/49513364492/job/152433605305",
-              "started_at": "2026-12-15T09:58:13Z",
-              "completed_at": "2026-12-15T09:58:13Z",
-              "steps_completed": 0,
-              "steps_total": 0,
-              "current_step": null
-            }
-          },
-          "reports": {
-            "build-test": {
-              "status": "success",
-              "summary": "Android build, JVM tests and instrumentation test APK compilation",
-              "data": null,
-              "run_attempt": "1",
-              "reported_at": "2026-12-15T10:02:32.901Z"
-            },
-            "lint-and-release-build": {
-              "status": "success",
-              "summary": "Android lint and release-configuration build",
-              "data": null,
-              "run_attempt": "1",
-              "reported_at": "2026-12-15T10:06:30.463Z"
-            }
-          },
-          "created_at": "2026-12-15T09:58:13.727Z",
-          "sha": "0b1c07fb18b05878112db38038da81563ac78176",
-          "branch": "claude/release-package-fix",
-          "status": "completed",
-          "updated_at": "2026-12-15T10:06:35Z",
-          "source_updated_at": "2026-12-15T10:06:35Z",
-          "run_number": 108,
-          "run_attempt": 1,
-          "event": "pull_request",
-          "conclusion": "success",
-          "html_url": "https://github.com/HereLiesAz/rifling/actions/runs/49513364492",
-          "started_at": "2026-12-15T09:58:12Z"
         }
       ]
     }

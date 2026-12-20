@@ -15,6 +15,12 @@ const INTERNAL = new Set([
   ".github/workflows/version-contract-sync.yml",
 ]);
 
+// A change to one branch arrives as both `push` and `pull_request`; a newer run of either
+// supersedes an older run of either, so they share one identity. The PR action (opened,
+// synchronize) and base ref never split it. Fork heads stay separate through the head repository.
+const CHANGE_EVENTS = new Set(["push", "pull_request", "pull_request_target"]);
+const eventClass = event => CHANGE_EVENTS.has(event) ? "change" : event;
+
 const PER_TARGET = new Set([
   ".github/workflows/sync-registry-changes.yml",
   ".github/workflows/sync-repository.yml",
@@ -36,7 +42,7 @@ export function duplicateIdentity(repository, run, registered = []) {
     // does not expose, so two dispatches on one branch are not provably duplicates: cancelling the
     // older would lose a deploy to a different target. No reliable identity, nothing is cancelled.
     if (event === "workflow_dispatch") return null;
-    return `${repository.id}:${id}:${event}:${head}:${branch}`;
+    return `${repository.id}:${id}:${eventClass(event)}:${head}:${branch}`;
   }
   const path = String(run.path || "");
   // The gateway carries distinct events. Dropping a queued event loses its dispatch.
@@ -90,8 +96,10 @@ export async function boundCentralIdentity(repository, run, registered, readBind
   // cannot be proven superseded by another run on the same ref.
   if (!["push", "pull_request", "pull_request_target"].includes(binding.target_event_name) ||
       !binding.cancellation_ref || !binding.workflow_path) return null;
+  // push and pull_request share a branch ref, so both collapse into one "change" identity;
+  // action and base ref only distinguish events that are not branch changes.
   return JSON.stringify([binding.repository_id, eligibleWorkflow(path)?path:run.workflow_id, binding.workflow_path,
-    binding.target_event_name, binding.cancellation_ref, binding.target_action || "", binding.target_base_ref || ""]);
+    eventClass(binding.target_event_name), binding.cancellation_ref, "", ""]);
 }
 
 export function historicalAverageMs(runs) {

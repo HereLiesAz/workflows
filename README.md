@@ -58,11 +58,12 @@ it force-cancels only if elapsed runtime is **strictly less than half** their
 arithmetic mean. Without those data, it lets the running job finish. This is a historical runtime estimate, not measured job completion.
 
 The worker matches a registered repository's local runs by immutable workflow ID,
-repository, event and head ref (head repository and branch): a run supersedes only an
-older run of the same workflow for the same event on the same branch, so concurrent pull
-requests and `main` never cancel each other. A run without a reliable head branch or event is left
+repository and head ref (head repository and branch): a run supersedes only an
+older run of the same workflow on the same branch, so concurrent pull
+requests and `main` never cancel each other. `push`, `pull_request` and `pull_request_target`
+count as one kind of change, so a push to a PR branch and the PR run it triggers supersede each other. A run without a reliable head branch or event is left
 alone; manually dispatched local runs are excluded because their inputs may differ. Centralized multi-tenant workflows instead use their immutable outcome binding: target repository,
-original workflow path, event/action, full ref and base ref. Central supersession applies to push and pull-request events; CodeQL across accounts uses timestamps rather than comparing repository-scoped run IDs. Two source workflows sharing one
+original workflow path, full ref and change kind (push and pull-request events share one; the PR action and base ref do not split it). Central supersession applies to push and pull-request events; CodeQL across accounts uses timestamps rather than comparing repository-scoped run IDs. Two source workflows sharing one
 executor and display title cannot cancel each other. A legacy binding lacking this evidence is
 left alone; running cancellation resumes after three valid successful durations for the identity.
 A repository or registry sync is keyed by its run-name, which names its target, so syncs

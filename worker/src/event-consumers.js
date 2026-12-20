@@ -236,7 +236,6 @@ export const EVENT_CONSUMERS = {
   "1031039591": {
     "repository": "HereLiesAz/aive",
     "events": [
-      "pull_request",
       "push",
       "workflow_dispatch"
     ],

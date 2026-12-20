@@ -27,24 +27,6 @@ export const EVENT_CONSUMERS = {
       "push"
     ]
   },
-  "570093239": {
-    "repository": "HereLiesAz/roguehostapd",
-    "events": [
-      "push"
-    ]
-  },
-  "570093315": {
-    "repository": "HereLiesAz/extra-phishing-pages",
-    "events": [
-      "push"
-    ]
-  },
-  "570093935": {
-    "repository": "HereLiesAz/pi-pwnbox-rogueap",
-    "events": [
-      "push"
-    ]
-  },
   "570094203": {
     "repository": "HereLiesAz/gpd-pocket-ubuntu-respin",
     "events": [
@@ -63,12 +45,6 @@ export const EVENT_CONSUMERS = {
       "push"
     ]
   },
-  "574358297": {
-    "repository": "HereLiesAz/wifi-arsenal",
-    "events": [
-      "push"
-    ]
-  },
   "605276769": {
     "repository": "HereLiesAz/Infinite-Storage-Glitch",
     "events": [
@@ -77,12 +53,6 @@ export const EVENT_CONSUMERS = {
   },
   "635547709": {
     "repository": "HereLiesAz/PhoneSploit-Pro",
-    "events": [
-      "push"
-    ]
-  },
-  "666880764": {
-    "repository": "HereLiesAz/iPwn",
     "events": [
       "push"
     ]
@@ -113,12 +83,6 @@ export const EVENT_CONSUMERS = {
   },
   "815583491": {
     "repository": "HereLiesAz/SmsBackdoor",
-    "events": [
-      "push"
-    ]
-  },
-  "868637226": {
-    "repository": "HereLiesAz/www_brute",
     "events": [
       "push"
     ]
@@ -285,12 +249,6 @@ export const EVENT_CONSUMERS = {
       "workflow_dispatch"
     ]
   },
-  "1035440042": {
-    "repository": "HereLiesAz/kbox2d",
-    "events": [
-      "push"
-    ]
-  },
   "1035536798": {
     "repository": "HereLiesAz/ReverseLookupAPI",
     "events": [
@@ -330,12 +288,6 @@ export const EVENT_CONSUMERS = {
   },
   "1042930308": {
     "repository": "HereLiesAz/maskkaocessor",
-    "events": [
-      "push"
-    ]
-  },
-  "1044025085": {
-    "repository": "HereLiesAz/kFizzix",
     "events": [
       "push"
     ]
@@ -418,12 +370,6 @@ export const EVENT_CONSUMERS = {
   },
   "1120768553": {
     "repository": "HereLiesAz/IDEaz-flutter-test",
-    "events": [
-      "push"
-    ]
-  },
-  "1120831810": {
-    "repository": "HereLiesAz/fluttertest",
     "events": [
       "push"
     ]
@@ -569,12 +515,6 @@ export const EVENT_CONSUMERS = {
   },
   "1239036327": {
     "repository": "HereLiesAz/doxray",
-    "events": [
-      "push"
-    ]
-  },
-  "1240930142": {
-    "repository": "HereLiesAz/gifmaker",
     "events": [
       "push"
     ]

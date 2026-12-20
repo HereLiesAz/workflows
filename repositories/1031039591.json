@@ -4,7 +4,7 @@
     "id": 1031039591,
     "full_name": "HereLiesAz/aive"
   },
-  "updated_at": "2026-12-20T12:53:18.451Z",
+  "updated_at": "2026-12-20T12:53:25.656Z",
   "workflows": {
     ".github/workflows/bitcos-engine.yml": {
       "name": "BITCOS Engine",
@@ -662,6 +662,28 @@
     ".github/workflows/multiplatform.yml": {
       "name": "Build and Deploy",
       "runs": [
+        {
+          "run_id": 50627677084,
+          "jobs": {
+            "Claude connector tests (Node)": {
+              "run_attempt": 1,
+              "status": "queued",
+              "conclusion": null,
+              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50627677084/job/156219174852",
+              "started_at": "2026-12-20T12:53:10Z",
+              "completed_at": null,
+              "steps_completed": 0,
+              "steps_total": 0,
+              "current_step": null
+            }
+          },
+          "reports": {},
+          "created_at": "2026-12-20T12:53:25.656Z",
+          "sha": "fcd504d6711c12d61921d5732544985af50365c8",
+          "branch": "claude/memory-related-keyed",
+          "status": "queued",
+          "updated_at": "2026-12-20T12:53:25.656Z"
+        },
         {
           "run_id": 50627555881,
           "jobs": {
@@ -1458,68 +1480,6 @@
           "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50626168892",
           "started_at": "2026-12-20T12:38:12Z",
           "updated_at": "2026-12-20T12:42:05Z"
-        },
-        {
-          "run_id": 50626156613,
-          "jobs": {
-            "Resolve four-part version": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "success",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50626156613/job/156214443344",
-              "started_at": "2026-12-20T12:39:41Z",
-              "completed_at": "2026-12-20T12:39:57Z",
-              "steps_completed": 5,
-              "steps_total": 5,
-              "current_step": null
-            },
-            "Claude connector tests (Node)": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "success",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50626156613/job/156214443471",
-              "started_at": "2026-12-20T12:39:53Z",
-              "completed_at": "2026-12-20T12:40:19Z",
-              "steps_completed": 7,
-              "steps_total": 7,
-              "current_step": null
-            },
-            "build": {
-              "run_attempt": 1,
-              "status": "in_progress",
-              "conclusion": null,
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50626156613/job/156214443024",
-              "started_at": "2026-12-20T12:38:40Z",
-              "completed_at": null,
-              "steps_completed": 0,
-              "steps_total": 1,
-              "current_step": "Set up job"
-            },
-            "Desktop installer (${{ matrix.platform }})": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "skipped",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50626156613/job/156215033975",
-              "started_at": "2026-12-20T12:39:58Z",
-              "completed_at": "2026-12-20T12:39:57Z",
-              "steps_completed": 0,
-              "steps_total": 0,
-              "current_step": null
-            }
-          },
-          "reports": {},
-          "created_at": "2026-12-20T12:38:06.187Z",
-          "source_updated_at": "2026-12-20T12:39:53Z",
-          "run_number": 3982,
-          "run_attempt": 1,
-          "event": "pull_request",
-          "branch": "claude/memory-windowed-passes",
-          "sha": "8e0d959a0068d687f19e8e017ddde9833d2b1e08",
-          "status": "in_progress",
-          "conclusion": null,
-          "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50626156613",
-          "started_at": "2026-12-20T12:38:05Z",
-          "updated_at": "2026-12-20T12:40:25.695Z"
         }
       ]
     },

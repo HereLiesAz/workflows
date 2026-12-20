@@ -4,7 +4,7 @@
     "id": 1031039591,
     "full_name": "HereLiesAz/aive"
   },
-  "updated_at": "2026-12-20T20:01:31.518Z",
+  "updated_at": "2026-12-20T20:01:32.907Z",
   "workflows": {
     ".github/workflows/bitcos-engine.yml": {
       "name": "BITCOS Engine",
@@ -2077,6 +2077,28 @@
       "name": "Android CI",
       "runs": [
         {
+          "run_id": 50673093972,
+          "jobs": {
+            "android-live-acceptance": {
+              "run_attempt": 1,
+              "status": "completed",
+              "conclusion": "skipped",
+              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50673093972/job/156361412842",
+              "started_at": "2026-12-20T20:01:31Z",
+              "completed_at": "2026-12-20T20:01:30Z",
+              "steps_completed": 0,
+              "steps_total": 0,
+              "current_step": null
+            }
+          },
+          "reports": {},
+          "created_at": "2026-12-20T20:01:32.907Z",
+          "sha": "82a501080792562fe58be43a628ee1194eeafe82",
+          "branch": "memory-clerks-a",
+          "status": "in_progress",
+          "updated_at": "2026-12-20T20:01:32.907Z"
+        },
+        {
           "run_id": 50632702067,
           "jobs": {
             "emulator-smoke": {
@@ -2962,54 +2984,6 @@
           "conclusion": null,
           "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50631300823",
           "started_at": "2026-12-20T13:28:34Z"
-        },
-        {
-          "run_id": 50631245993,
-          "jobs": {
-            "unit-tests": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "failure",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50631245993/job/156230303585",
-              "started_at": "2026-12-20T14:32:20Z",
-              "completed_at": "2026-12-20T14:36:28Z",
-              "steps_completed": 20,
-              "steps_total": 20,
-              "current_step": null
-            },
-            "build-and-release": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "skipped",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50631245993/job/156252666897",
-              "started_at": "2026-12-20T14:36:29Z",
-              "completed_at": "2026-12-20T14:36:28Z",
-              "steps_completed": 0,
-              "steps_total": 0,
-              "current_step": null
-            }
-          },
-          "reports": {
-            "unit-tests": {
-              "status": "failure",
-              "summary": "Kotlin parity-oracle tests (informational, not gating): failure",
-              "data": null,
-              "run_attempt": "1",
-              "reported_at": "2026-12-20T14:36:14.247Z"
-            }
-          },
-          "created_at": "2026-12-20T14:32:24.795Z",
-          "sha": "fa08a243321107b2f6bb2ef1f9d92a09788f6496",
-          "branch": "claude/rust-memory-consolidate-4",
-          "status": "completed",
-          "updated_at": "2026-12-20T14:36:29Z",
-          "source_updated_at": "2026-12-20T14:36:29Z",
-          "run_number": 4697,
-          "run_attempt": 1,
-          "event": "pull_request",
-          "conclusion": "failure",
-          "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50631245993",
-          "started_at": "2026-12-20T13:28:01Z"
         }
       ]
     },

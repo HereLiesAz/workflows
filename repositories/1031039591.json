@@ -4,7 +4,7 @@
     "id": 1031039591,
     "full_name": "HereLiesAz/aive"
   },
-  "updated_at": "2026-12-20T21:50:14.918Z",
+  "updated_at": "2026-12-20T21:50:16.261Z",
   "workflows": {
     ".github/workflows/bitcos-engine.yml": {
       "name": "BITCOS Engine",
@@ -1499,6 +1499,28 @@
       "name": "Android CI",
       "runs": [
         {
+          "run_id": 50684601979,
+          "jobs": {
+            "emulator-smoke": {
+              "run_attempt": 1,
+              "status": "completed",
+              "conclusion": "skipped",
+              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50684601979/job/156397684133",
+              "started_at": "2026-12-20T21:50:14Z",
+              "completed_at": "2026-12-20T21:50:14Z",
+              "steps_completed": 0,
+              "steps_total": 0,
+              "current_step": null
+            }
+          },
+          "reports": {},
+          "created_at": "2026-12-20T21:50:16.261Z",
+          "sha": "05078be1fcef216e8fcb8ecb49bcafff657de233",
+          "branch": "rust-slice5",
+          "status": "in_progress",
+          "updated_at": "2026-12-20T21:50:16.261Z"
+        },
+        {
           "run_id": 50683954372,
           "jobs": {
             "emulator-smoke": {
@@ -2177,57 +2199,6 @@
           "branch": "main",
           "status": "queued",
           "updated_at": "2026-12-20T21:22:13.419Z"
-        },
-        {
-          "run_id": 50681000859,
-          "jobs": {
-            "unit-tests": {
-              "run_attempt": 1,
-              "status": "in_progress",
-              "conclusion": null,
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50681000859/job/156386333117",
-              "started_at": "2026-12-20T21:48:03Z",
-              "completed_at": null,
-              "steps_completed": 0,
-              "steps_total": 1,
-              "current_step": "Set up job"
-            },
-            "emulator-smoke": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "skipped",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50681000859/job/156386334528",
-              "started_at": "2026-12-20T21:16:09Z",
-              "completed_at": "2026-12-20T21:16:09Z",
-              "steps_completed": 0,
-              "steps_total": 0,
-              "current_step": null
-            },
-            "android-live-acceptance": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "skipped",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50681000859/job/156386334420",
-              "started_at": "2026-12-20T21:16:09Z",
-              "completed_at": "2026-12-20T21:16:09Z",
-              "steps_completed": 0,
-              "steps_total": 0,
-              "current_step": null
-            }
-          },
-          "reports": {},
-          "created_at": "2026-12-20T21:16:10.018Z",
-          "sha": "eba6234f7c19e381ade8eaf439919041134f06e6",
-          "branch": "claude/rust-memory-switchover-doc",
-          "status": "in_progress",
-          "updated_at": "2026-12-20T21:48:06.672Z",
-          "source_updated_at": "2026-12-20T21:48:03Z",
-          "run_number": 4768,
-          "run_attempt": 1,
-          "event": "pull_request",
-          "conclusion": null,
-          "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50681000859",
-          "started_at": "2026-12-20T21:16:08Z"
         }
       ]
     },

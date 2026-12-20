@@ -24,10 +24,10 @@ The dedicated fork was commissioned in [913b593](https://github.com/Azcamehere/w
    statuses write and security-events write on each eligible original repository.
    Public target checkout uses the executor’s read-only job token. Build jobs cannot mint OIDC credentials; an isolated artifact-upload job and the status jobs request separately
    scoped tokens. The existing Worker outcome reporter publishes the terminal Check Run.
-4. Set the Actions repository variable `SECONDARY_EXECUTOR_ENABLED=true` on
-   **HereLiesAz/workflows**, not the fork, and run the existing Validate controller
-   workflow manually on main. Its deploy step passes the opt-in as a Worker variable
-   and registers a separately signed `/executor-webhook` on the secondary repository.
+4. The opt-in is the `SECONDARY_EXECUTOR_ENABLED` var in `wrangler.jsonc`, so every deploy
+   (Workers Builds on push to main, and the Validate controller deploy) carries it; a flag passed
+   to only one of them is reset by the other. The Validate controller deploy registers a separately
+   signed `/executor-webhook` on the secondary repository when the var is `"true"`.
    The deployment fails visibly if registration cannot complete. The secondary is
    not selected for a workflow until that workflow is active there, matching workflow blob, verified identity, and
    active lifecycle webhook are visible through its scoped App installation.
@@ -55,7 +55,7 @@ See [workflow outcomes](WORKFLOW_OUTCOMES.md). Inspect the source repository bad
 
 ## Disable or recover
 
-Set the primary Actions repository variable to `false` and run Validate controller.
+Set `SECONDARY_EXECUTOR_ENABLED` to `"false"` in `wrangler.jsonc` and merge.
 This stops new secondary assignments. The dedicated webhook remains installed so existing
 secondary executions can complete and report. Leave its installation and credentials in
 place until outstanding jobs drain. A missing or stale fork is never used for new work.

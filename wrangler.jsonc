@@ -20,6 +20,12 @@
   "triggers": {
     "crons": ["17 * * * *"]
   },
+  // Source of truth for the secondary executor opt-in. Every deploy (Workers Builds on push to
+  // main, or the Validate controller deploy) must carry it; a --var on one path alone is
+  // reset by the other. Set to "false" and merge to stop new secondary assignments.
+  "vars": {
+    "SECONDARY_EXECUTOR_ENABLED": "true"
+  },
   "secrets": {
     "required": [
       "DISPATCH_TOKEN",

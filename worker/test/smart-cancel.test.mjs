@@ -16,7 +16,7 @@ const registered = [{ id: 42, repository: "HereLiesAz/demo" }, { id: 43, reposit
 
 test("same local workflow, event and head ref across commits is one action", () => {
   const a = duplicateIdentity(repo, run(100, "queued"), registered);
-  assert.equal(a, "42:14:pull_request:hereliesaz/demo:feature");
+  assert.equal(a, "42:14:change:hereliesaz/demo:feature");
   assert.equal(duplicateIdentity(repo, run(101, "queued"), registered), a);
   assert.notEqual(duplicateIdentity(repo, run(100, "queued", null, { workflow_id: 15 }), registered), a);
   assert.equal(duplicateIdentity(repo, { workflow_id: null, event: "push", head_branch: "main" }, registered), null);
@@ -25,7 +25,11 @@ test("same local workflow, event and head ref across commits is one action", () 
 test("other branches, events and fork heads are not duplicates; no ref is no identity", () => {
   const a = duplicateIdentity(repo, run(100, "queued"), registered);
   assert.notEqual(duplicateIdentity(repo, run(100, "queued", null, { head_branch: "other" }), registered), a);
-  assert.notEqual(duplicateIdentity(repo, run(100, "queued", null, { event: "push" }), registered), a);
+  // push and pull_request on one branch are one change; other events never join it.
+  assert.equal(duplicateIdentity(repo, run(100, "queued", null, { event: "push" }), registered), a);
+  assert.equal(duplicateIdentity(repo, run(100, "queued", null, { event: "pull_request_target" }), registered), a);
+  assert.notEqual(duplicateIdentity(repo, run(100, "queued", null, { event: "schedule" }), registered), a);
+  assert.notEqual(duplicateIdentity(repo, run(100, "queued", null, { event: "push", head_branch: "main" }), registered), a);
   assert.notEqual(duplicateIdentity(repo, run(100, "queued", null,
     { head_repository: { full_name: "someone/demo" } }), registered), a);
   assert.equal(duplicateIdentity(repo, run(100, "queued", null, { head_branch: null }), registered), null);
@@ -185,12 +189,46 @@ test("bound central identities distinguish two source workflows sharing a deploy
     central_workflow: workflow.path, workflow_path: ".github/workflows/connector.yml",
     target_event_name: "push", target_ref: "main", cancellation_ref: "refs/heads/main", target_action: "", target_base_ref: "" };
   const key = await boundCentralIdentity(central, workflow, registered, async () => binding);
-  assert.equal(key, '["42",14,".github/workflows/connector.yml","push","refs/heads/main","",""]');
+  assert.equal(key, '["42",14,".github/workflows/connector.yml","change","refs/heads/main","",""]');
   assert.notEqual(key, await boundCentralIdentity(central, workflow, registered,
     async () => ({...binding, workflow_path:".github/workflows/relay.yml"})));
   assert.notEqual(key, await boundCentralIdentity(central, workflow, registered,
     async () => ({...binding, cancellation_ref:"refs/heads/feature"})));
   assert.equal(await boundCentralIdentity(central, workflow, registered, async () => null), null);
+});
+
+test("central push and pull_request runs on one branch share an identity, whatever the action or base", async () => {
+  const { boundCentralIdentity } = await import("../src/smart-cancel.js");
+  const workflow = { id: 100, workflow_id: 14, path: ".github/workflows/cloudflare-worker-deploy.yml" };
+  const binding = { central_run_id: "100", repository_id: "42", repository: "HereLiesAz/demo",
+    central_workflow: workflow.path, workflow_path: ".github/workflows/ci.yml",
+    target_event_name: "push", cancellation_ref: "refs/heads/feature", target_action: "", target_base_ref: "" };
+  const id = async b => boundCentralIdentity(central, workflow, registered, async () => b);
+  const key = await id(binding);
+  for (const variant of [
+    { target_event_name: "pull_request", target_action: "opened", target_base_ref: "main" },
+    { target_event_name: "pull_request", target_action: "synchronize", target_base_ref: "main" },
+    { target_event_name: "pull_request_target", target_action: "reopened", target_base_ref: "develop" },
+  ]) assert.equal(await id({ ...binding, ...variant }), key);
+  assert.notEqual(await id({ ...binding, target_event_name: "pull_request", cancellation_ref: "refs/heads/other" }), key);
+  assert.equal(await id({ ...binding, target_event_name: "workflow_dispatch" }), null);
+});
+
+test("a newer pull_request run cancels an older queued push run of the same branch, and not another branch's", async () => {
+  const history = [
+    run(99, "queued", null, { event: "push" }),
+    run(98, "queued", null, { event: "push", head_branch: "other" }),
+    run(97, "queued", null, { event: "schedule" }),
+  ];
+  const cancelled = [];
+  const api = async (path, method) => {
+    if (method === "POST") { cancelled.push(Number(path.match(/runs\/(\d+)\/force-cancel/)[1])); return {}; }
+    if (path.includes("/workflows/14/runs")) return { workflow_runs: path.includes("status=queued") ? history : [] };
+    assert.fail(path);
+  };
+  const decision = await cancelOlderDuplicates(repo, run(100, "queued", null, { event: "pull_request" }), api, registered, Date.parse(stamp(0)));
+  assert.deepEqual(decision.cancelled.map(c => c.id), [99]);
+  assert.deepEqual(cancelled, [99]);
 });
 
 test("a full-ref binding prevents a same-named tag cancelling a branch", async () => {

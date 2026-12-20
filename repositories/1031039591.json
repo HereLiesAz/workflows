@@ -4,7 +4,7 @@
     "id": 1031039591,
     "full_name": "HereLiesAz/aive"
   },
-  "updated_at": "2026-12-20T14:24:52.029Z",
+  "updated_at": "2026-12-20T14:24:53.740Z",
   "workflows": {
     ".github/workflows/bitcos-engine.yml": {
       "name": "BITCOS Engine",
@@ -1962,6 +1962,28 @@
           "updated_at": "2026-12-20T13:32:15Z"
         },
         {
+          "run_id": 50630219335,
+          "jobs": {
+            "unit-tests": {
+              "run_attempt": 1,
+              "status": "in_progress",
+              "conclusion": null,
+              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50630219335/job/156227095453",
+              "started_at": "2026-12-20T14:24:51Z",
+              "completed_at": null,
+              "steps_completed": 0,
+              "steps_total": 1,
+              "current_step": "Set up job"
+            }
+          },
+          "reports": {},
+          "created_at": "2026-12-20T14:24:53.740Z",
+          "sha": "bad9868092d478822964e6af0acaefd81df313cb",
+          "branch": "claude/rust-memory-consolidate-2",
+          "status": "in_progress",
+          "updated_at": "2026-12-20T14:24:53.740Z"
+        },
+        {
           "run_id": 50629750128,
           "jobs": {
             "emulator-smoke": {
@@ -1993,76 +2015,6 @@
           "branch": "main",
           "status": "queued",
           "updated_at": "2026-12-20T13:13:34.882Z"
-        },
-        {
-          "run_id": 50629700271,
-          "jobs": {
-            "android-live-acceptance": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "skipped",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50629700271/job/156225470037",
-              "started_at": "2026-12-20T13:13:00Z",
-              "completed_at": "2026-12-20T13:13:00Z",
-              "steps_completed": 0,
-              "steps_total": 0,
-              "current_step": null
-            },
-            "unit-tests": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "failure",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50629700271/job/156225468337",
-              "started_at": "2026-12-20T14:09:02Z",
-              "completed_at": "2026-12-20T14:13:03Z",
-              "steps_completed": 20,
-              "steps_total": 20,
-              "current_step": null
-            },
-            "emulator-smoke": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "skipped",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50629700271/job/156225469640",
-              "started_at": "2026-12-20T13:13:00Z",
-              "completed_at": "2026-12-20T13:13:00Z",
-              "steps_completed": 0,
-              "steps_total": 0,
-              "current_step": null
-            },
-            "build-and-release": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "skipped",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50629700271/job/156244844600",
-              "started_at": "2026-12-20T14:13:04Z",
-              "completed_at": "2026-12-20T14:13:03Z",
-              "steps_completed": 0,
-              "steps_total": 0,
-              "current_step": null
-            }
-          },
-          "reports": {
-            "unit-tests": {
-              "status": "failure",
-              "summary": "Kotlin parity-oracle tests (informational, not gating): failure",
-              "data": null,
-              "run_attempt": "1",
-              "reported_at": "2026-12-20T14:12:52.309Z"
-            }
-          },
-          "created_at": "2026-12-20T13:13:00.783Z",
-          "source_updated_at": "2026-12-20T14:13:04Z",
-          "run_number": 4687,
-          "run_attempt": 1,
-          "event": "pull_request",
-          "branch": "claude/rust-engine-validator",
-          "sha": "b993bef7b7cab4abe28c1d467c791575c334fcca",
-          "status": "completed",
-          "conclusion": "failure",
-          "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50629700271",
-          "started_at": "2026-12-20T13:13:00Z",
-          "updated_at": "2026-12-20T14:13:04Z"
         }
       ]
     },

@@ -15,7 +15,7 @@ The dedicated fork was commissioned in [913b593](https://github.com/Azcamehere/w
 1. Sign in as Azcamehere. Install [Geministrator](https://github.com/apps/geministrator)
    on the fork only, granting the controller App Actions write, contents read and
    repository webhooks write. Verify the fork is public and Actions is enabled.
-2. Keep each enabled target workflow on the fork byte-identical to primary main (same Git blob). Never merge primary main into the fork wholesale: it would restore controller workflows. Controller workflows (gateway, sync-*, validate-controller, ci-validation, remote-run-result, cancel-runs, ci-status-dashboard, clear-cache, workflow-hygiene-audit, cloudflare-worker-deploy) must stay disabled on the fork; the Worker never routes them there.
+2. Keep each enabled target workflow on the fork byte-identical to primary main (same Git blob). Never merge primary main into the fork wholesale: it would restore controller workflows. Controller workflows (gateway, sync-*, validate-controller, ci-validation, remote-run-result, cancel-runs, ci-status-dashboard, clear-cache, workflow-hygiene-audit, cloudflare-worker-deploy, version-contract-sync, kaggle-session-diagnostics) must stay disabled on the fork; the Worker never routes them there.
    The Worker never writes fork source or automatically syncs it; if a workflow's blob differs
    it routes that run to primary. Registry-only primary commits do not require a resync.
 3. The fork holds repository-level secrets (owner decision; not segregated by environment), so workflows there read them directly. `codeql-scan.yml` additionally obtains

@@ -42,6 +42,8 @@ test("missing guard, controller operations, unknown paths and manual events neve
     forPath(".github/workflows/gateway.yml"),
     forPath(".github/workflows/ci-validation.yml"),
     forPath(".github/workflows/validate-controller.yml"),
+    forPath(".github/workflows/version-contract-sync.yml"),
+    forPath(".github/workflows/kaggle-session-diagnostics.yml"),
     forPath(".github/workflows/../escape.yml"),
     forPath("scripts/evil.yml"),
     {...action,binding:{...action.binding,target_event_name:"workflow_dispatch"}},

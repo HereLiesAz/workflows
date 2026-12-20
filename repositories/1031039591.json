@@ -4,7 +4,7 @@
     "id": 1031039591,
     "full_name": "HereLiesAz/aive"
   },
-  "updated_at": "2026-12-20T21:21:42.240Z",
+  "updated_at": "2026-12-20T21:21:43.481Z",
   "workflows": {
     ".github/workflows/bitcos-engine.yml": {
       "name": "BITCOS Engine",
@@ -662,6 +662,28 @@
     ".github/workflows/multiplatform.yml": {
       "name": "Build and Deploy",
       "runs": [
+        {
+          "run_id": 50681600499,
+          "jobs": {
+            "Resolve four-part version": {
+              "run_attempt": 1,
+              "status": "queued",
+              "conclusion": null,
+              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50681600499/job/156388214002",
+              "started_at": "2026-12-20T21:21:41Z",
+              "completed_at": null,
+              "steps_completed": 0,
+              "steps_total": 0,
+              "current_step": null
+            }
+          },
+          "reports": {},
+          "created_at": "2026-12-20T21:21:43.481Z",
+          "sha": "6f3b705dd92ccbd3d07afd5fe72f5bbe2812bcbd",
+          "branch": "main",
+          "status": "queued",
+          "updated_at": "2026-12-20T21:21:43.481Z"
+        },
         {
           "run_id": 50681578139,
           "jobs": {
@@ -1403,61 +1425,6 @@
           "conclusion": null,
           "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50678182578",
           "started_at": "2026-12-20T20:49:41Z"
-        },
-        {
-          "run_id": 50678132349,
-          "jobs": {
-            "Claude connector tests (Node)": {
-              "run_attempt": 1,
-              "status": "queued",
-              "conclusion": null,
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50678132349/job/156377336945",
-              "started_at": "2026-12-20T20:49:12Z",
-              "completed_at": null,
-              "steps_completed": 0,
-              "steps_total": 0,
-              "current_step": null
-            },
-            "Resolve four-part version": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "success",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50678132349/job/156377336707",
-              "started_at": "2026-12-20T20:51:22Z",
-              "completed_at": "2026-12-20T20:51:39Z",
-              "steps_completed": 5,
-              "steps_total": 5,
-              "current_step": null
-            },
-            "Desktop installer (${{ matrix.platform }})": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "skipped",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50678132349/job/156378118020",
-              "started_at": "2026-12-20T20:51:39Z",
-              "completed_at": "2026-12-20T20:51:39Z",
-              "steps_completed": 0,
-              "steps_total": 0,
-              "current_step": null
-            },
-            "build": {
-              "run_attempt": 1,
-              "status": "in_progress",
-              "conclusion": null,
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50678132349/job/156377336989",
-              "started_at": "2026-12-20T21:20:52Z",
-              "completed_at": null,
-              "steps_completed": 0,
-              "steps_total": 1,
-              "current_step": "Set up job"
-            }
-          },
-          "reports": {},
-          "created_at": "2026-12-20T20:49:16.717Z",
-          "sha": "4ddf760537f6b402276d842af9fae9d4fcd6fcbd",
-          "branch": "rust-memory-hnsw",
-          "status": "queued",
-          "updated_at": "2026-12-20T21:20:55.466Z"
         }
       ]
     },

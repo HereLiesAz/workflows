@@ -4,7 +4,7 @@
     "id": 1031039591,
     "full_name": "HereLiesAz/aive"
   },
-  "updated_at": "2026-12-20T12:48:56.656Z",
+  "updated_at": "2026-12-20T12:48:57.871Z",
   "workflows": {
     ".github/workflows/bitcos-engine.yml": {
       "name": "BITCOS Engine",
@@ -1470,6 +1470,28 @@
       "name": "Android CI",
       "runs": [
         {
+          "run_id": 50627252674,
+          "jobs": {
+            "emulator-smoke": {
+              "run_attempt": 1,
+              "status": "completed",
+              "conclusion": "skipped",
+              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50627252674/job/156217856118",
+              "started_at": "2026-12-20T12:48:56Z",
+              "completed_at": "2026-12-20T12:48:56Z",
+              "steps_completed": 0,
+              "steps_total": 0,
+              "current_step": null
+            }
+          },
+          "reports": {},
+          "created_at": "2026-12-20T12:48:57.871Z",
+          "sha": "789fee229eaeea43d161e9d570eecdca06d11311",
+          "branch": "claude/macro-slots",
+          "status": "in_progress",
+          "updated_at": "2026-12-20T12:48:57.871Z"
+        },
+        {
           "run_id": 50627064192,
           "jobs": {},
           "reports": {},
@@ -2164,65 +2186,6 @@
           "conclusion": "success",
           "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50625725631",
           "started_at": "2026-12-20T12:33:52Z"
-        },
-        {
-          "run_id": 50625721996,
-          "jobs": {
-            "emulator-smoke": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "skipped",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50625721996/job/156213093386",
-              "started_at": "2026-12-20T12:33:51Z",
-              "completed_at": "2026-12-20T12:33:50Z",
-              "steps_completed": 0,
-              "steps_total": 0,
-              "current_step": null
-            },
-            "unit-tests": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "success",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50625721996/job/156213091702",
-              "started_at": "2026-12-20T12:34:12Z",
-              "completed_at": "2026-12-20T12:40:57Z",
-              "steps_completed": 18,
-              "steps_total": 18,
-              "current_step": null
-            },
-            "build-and-release": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "skipped",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50625721996/job/156215360446",
-              "started_at": "2026-12-20T12:40:58Z",
-              "completed_at": "2026-12-20T12:40:57Z",
-              "steps_completed": 0,
-              "steps_total": 0,
-              "current_step": null
-            }
-          },
-          "reports": {
-            "unit-tests": {
-              "status": "success",
-              "summary": "",
-              "data": null,
-              "run_attempt": "1",
-              "reported_at": "2026-12-20T12:40:39.689Z"
-            }
-          },
-          "created_at": "2026-12-20T12:34:04.274Z",
-          "sha": "b76b1a3fc31bd025b6bd8d4c3c964f76d247243f",
-          "branch": "claude/macro-replay-fix",
-          "status": "completed",
-          "updated_at": "2026-12-20T12:40:58Z",
-          "source_updated_at": "2026-12-20T12:40:58Z",
-          "run_number": 4623,
-          "run_attempt": 1,
-          "event": "pull_request",
-          "conclusion": "success",
-          "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50625721996",
-          "started_at": "2026-12-20T12:33:50Z"
         }
       ]
     },

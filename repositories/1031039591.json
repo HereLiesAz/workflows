@@ -4,7 +4,7 @@
     "id": 1031039591,
     "full_name": "HereLiesAz/aive"
   },
-  "updated_at": "2026-12-20T12:17:09.488Z",
+  "updated_at": "2026-12-20T12:17:11.431Z",
   "workflows": {
     ".github/workflows/bitcos-engine.yml": {
       "name": "BITCOS Engine",
@@ -662,6 +662,23 @@
     ".github/workflows/multiplatform.yml": {
       "name": "Build and Deploy",
       "runs": [
+        {
+          "run_id": 50623994745,
+          "jobs": {},
+          "reports": {},
+          "created_at": "2026-12-20T12:17:11.431Z",
+          "source_updated_at": "2026-12-20T12:17:07Z",
+          "run_number": 3956,
+          "run_attempt": 1,
+          "event": "pull_request",
+          "branch": "claude/main-green",
+          "sha": "7d2dd4378a1e7409bc9ce4ccb0a5e6cd3b77814b",
+          "status": "queued",
+          "conclusion": null,
+          "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50623994745",
+          "started_at": "2026-12-20T12:17:07Z",
+          "updated_at": "2026-12-20T12:17:07Z"
+        },
         {
           "run_id": 50623954866,
           "jobs": {
@@ -2057,76 +2074,6 @@
           "conclusion": "failure",
           "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50621379493",
           "started_at": "2026-12-20T11:50:57Z"
-        },
-        {
-          "run_id": 50621373333,
-          "jobs": {
-            "Desktop installer (${{ matrix.platform }})": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "skipped",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50621373333/job/156199818919",
-              "started_at": "2026-12-20T11:51:44Z",
-              "completed_at": "2026-12-20T11:51:44Z",
-              "steps_completed": 0,
-              "steps_total": 0,
-              "current_step": null
-            },
-            "Resolve four-part version": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "success",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50621373333/job/156199572854",
-              "started_at": "2026-12-20T11:51:27Z",
-              "completed_at": "2026-12-20T11:51:43Z",
-              "steps_completed": 5,
-              "steps_total": 5,
-              "current_step": null
-            },
-            "Claude connector tests (Node)": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "success",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50621373333/job/156199572995",
-              "started_at": "2026-12-20T11:51:37Z",
-              "completed_at": "2026-12-20T11:52:02Z",
-              "steps_completed": 7,
-              "steps_total": 7,
-              "current_step": null
-            },
-            "Publish patch-grouped release": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "skipped",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50621373333/job/156200843389",
-              "started_at": "2026-12-20T11:55:10Z",
-              "completed_at": "2026-12-20T11:55:09Z",
-              "steps_completed": 0,
-              "steps_total": 0,
-              "current_step": null
-            }
-          },
-          "reports": {
-            "build": {
-              "status": "failure",
-              "summary": "",
-              "data": null,
-              "run_attempt": "1",
-              "reported_at": "2026-12-20T11:55:03.857Z"
-            }
-          },
-          "created_at": "2026-12-20T11:51:27.286Z",
-          "source_updated_at": "2026-12-20T11:55:10Z",
-          "run_number": 3936,
-          "run_attempt": 1,
-          "event": "pull_request",
-          "branch": "claude/memory-ram-bounded",
-          "sha": "576dbf546dcda0ef5e855420f75e56ef737253d6",
-          "status": "completed",
-          "conclusion": "failure",
-          "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50621373333",
-          "started_at": "2026-12-20T11:50:54Z",
-          "updated_at": "2026-12-20T11:55:10Z"
         }
       ]
     },

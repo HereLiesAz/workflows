@@ -52,12 +52,14 @@ const activeCount = async (api, pool) => {
  * Read queue pressure at dispatch time (not a runner or polling loop). On any uncertainty
  * leave the original intent untouched. Final validation still runs immediately before POST.
  */
-export async function chooseExecutor(action,api,{enabled=false,webhookUrl=null}={}) {
-  if(isSecondary(action?.binding?.execution_repository)){
-    const {execution_repository,executor_sha:bindingSha,...binding}=action.binding;
-    const {executor_sha,...rest}=action;
-    action={...rest,binding,endpoint:"/repos/"+PRIMARY_POOL.repository+"/actions/workflows/"+fileName(binding.central_workflow)+"/dispatches"};
-  }
+function resetToPrimary(action){
+  if(!isSecondary(action?.binding?.execution_repository))return action;
+  const {execution_repository,executor_sha:bindingSha,...binding}=action.binding;
+  const {executor_sha,...rest}=action;
+  return {...rest,binding,endpoint:"/repos/"+PRIMARY_POOL.repository+"/actions/workflows/"+fileName(binding.central_workflow)+"/dispatches"};
+}
+export async function chooseExecutor(action,api,{enabled=false,webhookUrl=null,skipPressure=false}={}) {
+  action=resetToPrimary(action);
   if(!enabled||!secondaryEligible(action))return action;
   try {
     const path=action.binding.central_workflow, filename=fileName(path);
@@ -74,8 +76,10 @@ export async function chooseExecutor(action,api,{enabled=false,webhookUrl=null}=
        workflow?.state!=="active"||workflow.path!==path||
        !Array.isArray(hooks)||!hooks.some(h=>h.active===true&&h.config?.url===webhookUrl&&
           ["workflow_run","workflow_job"].every(event=>h.events?.includes(event)||h.events?.includes("*"))))return action;
-    const [a,b]=await Promise.all([activeCount(api,PRIMARY_POOL),activeCount(api,SECONDARY_POOL)]);
-    if(b>=a)return action;
+    if(!skipPressure){
+      const [a,b]=await Promise.all([activeCount(api,PRIMARY_POOL),activeCount(api,SECONDARY_POOL)]);
+      if(b>=a)return action;
+    }
     const selected={...action,endpoint:root+"/actions/workflows/"+filename+"/dispatches",
       binding:{...action.binding,execution_repository:SECONDARY_POOL.repository,executor_sha:sha},executor_sha:sha};
     return await verifyExecutor(selected,api)?selected:action;
@@ -97,4 +101,51 @@ export async function verifyExecutor(action,api) {
   ]);
   return verifiedSecondary(repo)&&repo.default_branch==="main"&&workflow?.state==="active"&&workflow.path===path&&
     fork?.object?.sha===action.executor_sha&&blob?.sha===action.guard[path]&&blob.type==="file";
+}
+
+/** Returned by placeAction when no pool has a free slot: the intent stays in the Worker's queue. */
+export const HOLD=Symbol.for("workflows.hold");
+const loadCache=new WeakMap(); // per api client, so tests and isolates never share counts
+async function poolLoad(api,pool,now=Date.now){
+  const cache=loadCache.get(api)||new Map();
+  loadCache.set(api,cache);
+  const hit=cache.get(pool.repository);
+  if(hit&&now()-hit.at<10_000)return hit.load;
+  const base="/repos/"+pool.repository+"/actions/runs?";
+  const count=async status=>{
+    const r=await api(base+"status="+status+"&per_page=1");
+    if(!Number.isSafeInteger(r?.total_count)||r.total_count<0)throw Error("Invalid executor load");
+    return r.total_count;
+  };
+  const [running,...waiting]=await Promise.all(["in_progress","queued","pending","waiting","requested"].map(count));
+  const load={running,pending:waiting.reduce((a,b)=>a+b,0)};
+  cache.set(pool.repository,{at:now(),load});
+  return load;
+}
+/**
+ * Release a bound target dispatch only to a pool that can start it now, so work waits in the
+ * Worker (with its full inputs) instead of in GitHub's queue. A run starts at once only when
+ * running + pending < slots: pending runs ahead of it take the open slots first. Returns the
+ * action to POST (possibly redirected to the secondary), or HOLD. Any uncertainty fails open to
+ * the unchanged action, and controller or fallback dispatches are never held.
+ */
+export async function placeAction(action,api,{enabled=false,webhookUrl=null,slots={},now=Date.now}={}) {
+  if(!action?.binding||action.fallback)return action;
+  try{
+    const size={[PRIMARY_POOL.repository]:Number(slots.primary)||20,[SECONDARY_POOL.repository]:Number(slots.secondary)||20};
+    const primary=resetToPrimary(action);
+    const first=await poolLoad(api,PRIMARY_POOL,now), firstUsed=first.running+first.pending;
+    const firstFree=size[PRIMARY_POOL.repository]-firstUsed;
+    // Nothing queued ahead and a slot free: the run starts at once where it is. Moving it would not help.
+    if(firstFree>0&&first.pending===0)return primary;
+    if(!enabled)return firstFree>0?primary:HOLD;
+    const secondary=await chooseExecutor(primary,api,{enabled,webhookUrl,skipPressure:true});
+    if(!isSecondary(secondary?.binding?.execution_repository))return firstFree>0?primary:HOLD;
+    const second=await poolLoad(api,SECONDARY_POOL,now), secondUsed=second.running+second.pending;
+    const secondFree=size[SECONDARY_POOL.repository]-secondUsed;
+    if(secondFree<=0)return firstFree>0?primary:HOLD;
+    if(firstFree<=0)return secondary;
+    // Both can start it; move only to the pool with the lighter load per slot.
+    return secondUsed/size[SECONDARY_POOL.repository]<firstUsed/size[PRIMARY_POOL.repository]?secondary:primary;
+  }catch{return action;}
 }

@@ -8,7 +8,7 @@ import { pushDropReason, pushFilesKnown, pushWithFiles, quietBranchDropReason, r
 import { createRemoteRunToken, markRemoteRunJtiUsed, markRemoteRunReported, recordRemoteRunStart, remoteRunJtiIsFresh, remoteRunSupersededBy, newRemoteRunJti, normalizeRemoteRunState, sanitizeStatusDescription, sweepExpiredRemoteRuns, verifyRemoteRunToken, REMOTE_RUN_EXPIRED_DESCRIPTION } from "./remote-run.js";
 import { receiveWebDeploy } from "./web-deploy.js";
 import { boundCentralIdentity, cancelOlderDuplicates, duplicateIdentity } from "./smart-cancel.js";
-import { PRIMARY_POOL, SECONDARY_POOL, poolForName, isSecondary, verifiedSecondary, chooseExecutor, verifyExecutor, archiveDirectory, runKey, eligibleWorkflow, bindingMatchesRun } from "./execution-pools.js";
+import { PRIMARY_POOL, SECONDARY_POOL, poolForName, isSecondary, verifiedSecondary, chooseExecutor, placeAction, verifyExecutor, archiveDirectory, runKey, eligibleWorkflow, bindingMatchesRun } from "./execution-pools.js";
 import { GatewayQueue } from "./gateway-queue.js";
 import { planDirect, verifyDispatchGuard } from "./direct-dispatch.js";
 import { lifecycleRecord, validOrigin, ProgressInbox, ProgressStream } from "./workflow-progress.js";
@@ -111,6 +111,13 @@ export class RepositoryGatewayQueue extends DurableObject {
       },
       validate: async action => await verifyDispatchGuard(action, api) && await verifyExecutor(action, api),
       select: action => chooseExecutor(action,api,{enabled:env.SECONDARY_EXECUTOR_ENABLED==="true",webhookUrl:"https://workflows.hereliesaz.workers.dev/executor-webhook"}),
+      // Capacity gate: hold a bound dispatch in this queue until a pool can start it, then send it
+      // to the lighter pool. Off unless CAPACITY_GATE_ENABLED is "true"; fails open on any error.
+      place: env.CAPACITY_GATE_ENABLED==="true" ? action => placeAction(action,api,{
+        enabled:env.SECONDARY_EXECUTOR_ENABLED==="true",
+        webhookUrl:"https://workflows.hereliesaz.workers.dev/executor-webhook",
+        slots:{primary:env.EXECUTOR_SLOTS_PRIMARY,secondary:env.EXECUTOR_SLOTS_SECONDARY}}) : null,
+      onHold: async () => { if (env.CAPACITY_WAITERS && ctx.id.name) await env.CAPACITY_WAITERS.getByName("all").add(ctx.id.name); },
       dispatch: action => api(action.endpoint, "POST", action.body),
       pollRun: runId => api(`/repos/${CENTRAL_REPOSITORY}/actions/runs/${runId}`),
       bind: async (runId, binding) => {
@@ -129,7 +136,24 @@ export class RepositoryGatewayQueue extends DurableObject {
     });
   }
   enqueue(encoded, digest) { return this.queue.enqueue(encoded, digest); }
+  wake() { return this.queue.wake(); }
   alarm() { return this.queue.alarm(); }
+}
+
+/** Repository queues holding a dispatch for capacity. A finished run wakes them all once. */
+export class CapacityWaiters extends DurableObject {
+  async add(name) {
+    if (typeof name === "string" && name) await this.ctx.storage.put("waiter:" + name, 1);
+  }
+  async wakeAll() {
+    const waiters = await this.ctx.storage.list({ prefix: "waiter:", limit: 500 });
+    for (const key of waiters.keys()) {
+      await this.ctx.storage.delete(key);
+      try { await this.env.GATEWAY_QUEUE.getByName(key.slice(7)).wake(); }
+      catch (error) { console.error("Capacity wake unavailable", String(error?.message || error)); }
+    }
+    return waiters.size;
+  }
 }
 
 /** Public lifecycle events are partitioned by verified origin, never a run title. */
@@ -630,6 +654,8 @@ async function routeWebhook(env, eventName, event, delivery, ctx, replayKey,seco
   let outcomeRecorded = false;
   let outcomeError = null;
   if (eventName === "workflow_run" && event.action === "completed") {
+    // A pool just freed a slot: wake dispatches held for capacity. A no-op with no waiters.
+    if (env.CAPACITY_WAITERS) ctx.waitUntil(env.CAPACITY_WAITERS.getByName("all").wakeAll().catch(error => console.error("Capacity wake failed", String(error?.message || error))));
     try {
       outcomeRecorded = await reportCompletedRun(event,
         (path, method, body) => githubApi(env, path, method, body), EVENT_CONSUMERS, outcomeOptions(env, ctx));

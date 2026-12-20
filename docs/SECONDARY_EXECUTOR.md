@@ -53,6 +53,22 @@ work keeps the existing strict halfway/history rule. Signed secondary lifecycle 
 are accepted only for their original, exact bindings; logs and Checks use the target repo.
 See [workflow outcomes](WORKFLOW_OUTCOMES.md). Inspect the source repository badge with `&view=json` for the exact execution repository, run ID, attempt and links; do not infer offload from the source tracker.
 
+## Capacity gate
+
+With `CAPACITY_GATE_ENABLED` (`wrangler.jsonc`), a bound target dispatch is released to GitHub only when a pool
+can start it: `running + pending < slots` (`EXECUTOR_SLOTS_PRIMARY` / `EXECUTOR_SLOTS_SECONDARY`, each account's
+concurrent-job limit). Otherwise it stays in the repository's durable queue, which keeps the full dispatch
+inputs that the Actions API never returns, so held work can still go to either pool.
+
+- Nothing pending and a free slot: the run goes to the primary and the fork is not consulted.
+- Pending runs ahead: it goes to the pool with the lighter load per slot, if that pool is verified (same checks as above).
+- Both pools full: it is held. A finished run in either pool (`workflow_run` completed) wakes every held queue once
+  (`CapacityWaiters`); each re-checks and releases in FIFO order. A held dispatch is released anyway after 10 minutes.
+- Controller dispatches, the gateway fallback and any lookup error are never held; they fail open to the old path.
+
+Counts are read from the runs API at dispatch (cached 10 seconds), so the limit is soft under bursts. Runs already
+queued at GitHub before the gate cannot be moved. Disable with `"CAPACITY_GATE_ENABLED": "false"` and merge.
+
 ## Disable or recover
 
 Set `SECONDARY_EXECUTOR_ENABLED` to `"false"` in `wrangler.jsonc` and merge.

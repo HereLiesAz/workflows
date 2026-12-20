@@ -8,12 +8,14 @@
     "bindings": [
       { "name": "GATEWAY_QUEUE", "class_name": "RepositoryGatewayQueue" },
       { "name": "WORKFLOW_PROGRESS_INBOX", "class_name": "WorkflowProgressInbox" },
-      { "name": "WORKFLOW_PROGRESS", "class_name": "WorkflowProgressStream" }
+      { "name": "WORKFLOW_PROGRESS", "class_name": "WorkflowProgressStream" },
+      { "name": "CAPACITY_WAITERS", "class_name": "CapacityWaiters" }
     ]
   },
   "migrations": [
     { "tag": "gateway-queue-v1", "new_sqlite_classes": ["RepositoryGatewayQueue"] },
-    { "tag": "workflow-progress-v1", "new_sqlite_classes": ["WorkflowProgressInbox", "WorkflowProgressStream"] }
+    { "tag": "workflow-progress-v1", "new_sqlite_classes": ["WorkflowProgressInbox", "WorkflowProgressStream"] },
+    { "tag": "capacity-waiters-v1", "new_sqlite_classes": ["CapacityWaiters"] }
   ],
   // Hourly: fail remote runs still pending after their callback token expired (docs/WORKER_SECURITY.md).
   // The sweep needs the REMOTE_RUN_JTI KV binding and does nothing without it.
@@ -24,7 +26,12 @@
   // main, or the Validate controller deploy) must carry it; a --var on one path alone is
   // reset by the other. Set to "false" and merge to stop new secondary assignments.
   "vars": {
-    "SECONDARY_EXECUTOR_ENABLED": "true"
+    "SECONDARY_EXECUTOR_ENABLED": "true",
+    // Capacity gate: hold a bound dispatch in the Worker until a pool has a free slot (running +
+    // pending < slots), instead of queueing it at GitHub. Slots are each account's concurrent-job limit.
+    "CAPACITY_GATE_ENABLED": "true",
+    "EXECUTOR_SLOTS_PRIMARY": "20",
+    "EXECUTOR_SLOTS_SECONDARY": "20"
   },
   "secrets": {
     "required": [

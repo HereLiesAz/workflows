@@ -92,3 +92,64 @@ test("revalidation refuses a stale persisted intent without replaying earlier fa
   assert.deepEqual(writes,["A"]);
   assert.equal([...(await storage.list({prefix:"failed:",limit:10})).values()][0].reason,"stale-dispatch-contract");
 });
+
+// ---- capacity hold: intents wait in the Worker, not in GitHub's queue
+const HOLD = Symbol.for("workflows.hold");
+function gated({ place, maxHold = null } = {}) {
+  const storage = new Storage(), writes = [], holds = [];
+  let now = 1000;
+  const q = new GatewayQueue(storage, {
+    now: () => now,
+    plan: async encoded => encoded.split(",").map(name => ({ endpoint: "/executor/" + name, body: { name }, binding: { name } })),
+    place, onHold: async () => { holds.push(now); },
+    dispatch: async action => { writes.push(action.body.name); return { workflow_run_id: 100 + writes.length }; },
+    bind: async () => {},
+  });
+  return { q, storage, writes, holds, advance: ms => { now += ms; } };
+}
+test("a held dispatch is not POSTed, registers as a waiter, and keeps later events behind it", async () => {
+  let open = false;
+  const f = gated({ place: async action => open ? action : HOLD });
+  await f.q.enqueue("A", "a".repeat(64)); await f.q.enqueue("B", "b".repeat(64));
+  f.advance(2000);
+  for (let i = 0; i < 3; i++) await f.q.alarm();
+  assert.deepEqual(f.writes, []);
+  assert.equal(f.holds.length, 1);
+  assert.equal((await f.storage.get("active")).heldSince > 0, true);
+});
+test("wake re-checks capacity at once and releases the held dispatch in order", async () => {
+  let open = false;
+  const f = gated({ place: async action => open ? action : HOLD });
+  await f.q.enqueue("A", "a".repeat(64)); await f.q.enqueue("B", "b".repeat(64));
+  f.advance(2000); await f.q.alarm(); await f.q.alarm();
+  assert.deepEqual(f.writes, []);
+  assert.equal(await f.q.wake(), true);
+  open = true;
+  for (let i = 0; i < 6; i++) await f.q.alarm();
+  assert.deepEqual(f.writes, ["A", "B"]);
+  assert.equal((await f.storage.get("active")), undefined);
+});
+test("wake does nothing when nothing is held", async () => {
+  const f = gated({ place: async action => action });
+  assert.equal(await f.q.wake(), false);
+  await f.q.enqueue("A", "a".repeat(64)); f.advance(2000);
+  for (let i = 0; i < 3; i++) await f.q.alarm();
+  assert.deepEqual(f.writes, ["A"]);
+  assert.deepEqual(f.holds, []);
+  assert.equal(await f.q.wake(), false);
+});
+test("a dispatch held past the maximum is released through the ordinary path", async () => {
+  const f = gated({ place: async () => HOLD });
+  await f.q.enqueue("A", "a".repeat(64)); f.advance(2000);
+  await f.q.alarm(); await f.q.alarm();
+  assert.deepEqual(f.writes, []);
+  f.advance(10 * 60_000 + 1);
+  for (let i = 0; i < 4; i++) await f.q.alarm();
+  assert.deepEqual(f.writes, ["A"]);
+});
+test("without a gate every dispatch goes out as before", async () => {
+  const f = gated({});
+  await f.q.enqueue("A", "a".repeat(64)); f.advance(2000);
+  for (let i = 0; i < 3; i++) await f.q.alarm();
+  assert.deepEqual(f.writes, ["A"]);
+});

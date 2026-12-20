@@ -157,6 +157,8 @@ SEMANTIC_WORKFLOWS: Final[dict[str, dict[str, object]]] = {
             "8480e31ce0d826d69298f8fe2d1ba17d4c5860bd8384a80c1bd0ec625ba61e7c",
             # HereLiesAz/SmartFolders:.github/workflows/android-github-release.yml
             "e31ad06861f0a692bad1aaf298e903a49b296bdce51b64a1274e545304edaffd",
+            # HereLiesAz/lunchheir:.github/workflows/android-github-release.yml (Lawnchair fork, GitHub-channel release APK)
+            "2e0dbfd3bdf85dc17d80ad765ab390f518c724cca7a4e6b5680ff91a1f384948",
             # HereLiesAz/camera-unroll:.github/workflows/android-github-release.yml
             "b34709045b554c7da6641350bf3161e94e4a0aa66f1bedb27ee084c24947a104",
             # HereLiesAz/stencil-artist:.github/workflows/android-github-release.yml
@@ -949,6 +951,10 @@ PURPOSE_PROFILES: Final[dict[str, dict[str, object]]] = {
     "8480e31ce0d826d69298f8fe2d1ba17d4c5860bd8384a80c1bd0ec625ba61e7c": {"signing": "raw-jks", "java_version": "21", "google_services": "none", "inject_signing_args": True, "build_command": "./gradlew :app:assembleRelease --no-daemon --stacktrace", "artifact_glob": "app/build/outputs/apk/release/*.apk", "mapping_file": "app/build/outputs/mapping/release/mapping.txt", "persist_version": False, "app_name": "CleanUnderwear"},
     # SmartFolders: single :app module, no flavors; version.properties is the version source.
     "e31ad06861f0a692bad1aaf298e903a49b296bdce51b64a1274e545304edaffd": {"signing": "raw-jks", "java_version": "21", "google_services": "none", "inject_signing_args": True, "build_command": "./gradlew :app:assembleRelease --no-daemon --stacktrace", "artifact_glob": "app/build/outputs/apk/release/*.apk", "mapping_file": "app/build/outputs/mapping/release/mapping.txt", "persist_version": False, "app_name": "Smart Folders"},
+    # HereLiesAz/lunchheir: Lawnchair fork. Gradle root is the repository root; the GitHub-channel release APK of the
+    # lawn/withQuickstep flavors. Lawnchair keeps a submodule (platform_frameworks_libs_systemui) Gradle cannot configure
+    # without. The build reads -PversionCodeOverride / -PversionNameOverride (build.gradle defaultConfig).
+    "2e0dbfd3bdf85dc17d80ad765ab390f518c724cca7a4e6b5680ff91a1f384948": {"signing": "raw-jks", "java_version": "21", "google_services": "none", "inject_signing_args": True, "pre_build_command": "git submodule update --init --recursive", "build_command": "./gradlew assembleLawnWithQuickstepGithubRelease --no-daemon --stacktrace -PversionNameOverride=\"$VERSION\"", "artifact_glob": "build/outputs/apk/lawnWithQuickstepGithub/release/*.apk", "mapping_file": "build/outputs/mapping/lawnWithQuickstepGithubRelease/mapping.txt", "setup_android": True, "android_packages": "platform-tools platforms;android-37", "package_name": "com.hereliesaz.lunchheir", "app_name": "Lunch Heir"},
     # camera-unroll (Compose Multiplatform; :composeApp reads -PversionCode / -PversionCodeOverride / -PversionName).
     "b34709045b554c7da6641350bf3161e94e4a0aa66f1bedb27ee084c24947a104": {"signing": "raw-jks", "java_version": "17", "google_services": "none", "inject_signing_args": True, "build_command": "./gradlew :composeApp:assembleRelease --no-daemon --stacktrace -PversionName=\"$VERSION\"", "artifact_glob": "composeApp/build/outputs/apk/release/*.apk", "mapping_file": "composeApp/build/outputs/mapping/release/mapping.txt", "persist_version": False, "app_name": "Camera Unroll"},
     # stencil-artist (Compose Multiplatform; the application is :androidApp, which reads

@@ -1844,5 +1844,18 @@ export const EVENT_CONSUMERS = {
         "name": "CI"
       }
     ]
+  },
+  "1504399981": {
+    "repository": "HereLiesAz/lunchheir",
+    "events": [
+      "push",
+      "workflow_dispatch"
+    ],
+    "ci": [
+      {
+        "path": ".github/workflows/ci.yml",
+        "name": "Lunch Heir CI"
+      }
+    ]
   }
 };

@@ -80,11 +80,11 @@ webhook uses an independently derived signing secret and accepts only run/job ev
 the main controller deploy's OIDC identity is required to register it. Its GitHub App token is
 narrowed to the one executor repository with Actions, contents-read and webhooks permissions.
 Original-repository writes still use the primary installation. The secondary is opt-in (enabled in the commissioned deployment), accepts
-only the reviewed CodeQL executor and must match the reviewed primary CodeQL workflow blob,
-pass webhook/Actions checks, and have all other workflows disabled before selection.
+any registered target workflow outside the controller-only set (`CONTROLLER_ONLY` in `execution-pools.js`) and must match that workflow's reviewed primary blob,
+pass webhook/Actions checks, and have the workflow active before selection.
 The exact selected commit is bound to its resulting run, so a changed fork cannot
 obtain credentials or report as an admitted run. OIDC permits only bound, in-progress
-secondary CodeQL attempts to mint one-origin installation tokens with predefined
+secondary attempts of the bound workflow to mint one-origin installation tokens with predefined
 commit-status or SARIF permissions; no key or general-purpose token is copied.
 Target builds run without OIDC; only isolated status and SARIF-upload jobs can obtain these tokens. Unknown executor state
 falls back before any dispatch POST. Never synchronize the entire primary workflow directory into the fork. See [setup](SECONDARY_EXECUTOR.md).

@@ -9,7 +9,7 @@ Only **public** repositories owned by HereLiesAz are registered, synced, and adm
 refuses to sync one directly even when targeted by hand. A private repository stays entirely off the
 shared catalog; make it public first if it needs centralized workflows.
 
-The primary controller owns the registry, routing policy and release authority. The dedicated public `Azcamehere/workflows` executor is a reviewed CodeQL-only capacity exception, not a registered origin or a second controller. Executor selection is made by the Worker; target workflows cannot choose it. Never duplicate controller secrets there. See [secondary executor setup](SECONDARY_EXECUTOR.md).
+The primary controller owns the registry, routing policy and release authority. The dedicated public `Azcamehere/workflows` executor is a capacity pool for registered target workflows, not a registered origin or a second controller. Executor selection is made by the Worker; target workflows cannot choose it. It holds repository-level secrets by owner decision; they are not segregated by environment. See [secondary executor setup](SECONDARY_EXECUTOR.md).
 
 One narrow exception does not change origin registration: the Worker's `/web-deploy` route builds a single commit
 of a private repository when someone whose token can push to it asks, through `web-deploy.yml`, and

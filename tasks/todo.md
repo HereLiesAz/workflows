@@ -11,12 +11,12 @@ gateway, sync-*, validate-controller, ci-validation (OIDC check at index.js:864)
 
 ## Steps
 
-- [ ] 1. execution-pools.js: add `CONTROLLER_ONLY` set; `secondaryEligible`, `bindingMatchesRun`, `verifyExecutor`, `chooseExecutor` use `binding.central_workflow`. Fork precondition becomes "workflow at that path is active and blob == guard", not "only codeql active".
-- [ ] 2. index.js `receiveExecutorToken` (~1266): derive path from `claims.workflow_ref`, require it equals `binding.central_workflow`; `run.path` check likewise.
-- [ ] 3. index.js ~558 (duplicate cancel `extra`): match any eligible central path, not `OVERFLOW_PATH`.
-- [ ] 4. Review outcome-events.js:340-446, workflow-progress.js:70, smart-cancel.js:86 for hardcoded codeql assumptions.
-- [ ] 5. Tests: execution-pools, workflow-progress, smart-cancel, outcome-events. Regression: controller-only paths stay primary; ambiguous POST never retried on other account.
-- [ ] 6. Docs: SECONDARY_EXECUTOR.md, README.md:37, drop "no secrets / only codeql" language.
+- [x] 1. execution-pools.js: add `CONTROLLER_ONLY` set; `secondaryEligible`, `bindingMatchesRun`, `verifyExecutor`, `chooseExecutor` use `binding.central_workflow`. Fork precondition becomes "workflow at that path is active and blob == guard", not "only codeql active".
+- [x] 2. index.js `receiveExecutorToken` (~1266): derive path from `claims.workflow_ref`, require it equals `binding.central_workflow`; `run.path` check likewise.
+- [x] 3. index.js ~558 (duplicate cancel `extra`): match any eligible central path, not `OVERFLOW_PATH`.
+- [x] 4. Review outcome-events.js:340-446, workflow-progress.js:70, smart-cancel.js:86 for hardcoded codeql assumptions.
+- [x] 5. Tests: execution-pools, workflow-progress, smart-cancel, outcome-events. Regression: controller-only paths stay primary; ambiguous POST never retried on other account.
+- [x] 6. Docs: SECONDARY_EXECUTOR.md, README.md:37, drop "no secrets / only codeql" language.
 - [ ] 7. Fork (needs `add_repo` access:"push"): restore workflows from `.github/disabled-workflows/`, byte-identical to primary blobs. Separate from the Worker change; Worker change is inert while the fork has them disabled.
 
 ## Risks to verify before step 7

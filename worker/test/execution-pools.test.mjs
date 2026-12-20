@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {chooseExecutor,secondaryEligible,PRIMARY_POOL,SECONDARY_POOL,archiveDirectory,runKey,bindingMatchesPool,verifiedSecondary} from "../src/execution-pools.js";
+import {chooseExecutor,secondaryEligible,eligibleWorkflow,CONTROLLER_ONLY,verifyExecutor,PRIMARY_POOL,SECONDARY_POOL,archiveDirectory,runKey,bindingMatchesPool,verifiedSecondary} from "../src/execution-pools.js";
 const fork={id:1504479950,full_name:"Azcamehere/workflows",owner:{id:178749432,login:"Azcamehere"},private:false,default_branch:"main"};
 const sha="a".repeat(40), workflowBlob="c".repeat(40), url="https://workflows.hereliesaz.workers.dev/executor-webhook";
 const action={endpoint:"/repos/HereLiesAz/workflows/actions/workflows/codeql-scan.yml/dispatches",
@@ -13,7 +13,6 @@ function api({forkSha=sha,primaryCount=4,secondaryCount=0,repo=fork,hook=true,st
     if(path.includes("/contents/.github/workflows/codeql-scan.yml?ref="))return {type:"file",sha:blob};
     if(path.endsWith("/git/ref/heads/main"))return {object:{sha:path.includes("Azcamehere")?forkSha:sha}};
     if(path.endsWith("/actions/workflows/codeql-scan.yml"))return {state,path:".github/workflows/codeql-scan.yml"};
-    if(path.endsWith("/actions/workflows?per_page=100"))return {total_count:1,workflows:[{state:"active",path:".github/workflows/codeql-scan.yml"}]};
     if(path.endsWith("/hooks?per_page=100"))return hook?[{active:true,config:{url},events:["workflow_run","workflow_job"]}]:[];
     if(path.includes("/actions/runs?"))return {total_count:path.includes("Azcamehere")?secondaryCount:primaryCount};
     assert.fail(path);
@@ -35,13 +34,51 @@ test("fork drift, missing hooks, disabled workflow, unauthorized owner or lack o
   assert.deepEqual(await chooseExecutor(action,async()=>{throw Error("no access");},options),action);
   assert.deepEqual(await chooseExecutor(action,async()=>assert.fail("not opted in"),{enabled:false}),action);
 });
-test("release, missing guard, manual and ordinary target CI never enter secondary",()=>{
+test("missing guard, controller operations, unknown paths and manual events never enter secondary",()=>{
+  const forPath=path=>({...action,binding:{...action.binding,central_workflow:path},guard:{[path]:workflowBlob}});
   for(const changed of [
     {...action,guard:null},
-    {...action,binding:{...action.binding,central_workflow:".github/workflows/android-play-release.yml"}},
-    {...action,binding:{...action.binding,central_workflow:".github/workflows/ci-validation.yml"}},
+    {...action,guard:{".github/workflows/other.yml":workflowBlob}},
+    forPath(".github/workflows/gateway.yml"),
+    forPath(".github/workflows/ci-validation.yml"),
+    forPath(".github/workflows/validate-controller.yml"),
+    forPath(".github/workflows/../escape.yml"),
+    forPath("scripts/evil.yml"),
     {...action,binding:{...action.binding,target_event_name:"workflow_dispatch"}},
   ])assert.equal(secondaryEligible(changed),false);
+  for(const path of CONTROLLER_ONLY)assert.equal(eligibleWorkflow(path),false);
+});
+test("releases and deploys are eligible and dispatch their own workflow on the fork",async()=>{
+  for(const name of ["android-play-release","android-github-release","web-deploy","aive-live-runtime-verification"]){
+    const path=".github/workflows/"+name+".yml";
+    const rel={...action,endpoint:"/repos/HereLiesAz/workflows/actions/workflows/"+name+".yml/dispatches",
+      binding:{...action.binding,central_workflow:path},guard:{[path]:workflowBlob}};
+    assert.equal(secondaryEligible(rel),true);
+    const seen=[];
+    const base=api();
+    const chosen=await chooseExecutor(rel,async p=>{
+      seen.push(p);
+      if(p.endsWith("/actions/workflows/"+name+".yml"))return {state:"active",path};
+      if(p.includes("/contents/"+path+"?ref="))return {type:"file",sha:workflowBlob};
+      return base(p);
+    },options);
+    assert.equal(chosen.endpoint,"/repos/Azcamehere/workflows/actions/workflows/"+name+".yml/dispatches");
+    assert.equal(chosen.binding.execution_repository,"Azcamehere/workflows");
+    assert.ok(seen.every(p=>!p.includes("codeql")));
+    assert.equal(await verifyExecutor(chosen,async p=>{
+      if(p.endsWith("/actions/workflows/"+name+".yml"))return {state:"active",path};
+      if(p.includes("/contents/"+path+"?ref="))return {type:"file",sha:workflowBlob};
+      return base(p);
+    }),true);
+    // fallback restores the same workflow filename on the primary
+    const back=await chooseExecutor(chosen,async()=>{throw Error("down");},options);
+    assert.equal(back.endpoint,rel.endpoint);
+    assert.equal(back.binding.execution_repository,undefined);
+  }
+});
+test("an unrelated active fork workflow no longer blocks selection; a drifted blob still does",async()=>{
+  assert.equal((await chooseExecutor(action,api(),options)).binding.execution_repository,"Azcamehere/workflows");
+  assert.deepEqual(await chooseExecutor(action,api({blob:"d".repeat(40)}),options),action);
 });
 test("registry-only primary commits do not invalidate the identical reviewed workflow",async()=>{
   const forkSha="b".repeat(40);

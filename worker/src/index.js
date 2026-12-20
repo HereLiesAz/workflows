@@ -8,7 +8,7 @@ import { pushDropReason, pushFilesKnown, pushWithFiles, quietBranchDropReason, r
 import { createRemoteRunToken, markRemoteRunJtiUsed, markRemoteRunReported, recordRemoteRunStart, remoteRunJtiIsFresh, remoteRunSupersededBy, newRemoteRunJti, normalizeRemoteRunState, sanitizeStatusDescription, sweepExpiredRemoteRuns, verifyRemoteRunToken, REMOTE_RUN_EXPIRED_DESCRIPTION } from "./remote-run.js";
 import { receiveWebDeploy } from "./web-deploy.js";
 import { boundCentralIdentity, cancelOlderDuplicates, duplicateIdentity } from "./smart-cancel.js";
-import { PRIMARY_POOL, SECONDARY_POOL, poolForName, isSecondary, verifiedSecondary, chooseExecutor, verifyExecutor, archiveDirectory, runKey, OVERFLOW_PATH, bindingMatchesRun } from "./execution-pools.js";
+import { PRIMARY_POOL, SECONDARY_POOL, poolForName, isSecondary, verifiedSecondary, chooseExecutor, verifyExecutor, archiveDirectory, runKey, eligibleWorkflow, bindingMatchesRun } from "./execution-pools.js";
 import { GatewayQueue } from "./gateway-queue.js";
 import { planDirect, verifyDispatchGuard } from "./direct-dispatch.js";
 import { lifecycleRecord, validOrigin, ProgressInbox, ProgressStream } from "./workflow-progress.js";
@@ -555,7 +555,7 @@ async function applySmartCancellation(env, repository, run) {
   // Only the reviewed overflow CI executor is shared; all releases, controller
   // operations and remote compute remain primary. A disabled pool still reports
   // its already-dispatched work through its own signed events.
-  const extra=pool&&String(run?.path||"").split("@",1)[0]===OVERFLOW_PATH&&
+  const extra=pool&&eligibleWorkflow(String(run?.path||"").split("@",1)[0])&&
     (env.SECONDARY_EXECUTOR_ENABLED==="true"||pool===SECONDARY_POOL)
       ? [{full_name:(pool===PRIMARY_POOL?SECONDARY_POOL:PRIMARY_POOL).repository,
           id:Number((pool===PRIMARY_POOL?SECONDARY_POOL:PRIMARY_POOL).repositoryId)}]:[];
@@ -1263,10 +1263,11 @@ async function receiveExecutorToken(request,env){
   const bearer=(request.headers.get("Authorization")||"").match(/^Bearer\s+(.+)$/i);
   if(!bearer)throw new HttpError(401,"Missing executor OIDC token");
   const claims=await verifyGitHubOidc(bearer[1]);
-  const workflow=SECONDARY_POOL.repository+"/"+OVERFLOW_PATH+"@refs/heads/main";
+  const ref=String(claims.workflow_ref).match(/^([^/]+\/[^/]+)\/(\.github\/workflows\/[^@]+)@refs\/heads\/main$/);
+  const workflowPath=ref&&isSecondary(ref[1])&&eligibleWorkflow(ref[2])?ref[2]:null;
   if(String(claims.repository_id)!==SECONDARY_POOL.repositoryId||
      String(claims.repository_owner_id)!==SECONDARY_POOL.ownerId||
-     !isSecondary(claims.repository)||String(claims.workflow_ref).toLowerCase()!==workflow.toLowerCase()||
+     !isSecondary(claims.repository)||!workflowPath||
      claims.ref!=="refs/heads/main"||claims.event_name!=="workflow_dispatch"||
      !/^[1-9][0-9]{0,19}$/.test(String(claims.run_id))||
      !/^[1-9][0-9]{0,19}$/.test(String(claims.run_attempt)))throw new HttpError(403,"Untrusted executor identity");
@@ -1280,11 +1281,11 @@ async function receiveExecutorToken(request,env){
   const registered=EVENT_CONSUMERS[String(binding.repository_id)];
   if(binding.central_run_id!==String(claims.run_id)||!registered||
      registered.repository.toLowerCase()!==String(binding.repository).toLowerCase()||
-     claims.sha!==binding.executor_sha)throw new HttpError(403,"Invalid executor binding");
+     binding.central_workflow!==workflowPath||claims.sha!==binding.executor_sha)throw new HttpError(403,"Invalid executor binding");
   const run=await api("/repos/"+SECONDARY_POOL.repository+"/actions/runs/"+claims.run_id+"/attempts/"+claims.run_attempt);
   if(!verifiedSecondary(run.repository)||String(run.id)!==String(claims.run_id)||
      String(run.run_attempt)!==String(claims.run_attempt)||run.status!=="in_progress"||
-     String(run.path).split("@",1)[0]!==OVERFLOW_PATH||!bindingMatchesRun(binding,SECONDARY_POOL.repository,run))
+     String(run.path).split("@",1)[0]!==workflowPath||!bindingMatchesRun(binding,SECONDARY_POOL.repository,run))
     throw new HttpError(403,"Unverified executor attempt");
   const target=await api("/repos/"+registered.repository);
   if(String(target.id)!==String(binding.repository_id)||target.private!==false||

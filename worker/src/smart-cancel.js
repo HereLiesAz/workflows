@@ -1,4 +1,4 @@
-import { isSecondary,bindingMatchesRun,OVERFLOW_PATH } from "./execution-pools.js";
+import { isSecondary,bindingMatchesRun,eligibleWorkflow } from "./execution-pools.js";
 /**
  * Cancel only older duplicates, using immediately issued GitHub force-cancel requests.
  * Missing timing, history, or reliable identity never authorizes killing running work.
@@ -90,7 +90,7 @@ export async function boundCentralIdentity(repository, run, registered, readBind
   // cannot be proven superseded by another run on the same ref.
   if (!["push", "pull_request", "pull_request_target"].includes(binding.target_event_name) ||
       !binding.cancellation_ref || !binding.workflow_path) return null;
-  return JSON.stringify([binding.repository_id, path===OVERFLOW_PATH?path:run.workflow_id, binding.workflow_path,
+  return JSON.stringify([binding.repository_id, eligibleWorkflow(path)?path:run.workflow_id, binding.workflow_path,
     binding.target_event_name, binding.cancellation_ref, binding.target_action || "", binding.target_base_ref || ""]);
 }
 

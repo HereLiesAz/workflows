@@ -31,6 +31,14 @@ The legacy OIDC `/dispatch` endpoint is retained only while old proxies are bein
 
 Runtime results are reported back to the target SHA using **commit statuses**, mirrored as **Check Runs** (`scripts/target_check_run.py`) so agents and integrations watching the target wake on `check_run` events; a failed Check Run lists the failed jobs and steps and carries the tail of the first failed job's log. Statuses stay authoritative: Check Runs need the `GH_APP_ID` / `GH_PRIVATE_KEY` GitHub App (with `checks: write` on the target) and are best effort. Release and deploy workflows (path or name matching `release|deploy`) also keep one open `central-run-failure` issue per workflow in the target: opened on the first failure, commented on each repeat; successes never touch issues (the App also needs `issues: write`). Re-apply to committed central workflows with `python scripts/target_check_run.py .github/workflows/*.yml`. Each target keeps a tracker per centralized workflow at its original path, listing what it uses. A tracker is one seconds-long job that names the commit status carrying the central result; it never waits on the central run, so it never holds a runner the central run needs.
 
+## Secondary execution pool
+
+The Cloudflare Worker can send reviewed CodeQL scans to the dedicated machine-account fork
+`Azcamehere/workflows`; the primary remains the only registry, controller and release executor.
+The selected executor is persisted before dispatch, and its exact execution repository is included
+in outcome and progress records. The two accounts share the original repository's duplicate-run
+identity and reporting stream. See [secondary executor setup](docs/SECONDARY_EXECUTOR.md).
+
 ## Repository workflow outcomes
 
 Repository synchronization maintains an outcome-badge section in each registered repository's

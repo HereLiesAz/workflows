@@ -202,3 +202,28 @@ test("a full-ref binding prevents a same-named tag cancelling a branch", async (
   assert.notEqual(await boundCentralIdentity(central, workflow, registered, async()=>binding),
     await boundCentralIdentity(central, workflow, registered, async()=>({...binding,cancellation_ref:"refs/tags/release"})));
 });
+
+test("shared CodeQL identity cancels only the older exact source across different executor IDs",async()=>{
+  const {boundCentralIdentity}=await import("../src/smart-cancel.js");
+  const secondary={id:1504479950,full_name:"Azcamehere/workflows"};
+  const path=".github/workflows/codeql-scan.yml";
+  const current={...run(100,"queued",null,{path,created_at:stamp(0)}),workflow_id:14};
+  const foreign={path,head_sha:"a".repeat(40),head_branch:"main",event:"workflow_dispatch"};
+  const stale={...run(200,"queued",null,{...foreign,created_at:stamp(-1)}),workflow_id:123};
+  const newer={...run(99,"queued",null,{...foreign,created_at:stamp(1)}),workflow_id:123};
+  const different={...run(201,"queued",null,{...foreign,created_at:stamp(-2)}),workflow_id:123};
+  const binding=(r,repo)=>({central_run_id:String(r.id),repository_id:"42",repository:"HereLiesAz/demo",
+    central_workflow:path, workflow_path:r.id===201?".github/workflows/different.yml":".github/workflows/ci.yml",
+    target_event_name:"push", cancellation_ref:"refs/heads/main",execution_repository:repo.full_name,executor_sha:"a".repeat(40)});
+  const calls=[];
+  const api=async(path,method)=>{
+    if(method==="POST"){calls.push(path);return null;}
+    if(path.includes("Azcamehere")&&path.endsWith("?per_page=100")&&!path.includes("status="))return {workflow_runs:[stale,newer,different]};
+    if(path.endsWith("/runs/200"))return stale;
+    return {workflow_runs:[]};
+  };
+  const result=await cancelOlderDuplicates(central,current,api,registered,Date.parse(stamp(0)),
+    (r,repo)=>boundCentralIdentity(repo,r,registered,async()=>binding(r,repo)),true,[secondary]);
+  assert.deepEqual(calls,["/repos/Azcamehere/workflows/actions/runs/200/force-cancel"]);
+  assert.equal(result.cancelled.length,1);
+});

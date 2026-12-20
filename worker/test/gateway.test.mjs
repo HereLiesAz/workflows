@@ -128,6 +128,31 @@ async function errorOf(response) {
   return (await response.json()).error;
 }
 
+test("CodeQL OIDC may not use controller registration or mint arbitrary executor credentials", async () => {
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async url => {
+    if (String(url).includes("/.well-known/jwks")) return new Response(JSON.stringify(JWKS));
+    assert.fail("Unexpected privileged network call: " + url);
+  };
+  const invoke = (route, token, body) => worker.fetch(new Request(ORIGIN + route, {
+    method: "POST", headers: {Authorization: "Bearer " + token, "Content-Type": "application/json"},
+    body: JSON.stringify(body),
+  }), ENV);
+  const primary = jwt({claims:{workflow_ref:"HereLiesAz/workflows/.github/workflows/codeql-scan.yml@refs/heads/main"}});
+  const identity = {repository:"Azcamehere/workflows",repository_id:"1504479950",repository_owner_id:"178749432",
+    workflow_ref:"Azcamehere/workflows/.github/workflows/codeql-scan.yml@refs/heads/main",
+    ref:"refs/heads/main",event_name:"workflow_dispatch",run_id:"8",run_attempt:"1"};
+  try {
+    assert.equal((await invoke("/register",primary,{repository:"HereLiesAz/workflows"})).status,403);
+    assert.equal((await invoke("/executor-token",primary,{purpose:"status"})).status,403);
+    for (const override of [{repository_id:"1"},{repository_owner_id:"1"},{event_name:"push"},{run_attempt:"0"},
+      {workflow_ref:"Azcamehere/workflows/.github/workflows/gateway.yml@refs/heads/main"}]) {
+      assert.equal((await invoke("/executor-token",jwt({claims:{...identity,...override}}),{purpose:"status"})).status,403);
+    }
+    assert.equal((await invoke("/executor-token",jwt({claims:identity}),{purpose:"checkout"})).status,400);
+  } finally { globalThis.fetch = realFetch; }
+});
+
 test("OIDC: a correctly signed token from the central CI workflow passes verification", async () => {
   // Verification succeeded when the request reaches body validation (400), not an auth error.
   const response = await start(jwt());
@@ -621,4 +646,18 @@ test("valid signed workflow_job enters the durable progress inbox before the nor
   assert.equal(calls[0].record.status,"queued");
   const wrong=await worker.fetch(webhook(body,{"X-GitHub-Event":"workflow_job","X-Hub-Signature-256":signBody(body+" ")}),env);
   assert.equal(wrong.status,401);assert.equal(calls.length,1);
+});
+
+test("secondary has a separate signing key and cannot issue an origin push",async()=>{
+  const secondary={id:1504479950,full_name:"Azcamehere/workflows",owner:{id:178749432,login:"Azcamehere"},private:false};
+  const secret=createHmac("sha256",ENV.DISPATCH_TOKEN).update("Azcamehere/workflows:executor-webhook-signing:v1").digest("hex");
+  const make=(event,repository,signing=secret,url="/executor-webhook")=>{
+    const body=JSON.stringify({repository,action:"queued",workflow_job:{id:1,run_id:2,status:"queued"}});
+    return new Request(ORIGIN+url,{method:"POST",headers:{"X-GitHub-Event":event,"X-Hub-Signature-256":signBody(body,signing)},body});
+  };
+  assert.equal((await worker.fetch(make("workflow_job",secondary),ENV)).status,202);
+  assert.equal((await worker.fetch(make("push",secondary),ENV)).status,403);
+  assert.equal((await worker.fetch(make("workflow_job",{...secondary,id:123}),ENV)).status,403);
+  assert.equal((await worker.fetch(make("workflow_job",secondary,webhookSecret()),ENV)).status,401);
+  assert.equal((await worker.fetch(make("workflow_job",secondary,webhookSecret(),"/webhook"),ENV)).status,403);
 });

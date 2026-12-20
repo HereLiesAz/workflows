@@ -4,7 +4,7 @@
     "id": 1031039591,
     "full_name": "HereLiesAz/aive"
   },
-  "updated_at": "2026-12-20T13:09:20.700Z",
+  "updated_at": "2026-12-20T13:09:22.125Z",
   "workflows": {
     ".github/workflows/bitcos-engine.yml": {
       "name": "BITCOS Engine",
@@ -1249,6 +1249,28 @@
       "name": "Android CI",
       "runs": [
         {
+          "run_id": 50629320784,
+          "jobs": {
+            "android-live-acceptance": {
+              "run_attempt": 1,
+              "status": "completed",
+              "conclusion": "skipped",
+              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50629320784/job/156224300345",
+              "started_at": "2026-12-20T13:09:20Z",
+              "completed_at": "2026-12-20T13:09:20Z",
+              "steps_completed": 0,
+              "steps_total": 0,
+              "current_step": null
+            }
+          },
+          "reports": {},
+          "created_at": "2026-12-20T13:09:22.125Z",
+          "sha": "45dac614e342e38fd2148f652b0595c9b3285efd",
+          "branch": "claude/rust-agent-parts",
+          "status": "in_progress",
+          "updated_at": "2026-12-20T13:09:22.125Z"
+        },
+        {
           "run_id": 50628932058,
           "jobs": {
             "android-live-acceptance": {
@@ -1823,54 +1845,6 @@
           "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50627567613",
           "started_at": "2026-12-20T12:52:02Z",
           "updated_at": "2026-12-20T12:54:00.439Z"
-        },
-        {
-          "run_id": 50627555907,
-          "jobs": {
-            "unit-tests": {
-              "run_attempt": 1,
-              "status": "in_progress",
-              "conclusion": null,
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50627555907/job/156218793612",
-              "started_at": "2026-12-20T12:53:53Z",
-              "completed_at": null,
-              "steps_completed": 0,
-              "steps_total": 1,
-              "current_step": "Set up job"
-            },
-            "build-and-release": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "skipped",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50627555907/job/156221859278",
-              "started_at": "2026-12-20T13:01:48Z",
-              "completed_at": "2026-12-20T13:01:48Z",
-              "steps_completed": 0,
-              "steps_total": 0,
-              "current_step": null
-            }
-          },
-          "reports": {
-            "unit-tests": {
-              "status": "success",
-              "summary": "",
-              "data": null,
-              "run_attempt": "1",
-              "reported_at": "2026-12-20T13:01:29.895Z"
-            }
-          },
-          "created_at": "2026-12-20T12:53:55.780Z",
-          "sha": "e5ae6eb57868b7810a6f6c9767351a35ce0bb14e",
-          "branch": "claude/mycelium-instancing",
-          "status": "completed",
-          "updated_at": "2026-12-20T13:01:54.429Z",
-          "event": "pull_request",
-          "source_updated_at": "2026-12-20T13:01:49Z",
-          "run_number": 4655,
-          "run_attempt": 1,
-          "conclusion": "success",
-          "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50627555907",
-          "started_at": "2026-12-20T12:51:54Z"
         }
       ]
     },

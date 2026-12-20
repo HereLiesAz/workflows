@@ -1314,7 +1314,7 @@ async function receiveOutcomeCompletion(request, env, ctx) {
 }
 
 async function githubApi(env, path, method = "GET", body = undefined, allowEmpty = false, scopedToken = null) {
-  const secondary=/^\/repos\/azcamehere\/workflows(?:[/?]|$)/i.test(path);
+  const secondary=/^\/repos\/azcamehere\/workflows-overflow(?:[/?]|$)/i.test(path);
   const token = scopedToken || (secondary?await secondaryInstallationToken(env):await githubInstallationToken(env));
   const response = await fetch(`https://api.github.com${path}`, {
     method,
@@ -1615,6 +1615,7 @@ async function derivedWebhookSecret(env,secondary=false) {
   const signature = await crypto.subtle.sign(
     "HMAC",
     key,
+    // Stable key-derivation label, not a repository name: renaming the fork must not change the webhook signing key.
     new TextEncoder().encode(secondary?"Azcamehere/workflows:executor-webhook-signing:v1":"HereLiesAz/workflows:webhook-signing:v1"),
   );
   return bytesToHex(new Uint8Array(signature));

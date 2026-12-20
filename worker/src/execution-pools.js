@@ -1,6 +1,6 @@
 /** The only trusted secondary executor. It is never an origin/registry owner. */
 export const PRIMARY_POOL = Object.freeze({repository:"HereLiesAz/workflows", repositoryId:"1368738170", ownerId:"103241502", owner:"HereLiesAz"});
-export const SECONDARY_POOL = Object.freeze({repository:"Azcamehere/workflows", repositoryId:"1504479950", ownerId:"178749432", owner:"Azcamehere"});
+export const SECONDARY_POOL = Object.freeze({repository:"Azcamehere/workflows-overflow", repositoryId:"1504479950", ownerId:"178749432", owner:"Azcamehere"});
 const EQUAL = (a,b) => String(a||"").toLowerCase() === String(b||"").toLowerCase();
 export function poolForName(repository) {
   return [PRIMARY_POOL,SECONDARY_POOL].find(pool=>EQUAL(pool.repository,repository)) || null;

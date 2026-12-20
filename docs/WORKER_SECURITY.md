@@ -74,7 +74,7 @@ the legacy dispatcher.
 
 ## Secondary executor isolation
 
-Only the exact public `Azcamehere/workflows` repository (ID 1504479950, owner ID 178749432)
+Only the exact public `Azcamehere/workflows-overflow` repository (ID 1504479950, owner ID 178749432)
 is eligible, and it cannot enter the origin event router or registry. Its dedicated lifecycle
 webhook uses an independently derived signing secret and accepts only run/job events and pings;
 the main controller deploy's OIDC identity is required to register it. Its GitHub App token is

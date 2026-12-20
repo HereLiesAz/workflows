@@ -2,13 +2,13 @@
 
 The existing Cloudflare Worker is the sole dispatcher. The primary repository
 `HereLiesAz/workflows` remains authoritative for the catalog, target ownership, ledger,
-deployment and release operations. `Azcamehere/workflows` (a public fork owned by the
+deployment and release operations. `Azcamehere/workflows-overflow` (a public fork owned by the
 dedicated automation account) provides a second execution pool for target workflows, releases included, not another controller.
 No additional Actions jobs are needed to schedule or report work.
 
 ## Commissioned state
 
-The dedicated fork was commissioned in [913b593](https://github.com/Azcamehere/workflows/commit/913b5939100615c39ff539e0b742692d6617773e): only `codeql-scan.yml` is active, and 51 other workflow files were moved unchanged to `.github/disabled-workflows/`. Git history is retained. The primary opt-in is enabled; [activation deployment](https://github.com/HereLiesAz/workflows/actions/runs/50673861583) succeeded, including secondary webhook registration. This confirms activation, not an actual cross-account execution; verify a subsequent eligible run's executor identity, Check Run and original-repository archive.
+The dedicated fork was commissioned in [913b593](https://github.com/Azcamehere/workflows-overflow/commit/913b5939100615c39ff539e0b742692d6617773e): only `codeql-scan.yml` is active, and 51 other workflow files were moved unchanged to `.github/disabled-workflows/`. Git history is retained. The primary opt-in is enabled; [activation deployment](https://github.com/HereLiesAz/workflows/actions/runs/50673861583) succeeded, including secondary webhook registration. This confirms activation, not an actual cross-account execution; verify a subsequent eligible run's executor identity, Check Run and original-repository archive.
 
 ## Commission
 

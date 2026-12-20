@@ -1,6 +1,6 @@
 # Widen secondary executor to all target workflows
 
-Decision (Az): fork `Azcamehere/workflows` already holds repo-level secrets; segregation is not a trust boundary. Route every target workflow, releases included. Keep pinned-SHA and binding checks (routing correctness, not security).
+Decision (Az): fork `Azcamehere/workflows-overflow` already holds repo-level secrets; segregation is not a trust boundary. Route every target workflow, releases included. Keep pinned-SHA and binding checks (routing correctness, not security).
 
 ## Design
 

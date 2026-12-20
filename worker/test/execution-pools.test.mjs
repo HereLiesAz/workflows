@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {chooseExecutor,secondaryEligible,eligibleWorkflow,CONTROLLER_ONLY,verifyExecutor,PRIMARY_POOL,SECONDARY_POOL,archiveDirectory,runKey,bindingMatchesPool,verifiedSecondary} from "../src/execution-pools.js";
-const fork={id:1504479950,full_name:"Azcamehere/workflows",owner:{id:178749432,login:"Azcamehere"},private:false,default_branch:"main"};
+const fork={id:1504479950,full_name:"Azcamehere/workflows-overflow",owner:{id:178749432,login:"Azcamehere"},private:false,default_branch:"main"};
 const sha="a".repeat(40), workflowBlob="c".repeat(40), url="https://workflows.hereliesaz.workers.dev/executor-webhook";
 const action={endpoint:"/repos/HereLiesAz/workflows/actions/workflows/codeql-scan.yml/dispatches",
   body:{ref:"main",inputs:{purpose_profile_json:'{"kind":"python"}'}},
@@ -9,7 +9,7 @@ const action={endpoint:"/repos/HereLiesAz/workflows/actions/workflows/codeql-sca
 const options={enabled:true,webhookUrl:url};
 function api({forkSha=sha,primaryCount=4,secondaryCount=0,repo=fork,hook=true,state="active",blob=workflowBlob}={}){
   return async path=>{
-    if(path==="/repos/Azcamehere/workflows")return repo;
+    if(path==="/repos/Azcamehere/workflows-overflow")return repo;
     if(path.includes("/contents/.github/workflows/codeql-scan.yml?ref="))return {type:"file",sha:blob};
     if(path.endsWith("/git/ref/heads/main"))return {object:{sha:path.includes("Azcamehere")?forkSha:sha}};
     if(path.endsWith("/actions/workflows/codeql-scan.yml"))return {state,path:".github/workflows/codeql-scan.yml"};
@@ -20,8 +20,8 @@ function api({forkSha=sha,primaryCount=4,secondaryCount=0,repo=fork,hook=true,st
 }
 test("eligible CI dispatch chooses a verified idle secondary and persists destination account",async()=>{
   const chosen=await chooseExecutor(action,api(),options);
-  assert.equal(chosen.endpoint,"/repos/Azcamehere/workflows/actions/workflows/codeql-scan.yml/dispatches");
-  assert.equal(chosen.binding.execution_repository,"Azcamehere/workflows");
+  assert.equal(chosen.endpoint,"/repos/Azcamehere/workflows-overflow/actions/workflows/codeql-scan.yml/dispatches");
+  assert.equal(chosen.binding.execution_repository,"Azcamehere/workflows-overflow");
   assert.equal(chosen.executor_sha,sha);
   assert.equal(chosen.binding.executor_sha,sha);
   assert.equal(action.binding.execution_repository,undefined);
@@ -62,8 +62,8 @@ test("releases and deploys are eligible and dispatch their own workflow on the f
       if(p.includes("/contents/"+path+"?ref="))return {type:"file",sha:workflowBlob};
       return base(p);
     },options);
-    assert.equal(chosen.endpoint,"/repos/Azcamehere/workflows/actions/workflows/"+name+".yml/dispatches");
-    assert.equal(chosen.binding.execution_repository,"Azcamehere/workflows");
+    assert.equal(chosen.endpoint,"/repos/Azcamehere/workflows-overflow/actions/workflows/"+name+".yml/dispatches");
+    assert.equal(chosen.binding.execution_repository,"Azcamehere/workflows-overflow");
     assert.ok(seen.every(p=>!p.includes("codeql")));
     assert.equal(await verifyExecutor(chosen,async p=>{
       if(p.endsWith("/actions/workflows/"+name+".yml"))return {state:"active",path};
@@ -77,7 +77,7 @@ test("releases and deploys are eligible and dispatch their own workflow on the f
   }
 });
 test("an unrelated active fork workflow no longer blocks selection; a drifted blob still does",async()=>{
-  assert.equal((await chooseExecutor(action,api(),options)).binding.execution_repository,"Azcamehere/workflows");
+  assert.equal((await chooseExecutor(action,api(),options)).binding.execution_repository,"Azcamehere/workflows-overflow");
   assert.deepEqual(await chooseExecutor(action,api({blob:"d".repeat(40)}),options),action);
 });
 test("registry-only primary commits do not invalidate the identical reviewed workflow",async()=>{

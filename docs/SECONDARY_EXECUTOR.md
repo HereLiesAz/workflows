@@ -6,12 +6,16 @@ deployment and release operations. `Azcamehere/workflows` (a public fork owned b
 dedicated automation account) provides a second execution pool, not another controller.
 No additional Actions jobs are needed to schedule or report work.
 
+## Commissioned state
+
+The dedicated fork was commissioned in [913b593](https://github.com/Azcamehere/workflows/commit/913b5939100615c39ff539e0b742692d6617773e): only `codeql-scan.yml` is active, and 51 other workflow files were moved unchanged to `.github/disabled-workflows/`. Git history is retained. The primary opt-in is enabled; [activation deployment](https://github.com/HereLiesAz/workflows/actions/runs/50673861583) succeeded, including secondary webhook registration. This confirms activation, not an actual cross-account execution; verify a subsequent eligible run's executor identity, Check Run and original-repository archive.
+
 ## Commission
 
 1. Sign in as Azcamehere. Install [Geministrator](https://github.com/apps/geministrator)
    on the fork only, granting the controller App Actions write, contents read and
    repository webhooks write. Verify the fork is public and Actions is enabled.
-2. Keep the fork's CodeQL workflow synchronized to the primary main. Enable
+2. Keep only the fork's approved CodeQL workflow synchronized to primary main. Never perform a wholesale fork sync or merge primary main into the fork: it would restore archived controller workflows. Update the reviewed CodeQL blob on the fork by a dedicated commit and confirm it is the only active workflow. Enable
    `codeql-scan.yml` only; disable every other Actions workflow in the fork,
    especially gateway, sync, deploy and scheduled/controller workflows. Do not
    enable the secondary's controller or give it Cloudflare deployment credentials.
@@ -50,7 +54,7 @@ workflow path, event and ref rather than the executor's repository-scoped workfl
 Only provably older runs qualify; timestamps determine ordering across accounts. Running
 work keeps the existing strict halfway/history rule. Signed secondary lifecycle events
 are accepted only for their original, exact bindings; logs and Checks use the target repo.
-See [workflow outcomes](WORKFLOW_OUTCOMES.md).
+See [workflow outcomes](WORKFLOW_OUTCOMES.md). Inspect the source repository badge with `&view=json` for the exact execution repository, run ID, attempt and links; do not infer offload from the source tracker.
 
 ## Disable or recover
 

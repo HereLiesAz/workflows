@@ -1,6 +1,6 @@
 # Central release and version policy
 
-Release/version semantics for centrally managed repositories live in **HereLiesAz/workflows**.
+Release/version semantics for centrally managed repositories live in **HereLiesAz/workflows**. Version allocation, publication and release credentials remain primary; the secondary CodeQL pool does not publish releases.
 
 Projects may decide what they build, which files constitute a release, product-specific display names,
 and platform-specific packaging. They should not duplicate account-wide release semantics in local

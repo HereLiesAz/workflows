@@ -2,7 +2,7 @@
 
 Central shared workflow catalog and secure execution gateway for repositories owned by `HereLiesAz`.
 
-This repository exists to reuse **workflow implementations as well as credentials**. Centrally managed target repositories do not need controller-generated workflow files. Repository events arrive through one signed GitHub webhook, the gateway matches those events against the registered original `on:` contracts, and canonical implementations execute here. Workflows that are not yet safe to centralize remain local only until their blocker is resolved.
+This repository exists to reuse **workflow implementations as well as credentials**. Target repositories retain short central hand-off trackers, their own CI, and any explicitly approved local workflows. Signed repository webhooks reach the Worker, which matches registered original `on:` contracts and dispatches canonical implementations directly. The primary repository owns the controller and releases; the dedicated secondary account can run reviewed CodeQL work.
 
 ## Architecture
 
@@ -17,13 +17,13 @@ Cloudflare Worker · workflows.hereliesaz.workers.dev
         │ verified webhook → durable repository FIFO
         │ exact original trigger matching and direct dispatch
         ▼
-shared/catalog workflow
+verified primary executor or eligible secondary CodeQL executor
         │
         ▼
-target operation + commit status
+target operation + commit status / Check Run + Worker outcome and progress relay
 ```
 
-The central sync registers one repository webhook through the Worker. The Worker verifies GitHub's webhook signature and immutable repository ownership before dispatching the central gateway. It then forwards an event only when some **active** registered workflow of that repository is triggered by that event name and its deployed routing filters cannot rule out a match (default-branch pushes that may change workflow setup are retained for re-sync); every other event, e.g. `workflow_run`, `release`, `check_*`, or anything from an unregistered repository, is dropped with `202 {ok: true, ignored: true, reason}` and never costs a gateway run. That decision uses `worker/src/event-consumers.js`, generated from `registry/` by `scripts/generate_event_consumers.py` (see [Repository onboarding](docs/REPOSITORY_ONBOARDING.md#worker-event-filter)). The Worker now compiles the authoritative registry bindings, original trigger filters, destination input schemas, and reviewed purpose profiles at deployment, then routes signed webhooks directly to the actual executor. It validates the live manifest and Git blob identities before using the compiled contract. Each accepted delivery is durably queued per repository (SQLite Durable Object); duplicate signed bodies are suppressed for 24 hours. A burst no longer creates an Actions gateway run per delivery, and no runner waits for the next runner. Different repositories route independently. If a deployment is behind the registry or executor contract, the existing authoritative gateway remains a compatibility path; later queued work waits outside Actions until that fallback run terminates. Human invocation and exact scheduled ticks retain their existing gateway entrypoints. Shared workflows re-validate the target repository before privileged execution.
+Central sync registers one repository webhook through the Worker, which verifies GitHub's signature and immutable repository identity. Signed run/job lifecycle events drive reporting and cancellation independently of routing. For execution, only events that could match an **active** registered workflow are retained (including default-branch pushes that may change workflow setup); unrelated events and unregistered origins do not start a gateway run. That decision uses `worker/src/event-consumers.js`, generated from `registry/` by `scripts/generate_event_consumers.py` (see [Repository onboarding](docs/REPOSITORY_ONBOARDING.md#worker-event-filter)). The Worker now compiles the authoritative registry bindings, original trigger filters, destination input schemas, and reviewed purpose profiles at deployment, then routes signed webhooks directly to the actual executor. It validates the live manifest and Git blob identities before using the compiled contract. Each accepted delivery is durably queued per repository (SQLite Durable Object); duplicate signed bodies are suppressed for 24 hours. A burst no longer creates an Actions gateway run per delivery, and no runner waits for the next runner. Different repositories route independently. If a deployment is behind the registry or executor contract, the existing authoritative gateway remains a compatibility path; later queued work waits outside Actions until that fallback run terminates. Human invocation and exact scheduled ticks retain their existing gateway entrypoints. Shared workflows re-validate the target repository before privileged execution.
 
 The queue persists dispatch intent before each non-idempotent GitHub POST and records the API-returned run ID in the existing outcome ledger. It retries confirmed throttling and missing-executor responses, and retries outcome bindings independently. A response lost after sending a POST cannot safely be replayed: failed or ambiguous intents are retained in the repository's Durable Object for seven days and identified in Worker logs, while later events continue. A persistently failing plan is likewise quarantined after five attempts. An existing run already queued under the previous gateway is not silently cancelled or replayed.
 
@@ -37,7 +37,7 @@ The Cloudflare Worker can send reviewed CodeQL scans to the dedicated machine-ac
 `Azcamehere/workflows`; the primary remains the only registry, controller and release executor.
 The selected executor is persisted before dispatch, and its exact execution repository is included
 in outcome and progress records. The two accounts share the original repository's duplicate-run
-identity and reporting stream. See [secondary executor setup](docs/SECONDARY_EXECUTOR.md).
+identity and reporting stream. The pool is enabled; the [activation deployment](https://github.com/HereLiesAz/workflows/actions/runs/50673861583) completed including secondary webhook registration. A cross-account execution has not yet been verified end to end. See [secondary executor setup](docs/SECONDARY_EXECUTOR.md).
 
 ## Repository workflow outcomes
 
@@ -52,17 +52,17 @@ Signed `workflow_run` webhooks trigger the same policy for each **registered rep
 local Actions and for identifiable centralized executions. On a new run of the
 same action in the same repository, older pending/queued runs are **force-cancelled
 immediately**, without first calling the slower ordinary cancellation endpoint.
-For older running runs, the Worker takes up to five most recent valid successful
+For older running runs, the Worker estimates progress using up to five most recent valid successful
 durations (from `run_started_at` to `updated_at`). With at least three,
 it force-cancels only if elapsed runtime is **strictly less than half** their
-arithmetic mean. Without those data, it lets the running job finish.
+arithmetic mean. Without those data, it lets the running job finish. This is a historical runtime estimate, not measured job completion.
 
 The worker matches a registered repository's local runs by immutable workflow ID,
 repository, event and head ref (head repository and branch): a run supersedes only an
 older run of the same workflow for the same event on the same branch, so concurrent pull
-requests and `main` never cancel each other. A run without a head branch or event is left
-alone. Centralized multi-tenant workflows instead use their immutable outcome binding: target repository,
-original workflow path, event/action, full ref and base ref. Two source workflows sharing one
+requests and `main` never cancel each other. A run without a reliable head branch or event is left
+alone; manually dispatched local runs are excluded because their inputs may differ. Centralized multi-tenant workflows instead use their immutable outcome binding: target repository,
+original workflow path, event/action, full ref and base ref. Central supersession applies to push and pull-request events; CodeQL across accounts uses timestamps rather than comparing repository-scoped run IDs. Two source workflows sharing one
 executor and display title cannot cancel each other. A legacy binding lacking this evidence is
 left alone; running cancellation resumes after three valid successful durations for the identity.
 A repository or registry sync is keyed by its run-name, which names its target, so syncs
@@ -212,7 +212,7 @@ https://github.com/HereLiesAz/workflows-starter-template
 - `HereLiesAz/react-app-template` — React + TypeScript + Vite
 - `HereLiesAz/gradle-library-template` — Kotlin/JVM library for GitHub Packages and JitPack
 
-Each template carries `.github/workflow-request.yml`, a non-executable menu/request file. Executable implementations stay centralized here.
+Each template carries `.github/workflow-request.yml`, a non-executable menu/request file, agent guidance and repository outcome documentation. Requests are not active bindings. Ordinary CI remains target-local; other new implementations require central review. No template selects the executor or copies controller secrets.
 
 ## Adding another repository
 
@@ -285,7 +285,7 @@ four-part baseline; the shared families do not call it.
 ## Controller workflows
 
 - `sync-repository.yml` — manually scans and binds one target repository to the shared catalog.
-- `gateway.yml` — receives verified dispatches from the Worker and routes them to the registered shared workflow.
+- `gateway.yml` — manual invocation, exact scheduled ticks and stale-contract compatibility fallback; ordinary eligible signed webhooks dispatch directly from the Worker.
 - `web-deploy.yml` — dispatched by the Worker's `/web-deploy` route; builds one commit and publishes its output to Cloudflare Pages.
 - `pinned-asset-vendor.yml` and `pages-actions-deploy.yml` — caller-local reusable workflows a target calls from one admitted caller: vendor pinned binary assets as Git blobs, then build and deploy to the target's own GitHub Pages. See [Pinned assets and GitHub Pages](docs/PINNED_ASSETS_PAGES.md).
 - `validate-controller.yml` also redeploys the Worker (`wrangler deploy --config wrangler.jsonc`) on a push to `main` that changes Worker code, registry triggers or the routing generator. The deployment regenerates the detailed filters from that exact checkout.

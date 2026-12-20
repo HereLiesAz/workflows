@@ -4,12 +4,14 @@ New GitHub Actions implementations for repositories owned by HereLiesAz are cent
 
 ## Scope
 
-Only **public** repositories owned by HereLiesAz are registered, synced, and served by the gateway.
+Only **public** repositories owned by HereLiesAz are registered, synced, and admitted as origins by the Worker.
 `sync-all-repositories.yml` excludes private repositories from discovery, and `sync_repository.py`
 refuses to sync one directly even when targeted by hand. A private repository stays entirely off the
 shared catalog; make it public first if it needs centralized workflows.
 
-One narrow exception does not change that: the Worker's `/web-deploy` route builds a single commit
+The primary controller owns the registry, routing policy and release authority. The dedicated public `Azcamehere/workflows` executor is a reviewed CodeQL-only capacity exception, not a registered origin or a second controller. Executor selection is made by the Worker; target workflows cannot choose it. Never duplicate controller secrets there. See [secondary executor setup](SECONDARY_EXECUTOR.md).
+
+One narrow exception does not change origin registration: the Worker's `/web-deploy` route builds a single commit
 of a private repository when someone whose token can push to it asks, through `web-deploy.yml`, and
 publishes only the build output. The repository is never registered, synced or given a webhook. See
 [Web deploy (IDEaz)](../README.md#web-deploy-ideaz).
@@ -18,7 +20,7 @@ publishes only the build output. The repository is never registered, synced or g
 
 A new target-repository workflow file is rejected by repository synchronization unless that workflow path is already registered. New capabilities must be submitted here first.
 
-**Exception: CI.** A target repository may add its own CI at any time; declaring it with the `HereLiesAz/workflows/.github/actions/ci-report` action is enough. It is registered `local` with `ci: true`, runs in the target, and reports progress to the `ci-status` branch. See [CI runs in its own repository](../README.md#ci-runs-in-its-own-repository).
+**Exception: CI.** A target repository may add its own CI at any time; declaring it with the `HereLiesAz/workflows/.github/actions/ci-report` action is enough. It is registered `local` with `ci: true`, runs in the target so testing never depends on controller health or capacity, and reports progress to the `ci-status` branch. See [CI runs in its own repository](../README.md#ci-runs-in-its-own-repository).
 
 **Reviewed repository-bound workflows.** The controller can admit a reviewed workflow for a specific repository, path, and Git blob. When the workflow requires the target repository's own Actions environment, such as a GitHub Pages deployment, sync records it as local.
 
@@ -40,7 +42,7 @@ Existing workflow paths present when the policy was introduced are listed in `gr
 ## Submission paths
 
 - Use the **Generalized workflow submission** issue form for a new capability request.
-- Use `templates/generalized-workflow.yml` when implementing it.
+- Use `templates/generalized-workflow.yml` when implementing it. Its credential preflight is for primary execution; a new implementation is not automatically authorized for secondary execution.
 - Use `templates/repository-workflow-request.yml` in repository templates and new repositories to show the available menu without copying executable workflow implementations.
 
 ## Secret catalog
@@ -52,7 +54,7 @@ When no existing secret provides the required authority, add the new name and it
 
 ## Release and version policy
 
-Release workflows are subject to the same centralization rule as build/test workflows.
+Release workflows remain primary-central; ordinary build/test CI is intentionally target-local. Release, signing, publishing and deployment credentials do not move to the secondary pool.
 
 When a project uses `MAJOR.MINOR.PATCH.BUILD` versions:
 

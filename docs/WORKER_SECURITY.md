@@ -7,7 +7,7 @@
 (`callback_ttl_seconds` in a purpose profile; larger requests are clamped). Each token carries a
 random `jti`.
 
-The Worker has **no storage binding**, so it cannot by itself make a token single-use. To enable
+The remote-run callback path has no replay-state binding by default; the routing and reporting Durable Objects do not make callback tokens single-use. To enable
 that, an owner must create a Workers KV namespace and bind it as `REMOTE_RUN_JTI` in the Worker's
 configuration; the callback then consumes each `jti` once and answers `409` on replay. KV is
 eventually consistent, so this narrows replay rather than making it atomic. Until it is bound, the
@@ -44,7 +44,7 @@ two starts) within about a minute of each other can still race.
 With a `WEBHOOK_SEEN` KV namespace bound, `/webhook` accepts a given signed body once per day. The
 key is the SHA-256 of the body, not the `X-GitHub-Delivery` header, which the signature does not cover.
 KV has no compare-and-swap, so this stops replays and floods, not races, and a body is claimed before it
-is dispatched. Without the binding nothing is deduplicated.
+is dispatched. Independently of this optional KV binding, the per-origin Durable Object atomically records accepted routing envelopes and their signed-body digest for 24 hours. Lifecycle and archive processing also preserve exact run/attempt identity.
 
 The remote-run callback token is single-use when `REMOTE_RUN_JTI` is bound: it is checked first and
 recorded only after the finalizer dispatch succeeded, so a malformed or failed first attempt does not
@@ -79,7 +79,7 @@ is eligible, and it cannot enter the origin event router or registry. Its dedica
 webhook uses an independently derived signing secret and accepts only run/job events and pings;
 the main controller deploy's OIDC identity is required to register it. Its GitHub App token is
 narrowed to the one executor repository with Actions, contents-read and webhooks permissions.
-Original-repository writes still use the primary installation. The secondary is opt-in, accepts
+Original-repository writes still use the primary installation. The secondary is opt-in (enabled in the commissioned deployment), accepts
 only the reviewed CodeQL executor and must match the reviewed primary CodeQL workflow blob,
 pass webhook/Actions checks, and have all other workflows disabled before selection.
 The exact selected commit is bound to its resulting run, so a changed fork cannot
@@ -87,4 +87,4 @@ obtain credentials or report as an admitted run. OIDC permits only bound, in-pro
 secondary CodeQL attempts to mint one-origin installation tokens with predefined
 commit-status or SARIF permissions; no key or general-purpose token is copied.
 Target builds run without OIDC; only isolated status and SARIF-upload jobs can obtain these tokens. Unknown executor state
-falls back before any dispatch POST. See [setup](SECONDARY_EXECUTOR.md).
+falls back before any dispatch POST. Never synchronize the entire primary workflow directory into the fork. See [setup](SECONDARY_EXECUTOR.md).

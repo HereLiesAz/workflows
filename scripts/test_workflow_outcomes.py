@@ -45,6 +45,9 @@ class OutcomeTests(unittest.TestCase):
         self.assertIn("| Test | Local |", result)
         self.assertNotIn("reuse.yml", result)
         self.assertIn("workflow=.github%2Fworkflows%2Fbuild.yml&view=run", result)
+        self.assertIn("`&view=json`", result)
+        self.assertIn("`runs/1504479950/<run-id>/<attempt>/` (secondary)", result)
+        self.assertIn("Local CI logs stay in native Actions.", result)
         self.assertEqual(result, render_readme(result, manifest, "https://example.test"))
 
     def test_agents_guidance_prepend_is_lossless_and_idempotent(self):
@@ -64,6 +67,23 @@ class OutcomeTests(unittest.TestCase):
         self.assertEqual(missing.splitlines()[-1], "- **Honesty:** if you could not run a check, say so. A pending check is not a passing one.")
         partial = "# Local\n\n## Workflow outcomes and events\n\nEdited notes."
         self.assertTrue(prepend_agents_guidance(partial).endswith("\n\n" + partial))
+
+    def test_known_agents_prefix_migrates_without_duplicating_or_losing_text(self):
+        # Exact historical guidance from the original starter, not derived from implementation.
+        old = '## Workflow outcomes and events\n\nBefore polling GitHub, read what the repo already records.\n\n- **Where to look:** `.github/workflows/README.md` has a table with one outcome badge per workflow (Execution: Central or Local). Each badge URL on `workflows.hereliesaz.workers.dev` returns the latest outcome. Append `&view=run` for the run itself.\n- **Logs:** per-run `outcome.json` and `logs.zip` live on the `workflow-outcomes` branch under `runs/<run-id>/<attempt>/`. Fetch the branch and read them before guessing why a run failed. Central hand-off runs are trackers, not execution.\n- **Hooking in:** do not poll or sleep. Subscribe to the PR (`subscribe_pr_activity`). CI results, reviews and comments arrive as events. When nothing is left to do, end your turn. An event wakes you.\n- **Bots:** summaries and "review unavailable" notices are information, not tasks. Act only on a finding you have verified.\n- **Honesty:** if you could not run a check, say so. A pending check is not a passing one.'
+        custom = "# Project instructions\r\n\r\nPreserve trailing spaces.  "
+        newest = prepend_agents_guidance(None).rstrip("\n")
+        for source in (old + "\n\n" + custom,
+                       newest + "\n\n" + old + "\n\n" + custom):
+            result = prepend_agents_guidance(source)
+            self.assertEqual(result, newest + "\n\n" + custom)
+            self.assertEqual(result.count("## Workflow outcomes and events"), 1)
+            self.assertEqual(prepend_agents_guidance(result), result)
+        self.assertEqual(prepend_agents_guidance(old + "\n"), newest + "\n")
+        crlf = old.replace("\n", "\r\n") + "\r\n\r\n" + custom
+        self.assertEqual(prepend_agents_guidance(crlf), newest.replace("\n", "\r\n") + "\r\n\r\n" + custom)
+        edited = old.replace("Before polling GitHub", "Project-specific instructions before polling")
+        self.assertTrue(prepend_agents_guidance(edited).endswith("\n\n" + edited))
 
     def test_legacy_cleanup_preserves_exact_original_and_custom_text(self):
         generated = "# Repository automation\n\n" + BEGIN + "\nmanaged\n" + END + "\n"

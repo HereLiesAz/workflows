@@ -4,7 +4,7 @@
     "id": 1031039591,
     "full_name": "HereLiesAz/aive"
   },
-  "updated_at": "2026-12-20T12:08:33.433Z",
+  "updated_at": "2026-12-20T12:08:34.792Z",
   "workflows": {
     ".github/workflows/bitcos-engine.yml": {
       "name": "BITCOS Engine",
@@ -1870,6 +1870,28 @@
       "name": "Android CI",
       "runs": [
         {
+          "run_id": 50623102656,
+          "jobs": {
+            "emulator-smoke": {
+              "run_attempt": 1,
+              "status": "completed",
+              "conclusion": "skipped",
+              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50623102656/job/156204970729",
+              "started_at": "2026-12-20T12:08:33Z",
+              "completed_at": "2026-12-20T12:08:33Z",
+              "steps_completed": 0,
+              "steps_total": 0,
+              "current_step": null
+            }
+          },
+          "reports": {},
+          "created_at": "2026-12-20T12:08:34.792Z",
+          "sha": "0e17d25a9e927712d9c47e3245bd42c6a1acb735",
+          "branch": "claude/sweep-http",
+          "status": "in_progress",
+          "updated_at": "2026-12-20T12:08:34.792Z"
+        },
+        {
           "run_id": 50623077324,
           "jobs": {
             "unit-tests": {
@@ -2826,57 +2848,6 @@
           "conclusion": null,
           "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50621119681",
           "started_at": "2026-12-20T11:48:15Z"
-        },
-        {
-          "run_id": 50621073929,
-          "jobs": {
-            "emulator-smoke": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "cancelled",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50621073929/job/156198742239",
-              "started_at": "2026-12-20T11:48:14Z",
-              "completed_at": "2026-12-20T11:48:34Z",
-              "steps_completed": 5,
-              "steps_total": 13,
-              "current_step": "Setup Gradle"
-            },
-            "android-live-acceptance": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "skipped",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50621073929/job/156198743767",
-              "started_at": "2026-12-20T11:48:09Z",
-              "completed_at": "2026-12-20T11:48:08Z",
-              "steps_completed": 0,
-              "steps_total": 0,
-              "current_step": null
-            },
-            "unit-tests": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "cancelled",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50621073929/job/156198742496",
-              "started_at": "2026-12-20T11:48:16Z",
-              "completed_at": "2026-12-20T11:48:34Z",
-              "steps_completed": 3,
-              "steps_total": 16,
-              "current_step": "Install Rust (the desktop tests load rust/crates/aive-ffi)"
-            }
-          },
-          "reports": {},
-          "created_at": "2026-12-20T11:48:04.757Z",
-          "source_updated_at": "2026-12-20T11:47:46Z",
-          "run_number": 4582,
-          "run_attempt": 1,
-          "event": "push",
-          "branch": "main",
-          "sha": "2d4059f15dd32809281388a2014a957d1481c3df",
-          "status": "queued",
-          "conclusion": null,
-          "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50621073929",
-          "started_at": "2026-12-20T11:47:46Z",
-          "updated_at": "2026-12-20T11:48:46.132Z"
         }
       ]
     },

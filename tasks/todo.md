@@ -1,0 +1,25 @@
+# Widen secondary executor to all target workflows
+
+Decision (Az): fork `Azcamehere/workflows` already holds repo-level secrets; segregation is not a trust boundary. Route every target workflow, releases included. Keep pinned-SHA and binding checks (routing correctness, not security).
+
+## Design
+
+Eligible = any action with a binding whose `central_workflow` is a `.github/workflows/*.yml` path and whose `guard[central_workflow]` is a 40-hex blob SHA. Replace every use of the constant `OVERFLOW_PATH` with `binding.central_workflow`.
+
+Out of scope, always primary (they authenticate to the Worker via primary-only OIDC or are the controller itself):
+gateway, sync-*, validate-controller, ci-validation (OIDC check at index.js:864), remote-run-result, cancel-runs, ci-status-dashboard, clear-cache, workflow-hygiene-audit, cloudflare-worker-deploy.
+
+## Steps
+
+- [ ] 1. execution-pools.js: add `CONTROLLER_ONLY` set; `secondaryEligible`, `bindingMatchesRun`, `verifyExecutor`, `chooseExecutor` use `binding.central_workflow`. Fork precondition becomes "workflow at that path is active and blob == guard", not "only codeql active".
+- [ ] 2. index.js `receiveExecutorToken` (~1266): derive path from `claims.workflow_ref`, require it equals `binding.central_workflow`; `run.path` check likewise.
+- [ ] 3. index.js ~558 (duplicate cancel `extra`): match any eligible central path, not `OVERFLOW_PATH`.
+- [ ] 4. Review outcome-events.js:340-446, workflow-progress.js:70, smart-cancel.js:86 for hardcoded codeql assumptions.
+- [ ] 5. Tests: execution-pools, workflow-progress, smart-cancel, outcome-events. Regression: controller-only paths stay primary; ambiguous POST never retried on other account.
+- [ ] 6. Docs: SECONDARY_EXECUTOR.md, README.md:37, drop "no secrets / only codeql" language.
+- [ ] 7. Fork (needs `add_repo` access:"push"): restore workflows from `.github/disabled-workflows/`, byte-identical to primary blobs. Separate from the Worker change; Worker change is inert while the fork has them disabled.
+
+## Risks to verify before step 7
+
+- Central workflows call `github.repository`-dependent steps and `central_check_*` jobs that report to the Worker; each must be run once on the fork to confirm.
+- Release workflows on the fork: ambiguous dispatch POST is not retried on the other account (existing rule), so a lost POST stalls a release until manual rerun.

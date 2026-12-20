@@ -508,7 +508,7 @@ jobs:
           set -euo pipefail
           token="$(curl -fsS -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=hereliesaz-workflows" | jq -er '.value')"
           echo "::add-mask::$token"
-          jq -n '{repository:"Azcamehere/workflows",repository_id:"1504479950"}' |
+          jq -n '{repository:"Azcamehere/workflows-overflow",repository_id:"1504479950"}' |
             curl -fsS -H "Authorization: Bearer $token" -H 'Content-Type: application/json' --data-binary @- https://workflows.hereliesaz.workers.dev/register |
             jq -e '.ok == true' >/dev/null
 

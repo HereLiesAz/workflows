@@ -2,7 +2,7 @@
 
 `web-deploy.yml` builds a commit of a (possibly private) HereLiesAz repository inside
 `HereLiesAz/workflows`, which is a **public** repository. GitHub Actions runs of a public repository
-are world-readable. This exception remains primary-only; the secondary CodeQL executor does not receive private source or deployment credentials.
+are world-readable. This exception remains primary-only.
 
 ## Mitigated in code
 

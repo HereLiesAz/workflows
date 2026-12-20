@@ -13,7 +13,7 @@ repository event
   → HMAC + immutable owner/repository validation
   → prefilter → durable per-repository Worker queue
   → exact registry trigger and live contract validation
-  → direct primary dispatch or verified secondary CodeQL overflow
+  → direct primary dispatch or verified secondary overflow
   → target operation + commit status / Check Run
   → Worker lifecycle relay and original-repository outcome archive
 ```
@@ -132,7 +132,7 @@ Centralization is **not** global serialization.
 - Shard branch creation retries without replacing an existing ref. After a GitHub server error, registry file writes check whether the requested bytes landed and retry only while the original blob is still current.
 - Only workflows mutating the same external resource should serialize, for example one app's Google Play edit.
 - Supersession uses the [Worker cancellation policy](../README.md#duplicate-run-cancellation): only provably older matching runs, with a strict historical halfway threshold for running work. Do not add blanket native `cancel-in-progress: true` to managed workflows.
-- The secondary is restricted to reviewed CodeQL overflow; releases and controller jobs stay primary. See [secondary executor setup](SECONDARY_EXECUTOR.md).
+- The secondary may run any registered target workflow, releases included; controller operations stay primary. See [secondary executor setup](SECONDARY_EXECUTOR.md).
 
 ## What a healthy converted repository looks like
 
@@ -147,7 +147,7 @@ Centralization is **not** global serialization.
 ### Central repository
 
 - original source snapshots and a manifest exist for the target repository ID;
-- every active entry resolves to a primary canonical workflow; eligible CodeQL may execute on the verified secondary, preserving the origin binding;
+- every active entry resolves to a primary canonical workflow; any eligible target workflow may execute on the verified secondary, preserving the origin binding;
 - repository-specific executors exist only when behavior is genuinely unique and are expected to converge toward generalized workflows;
 - dispatch results are reported back to the triggering target SHA; exact executor/attempt, outcome and archive are verifiable from the target workflow badge JSON;
 - release-capable bindings use centralized release/version primitives instead of project-local copies of the same policy.

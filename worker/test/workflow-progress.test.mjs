@@ -145,7 +145,7 @@ test("new lifecycle delivery cannot lose its wakeup during an unresolved lookup"
 });
 
 test("secondary job maps to original repository only through its own immutable binding",()=>{
-  const secondary={id:1504479950,full_name:"Azcamehere/workflows",owner:{id:178749432,login:"Azcamehere"},private:false};
+  const secondary={id:1504479950,full_name:"Azcamehere/workflows-overflow",owner:{id:178749432,login:"Azcamehere"},private:false};
   const foreign=lifecycleRecord("workflow_job",{...raw,repository:secondary});
   assert.ok(foreign);
   const exact={...run,repository:secondary,path:".github/workflows/codeql-scan.yml",head_sha:"c".repeat(40),head_branch:"main",event:"workflow_dispatch"};

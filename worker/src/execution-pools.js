@@ -1,6 +1,6 @@
 /** The only trusted secondary executor. It is never an origin/registry owner. */
 export const PRIMARY_POOL = Object.freeze({repository:"HereLiesAz/workflows", repositoryId:"1368738170", ownerId:"103241502", owner:"HereLiesAz"});
-export const SECONDARY_POOL = Object.freeze({repository:"Azcamehere/workflows", repositoryId:"1504479950", ownerId:"178749432", owner:"Azcamehere"});
+export const SECONDARY_POOL = Object.freeze({repository:"Azcamehere/workflows-overflow", repositoryId:"1504479950", ownerId:"178749432", owner:"Azcamehere"});
 const EQUAL = (a,b) => String(a||"").toLowerCase() === String(b||"").toLowerCase();
 export function poolForName(repository) {
   return [PRIMARY_POOL,SECONDARY_POOL].find(pool=>EQUAL(pool.repository,repository)) || null;
@@ -22,21 +22,25 @@ export function bindingMatchesPool(binding, repository) {
   // Historic primary bindings lack execution_repository. They can never identify a secondary run.
   return EQUAL(binding?.execution_repository || PRIMARY_POOL.repository,repository);
 }
-// CodeQL is an actually registered central executor. Ordinary target CI stays local;
-// its original policy avoids making essential testing wait for the controller.
-export const OVERFLOW_PATH=".github/workflows/codeql-scan.yml";
+// Any registered central target workflow may run on the secondary pool. Controller
+// operations authenticate to the Worker with primary-only OIDC, so they stay primary.
+export const CONTROLLER_ONLY=new Set(["gateway","sync-all-repositories","sync-registry-changes","sync-repository",
+  "validate-controller","ci-validation","remote-run-result","cancel-runs","ci-status-dashboard","clear-cache",
+  "workflow-hygiene-audit","cloudflare-worker-deploy"].map(name=>".github/workflows/"+name+".yml"));
+const WORKFLOW_PATH=/^\.github\/workflows\/[^/\\\x00-\x1f]+\.ya?ml$/;
+export const eligibleWorkflow=path=>typeof path==="string"&&WORKFLOW_PATH.test(path)&&!CONTROLLER_ONLY.has(path);
+const fileName=path=>String(path).split("/").at(-1);
 export function secondaryEligible(action) {
-  const b=action?.binding;
-  return !!(b&&/^[0-9a-f]{40}$/.test(action.guard?.[OVERFLOW_PATH]||"")&&b.central_workflow===OVERFLOW_PATH&&
+  const b=action?.binding, path=b?.central_workflow;
+  return !!(b&&eligibleWorkflow(path)&&/^[0-9a-f]{40}$/.test(action.guard?.[path]||"")&&
     ["push","pull_request","pull_request_target"].includes(b.target_event_name)&&b.cancellation_ref);
 }
 export function bindingMatchesRun(binding,repository,run){
   if(!bindingMatchesPool(binding,repository))return false;
   if(!isSecondary(repository))return true;
-  return binding.central_workflow===OVERFLOW_PATH&&/^[0-9a-f]{40}$/.test(binding.executor_sha||"")&&
+  return eligibleWorkflow(binding.central_workflow)&&/^[0-9a-f]{40}$/.test(binding.executor_sha||"")&&
     run?.head_sha===binding.executor_sha&&run?.head_branch==="main"&&run?.event==="workflow_dispatch";
 }
-const filename=OVERFLOW_PATH.split("/").at(-1);
 const activeCount = async (api, pool) => {
   const base="/repos/"+pool.repository+"/actions/runs?";
   const responses=await Promise.all(["queued","in_progress","pending","waiting","requested"].map(status=>
@@ -52,24 +56,22 @@ export async function chooseExecutor(action,api,{enabled=false,webhookUrl=null}=
   if(isSecondary(action?.binding?.execution_repository)){
     const {execution_repository,executor_sha:bindingSha,...binding}=action.binding;
     const {executor_sha,...rest}=action;
-    action={...rest,binding,endpoint:"/repos/"+PRIMARY_POOL.repository+"/actions/workflows/"+filename+"/dispatches"};
+    action={...rest,binding,endpoint:"/repos/"+PRIMARY_POOL.repository+"/actions/workflows/"+fileName(binding.central_workflow)+"/dispatches"};
   }
   if(!enabled||!secondaryEligible(action))return action;
   try {
+    const path=action.binding.central_workflow, filename=fileName(path);
     const root="/repos/"+SECONDARY_POOL.repository;
     const repo=await api(root);
     if(!verifiedSecondary(repo)||repo.default_branch!=="main")return action;
-    const [fork,workflow,hooks,workflows]=await Promise.all([
+    const [fork,workflow,hooks]=await Promise.all([
       api(root+"/git/ref/heads/main"),
       api(root+"/actions/workflows/"+filename),
       api(root+"/hooks?per_page=100"),
-      api(root+"/actions/workflows?per_page=100"),
     ]);
     const sha=fork?.object?.sha;
     if(!/^[0-9a-f]{40}$/.test(sha)||
-       workflow?.state!=="active"||workflow.path!==OVERFLOW_PATH||
-       !Number.isSafeInteger(workflows?.total_count)||workflows.total_count!==workflows.workflows?.length||
-       workflows.workflows.some(w=>w.state==="active"&&w.path!==OVERFLOW_PATH)||
+       workflow?.state!=="active"||workflow.path!==path||
        !Array.isArray(hooks)||!hooks.some(h=>h.active===true&&h.config?.url===webhookUrl&&
           ["workflow_run","workflow_job"].every(event=>h.events?.includes(event)||h.events?.includes("*"))))return action;
     const [a,b]=await Promise.all([activeCount(api,PRIMARY_POOL),activeCount(api,SECONDARY_POOL)]);
@@ -83,15 +85,16 @@ export async function chooseExecutor(action,api,{enabled=false,webhookUrl=null}=
  * Registry-only primary commits need not invalidate the executor; the primary guard is checked separately. */
 export async function verifyExecutor(action,api) {
   if(!isSecondary(action?.binding?.execution_repository))return true;
+  const path=action.binding.central_workflow;
   if(!secondaryEligible(action)||!action.executor_sha||
-     action.endpoint!=="/repos/"+SECONDARY_POOL.repository+"/actions/workflows/"+filename+"/dispatches"||
+     action.endpoint!=="/repos/"+SECONDARY_POOL.repository+"/actions/workflows/"+fileName(path)+"/dispatches"||
      action.body?.ref!=="main")return false;
   const [fork,repo,workflow,blob]=await Promise.all([
     api("/repos/"+SECONDARY_POOL.repository+"/git/ref/heads/main"),
     api("/repos/"+SECONDARY_POOL.repository),
-    api("/repos/"+SECONDARY_POOL.repository+"/actions/workflows/"+filename),
-    api("/repos/"+SECONDARY_POOL.repository+"/contents/"+OVERFLOW_PATH+"?ref="+action.executor_sha),
+    api("/repos/"+SECONDARY_POOL.repository+"/actions/workflows/"+fileName(path)),
+    api("/repos/"+SECONDARY_POOL.repository+"/contents/"+path+"?ref="+action.executor_sha),
   ]);
-  return verifiedSecondary(repo)&&repo.default_branch==="main"&&workflow?.state==="active"&&workflow.path===OVERFLOW_PATH&&
-    fork?.object?.sha===action.executor_sha&&blob?.sha===action.guard[OVERFLOW_PATH]&&blob.type==="file";
+  return verifiedSecondary(repo)&&repo.default_branch==="main"&&workflow?.state==="active"&&workflow.path===path&&
+    fork?.object?.sha===action.executor_sha&&blob?.sha===action.guard[path]&&blob.type==="file";
 }

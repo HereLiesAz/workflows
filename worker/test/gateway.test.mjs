@@ -139,14 +139,14 @@ test("CodeQL OIDC may not use controller registration or mint arbitrary executor
     body: JSON.stringify(body),
   }), ENV);
   const primary = jwt({claims:{workflow_ref:"HereLiesAz/workflows/.github/workflows/codeql-scan.yml@refs/heads/main"}});
-  const identity = {repository:"Azcamehere/workflows",repository_id:"1504479950",repository_owner_id:"178749432",
-    workflow_ref:"Azcamehere/workflows/.github/workflows/codeql-scan.yml@refs/heads/main",
+  const identity = {repository:"Azcamehere/workflows-overflow",repository_id:"1504479950",repository_owner_id:"178749432",
+    workflow_ref:"Azcamehere/workflows-overflow/.github/workflows/codeql-scan.yml@refs/heads/main",
     ref:"refs/heads/main",event_name:"workflow_dispatch",run_id:"8",run_attempt:"1"};
   try {
     assert.equal((await invoke("/register",primary,{repository:"HereLiesAz/workflows"})).status,403);
     assert.equal((await invoke("/executor-token",primary,{purpose:"status"})).status,403);
     for (const override of [{repository_id:"1"},{repository_owner_id:"1"},{event_name:"push"},{run_attempt:"0"},
-      {workflow_ref:"Azcamehere/workflows/.github/workflows/gateway.yml@refs/heads/main"}]) {
+      {workflow_ref:"Azcamehere/workflows-overflow/.github/workflows/gateway.yml@refs/heads/main"}]) {
       assert.equal((await invoke("/executor-token",jwt({claims:{...identity,...override}}),{purpose:"status"})).status,403);
     }
     assert.equal((await invoke("/executor-token",jwt({claims:identity}),{purpose:"checkout"})).status,400);
@@ -649,7 +649,7 @@ test("valid signed workflow_job enters the durable progress inbox before the nor
 });
 
 test("secondary has a separate signing key and cannot issue an origin push",async()=>{
-  const secondary={id:1504479950,full_name:"Azcamehere/workflows",owner:{id:178749432,login:"Azcamehere"},private:false};
+  const secondary={id:1504479950,full_name:"Azcamehere/workflows-overflow",owner:{id:178749432,login:"Azcamehere"},private:false};
   const secret=createHmac("sha256",ENV.DISPATCH_TOKEN).update("Azcamehere/workflows:executor-webhook-signing:v1").digest("hex");
   const make=(event,repository,signing=secret,url="/executor-webhook")=>{
     const body=JSON.stringify({repository,action:"queued",workflow_job:{id:1,run_id:2,status:"queued"}});

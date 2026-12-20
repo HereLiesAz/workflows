@@ -205,7 +205,7 @@ test("a full-ref binding prevents a same-named tag cancelling a branch", async (
 
 test("shared CodeQL identity cancels only the older exact source across different executor IDs",async()=>{
   const {boundCentralIdentity}=await import("../src/smart-cancel.js");
-  const secondary={id:1504479950,full_name:"Azcamehere/workflows"};
+  const secondary={id:1504479950,full_name:"Azcamehere/workflows-overflow"};
   const path=".github/workflows/codeql-scan.yml";
   const current={...run(100,"queued",null,{path,created_at:stamp(0)}),workflow_id:14};
   const foreign={path,head_sha:"a".repeat(40),head_branch:"main",event:"workflow_dispatch"};
@@ -224,6 +224,6 @@ test("shared CodeQL identity cancels only the older exact source across differen
   };
   const result=await cancelOlderDuplicates(central,current,api,registered,Date.parse(stamp(0)),
     (r,repo)=>boundCentralIdentity(repo,r,registered,async()=>binding(r,repo)),true,[secondary]);
-  assert.deepEqual(calls,["/repos/Azcamehere/workflows/actions/runs/200/force-cancel"]);
+  assert.deepEqual(calls,["/repos/Azcamehere/workflows-overflow/actions/runs/200/force-cancel"]);
   assert.equal(result.cancelled.length,1);
 });

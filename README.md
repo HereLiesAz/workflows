@@ -33,8 +33,8 @@ Runtime results are reported back to the target SHA using **commit statuses**, m
 
 ## Secondary execution pool
 
-The Cloudflare Worker can send reviewed CodeQL scans to the dedicated machine-account fork
-`Azcamehere/workflows`; the primary remains the only registry, controller and release executor.
+The Cloudflare Worker can send registered target workflows, releases included, to the dedicated machine-account fork
+`Azcamehere/workflows-overflow`; the primary remains the only registry and controller, and controller operations always run there.
 The selected executor is persisted before dispatch, and its exact execution repository is included
 in outcome and progress records. The two accounts share the original repository's duplicate-run
 identity and reporting stream. The pool is enabled; the [activation deployment](https://github.com/HereLiesAz/workflows/actions/runs/50673861583) completed including secondary webhook registration. A cross-account execution has not yet been verified end to end. See [secondary executor setup](docs/SECONDARY_EXECUTOR.md).

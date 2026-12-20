@@ -18,13 +18,28 @@ except ImportError:
 LEDGER_BRANCH = "ci-status"
 README_PATH = ".github/workflows/README.md"
 AGENTS_PATH = "AGENTS.md"
-AGENTS_GUIDANCE = """## Workflow outcomes and events
+AGENTS_GUIDANCE_V2 = """## Workflow outcomes and events
 
 Before polling GitHub, read what the repo already records.
 
 - **Where to look:** `.github/workflows/README.md` has a table with one outcome badge per workflow (Execution: Central or Local). Each badge URL on `workflows.hereliesaz.workers.dev` returns the latest outcome. Append `&view=run` for the run itself.
 - **Logs:** per-run `outcome.json` and `logs.zip` live on the `workflow-outcomes` branch under `runs/<run-id>/<attempt>/` (primary) or `runs/1504479950/<run-id>/<attempt>/` (secondary). Use the badge JSON or terminal Check Run for the exact link. Fetch the branch and read them before guessing why a run failed. Central hand-off runs are trackers, not execution.
 - **Hooking in:** do not poll or sleep. Subscribe to the PR (`subscribe_pr_activity`). CI results, reviews and comments arrive as events. When nothing is left to do, end your turn. An event wakes you.
+- **Bots:** summaries and "review unavailable" notices are information, not tasks. Act only on a finding you have verified.
+- **Honesty:** if you could not run a check, say so. A pending check is not a passing one."""
+# Only exact historical controller-owned prefixes are eligible for replacement.
+AGENTS_GUIDANCE_V1 = AGENTS_GUIDANCE_V2.replace(
+    '- **Logs:** per-run `outcome.json` and `logs.zip` live on the `workflow-outcomes` branch under `runs/<run-id>/<attempt>/` (primary) or `runs/1504479950/<run-id>/<attempt>/` (secondary). Use the badge JSON or terminal Check Run for the exact link. Fetch the branch and read them before guessing why a run failed. Central hand-off runs are trackers, not execution.',
+    '- **Logs:** per-run `outcome.json` and `logs.zip` live on the `workflow-outcomes` branch under `runs/<run-id>/<attempt>/`. Fetch the branch and read them before guessing why a run failed. Central hand-off runs are trackers, not execution.',
+)
+AGENTS_GUIDANCE = """## Workflow outcomes and events
+
+Before polling GitHub, read what the repo already records.
+
+- **Where to look:** `.github/workflows/README.md` lists outcomes by original workflow (Execution: Central or Local). Append `&view=json` to a badge URL for the exact `execution_repository`, `run_id`, `attempt`, `run_url` and, when available, `logs_url`. Append `&view=run` for the stored outcome/log directory or native execution. After cloning a template, verify the badge URL uses the new repository ID and confirm it in JSON when an outcome exists.
+- **Logs:** central outcomes and logs live on the original repository's `workflow-outcomes` branch under `runs/<run-id>/<attempt>/` (primary) or `runs/1504479950/<run-id>/<attempt>/` (secondary). Use the JSON or terminal Check Run rather than guessing the path. Concatenate numbered ZIP parts if needed. Local CI logs remain in native Actions. A green hand-off tracker is not a green execution; a pending archive is not missing or failed.
+- **Live reporting:** subscribe to the PR (`subscribe_pr_activity`) where available and use [the Worker progress stream](https://github.com/HereLiesAz/workflows/blob/main/docs/WORKFLOW_OUTCOMES.md#live-progress-subscriptions) for run/job lifecycle and archive updates. Reconnect with the last sequence; identify runs by execution repository, run ID and attempt. Never put bearer credentials in URLs. Do not poll, sleep, add a reporting workflow, or dispatch a duplicate run just to get results.
+- **Execution:** ordinary CI stays in the target repository; the Worker directly dispatches eligible registered central workflows without a runner-bound gateway. The secondary account is CodeQL-only overflow, not another controller; do not copy central secrets or choose an executor in target workflow requests.
 - **Bots:** summaries and "review unavailable" notices are information, not tasks. Act only on a finding you have verified.
 - **Honesty:** if you could not run a check, say so. A pending check is not a passing one."""
 LEGACY_README_PATH = ".github/README.md"
@@ -176,8 +191,9 @@ def render_readme(current, manifest: dict, worker_url=WORKER_URL) -> str:
         rows.append(f"| {label} | {mode} | [![Latest outcome]({url})]({url}&view=run) |")
     section = "\n".join([
         BEGIN, "## Workflow outcomes", "",
-        "Latest completed execution across refs. Badges link to the exact run attempt.",
-        "Central logs and outcome records are stored on this repository's `workflow-outcomes` branch.",
+        "Latest completed execution across refs. Append `&view=json` to a badge URL for the exact executor, run/attempt and links; `&view=run` opens the archive when available, otherwise native Actions.",
+        "Central outcomes and logs live on this repository's `workflow-outcomes` branch: `runs/<run-id>/<attempt>/` (primary) or `runs/1504479950/<run-id>/<attempt>/` (secondary). Local CI logs stay in native Actions.",
+        "After cloning a starter, verify the badge URL uses the new repository ID and confirm it in JSON when an outcome exists; sync refreshes inherited badge IDs. [Live progress and log delivery](https://github.com/HereLiesAz/workflows/blob/main/docs/WORKFLOW_OUTCOMES.md#live-progress-subscriptions) are relayed by the Worker without a reporting Actions run.",
         "Central hand-off tracker runs do not count as execution. Reusable workflows are reported by their callers.",
         "A grey unknown badge means no recorded outcome. No logs are stored in this README.",
         "", "| Workflow | Execution | Outcome |", "| --- | --- | --- |", *rows, "", END,
@@ -253,17 +269,44 @@ def legacy_readme_cleanup(current, original, introduced):
 
 
 def prepend_agents_guidance(current: str | None) -> str:
-    """Prepend shared guidance without modifying repository-authored text.
+    """Refresh exact generated prefixes; preserve all repository-authored text.
 
-    An intact prefix is already synchronized. If the file or guidance is
-    removed, restore the complete prefix and keep all remaining text.
+    Historical copies may be stacked by earlier prefix-only synchronization.
+    Recognize only complete known controller-owned blocks at the beginning;
+    do not remove partial, edited, or later sections.
     """
-    if current is None or current == "":
+    if not current:
         return AGENTS_GUIDANCE + "\n"
-    normalized = current.replace("\r\n", "\n")
-    if normalized == AGENTS_GUIDANCE or normalized.startswith(AGENTS_GUIDANCE + "\n"):
+    remainder = current
+    versions = (AGENTS_GUIDANCE, AGENTS_GUIDANCE_V2, AGENTS_GUIDANCE_V1)
+    matched = []
+    first_eol = "\n"
+    while True:
+        for version in versions:
+            for eol in ("\n", "\r\n"):
+                prefix = version.replace("\n", eol)
+                if remainder == prefix or remainder.startswith(prefix + eol):
+                    if not matched:
+                        first_eol = eol
+                    matched.append(version)
+                    remainder = remainder[len(prefix):]
+                    # A generated prepend used two line breaks; a standalone block one.
+                    if remainder.startswith(eol * 2):
+                        remainder = remainder[len(eol) * 2:]
+                    elif remainder.startswith(eol):
+                        remainder = remainder[len(eol):]
+                    break
+            else:
+                continue
+            break
+        else:
+            break
+    if matched == [AGENTS_GUIDANCE]:
         return current
-    return AGENTS_GUIDANCE + "\n\n" + current
+    if not matched:
+        return AGENTS_GUIDANCE + "\n\n" + current
+    prefix = AGENTS_GUIDANCE.replace("\n", first_eol)
+    return prefix + (first_eol * 2 + remainder if remainder else first_eol)
 
 
 def stage_readme(gh, repository, branch, manifest, staged, worker_url=WORKER_URL):

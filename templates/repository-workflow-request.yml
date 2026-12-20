@@ -4,14 +4,17 @@
 # It is documentation/request metadata, not executable GitHub Actions.
 #
 # POLICY
-# - Do not add a new implementation under .github/workflows in a target repository.
+# - Ordinary CI runs locally; use HereLiesAz/workflows/.github/actions/ci-report@main
+#   with id-token: write for optional explicit reporting. New non-CI workflows require review.
+# - Requests do not admit a workflow or select an executor. Signed webhooks are routed
+#   by the Worker; reviewed CodeQL may use secondary overflow. Never copy controller secrets.
 # - New implementations are submitted to HereLiesAz/workflows first.
 # - New implementations must be repository-agnostic.
 # - Reuse an existing secret from policy/workflow-policy.json whenever possible.
 # - If a new secret is unavoidable, declare its exact name and plain-language purpose.
 #
 # GENERAL
-#   ci-validation              build/test/validation
+#   ci-validation              target-local build/test/validation (request metadata only)
 #   codeql-scan               CodeQL security scan
 #   issue-summary             issue summarization
 #   jules-glee                Keyless PR Glee audit

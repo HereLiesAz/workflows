@@ -4,6 +4,8 @@
 #
 # GENERALIZATION CONTRACT
 # - This implementation lives in HereLiesAz/workflows, not a target repository.
+# - This primary-only secret preflight does not authorize secondary execution.
+#   Only separately reviewed CodeQL may use the secondary pool; never copy secrets there.
 # - Do not hard-code a target repository, package/application ID, branch, artifact
 #   name, deployment path, or release name. Make those inputs/profile values.
 # - Reuse names from policy/workflow-policy.json#secret_catalog.

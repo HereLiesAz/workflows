@@ -4,7 +4,7 @@
     "id": 1031039591,
     "full_name": "HereLiesAz/aive"
   },
-  "updated_at": "2026-12-20T20:44:38.144Z",
+  "updated_at": "2026-12-20T20:44:40.442Z",
   "workflows": {
     ".github/workflows/bitcos-engine.yml": {
       "name": "BITCOS Engine",
@@ -2027,6 +2027,28 @@
       "name": "Android CI",
       "runs": [
         {
+          "run_id": 50677657465,
+          "jobs": {
+            "unit-tests": {
+              "run_attempt": 1,
+              "status": "queued",
+              "conclusion": null,
+              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50677657465/job/156375860968",
+              "started_at": "2026-12-20T20:44:39Z",
+              "completed_at": null,
+              "steps_completed": 0,
+              "steps_total": 0,
+              "current_step": null
+            }
+          },
+          "reports": {},
+          "created_at": "2026-12-20T20:44:40.442Z",
+          "sha": "9a8c073db49405d30b3397651a3081e0221654da",
+          "branch": "l10n-literals-2",
+          "status": "queued",
+          "updated_at": "2026-12-20T20:44:40.442Z"
+        },
+        {
           "run_id": 50677619815,
           "jobs": {
             "emulator-smoke": {
@@ -2833,54 +2855,6 @@
           "conclusion": "failure",
           "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50673503005",
           "started_at": "2026-12-20T20:05:14Z"
-        },
-        {
-          "run_id": 50673118987,
-          "jobs": {
-            "unit-tests": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "failure",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50673118987/job/156361488739",
-              "started_at": "2026-12-20T20:01:51Z",
-              "completed_at": "2026-12-20T20:07:46Z",
-              "steps_completed": 20,
-              "steps_total": 20,
-              "current_step": null
-            },
-            "build-and-release": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "skipped",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50673118987/job/156363557065",
-              "started_at": "2026-12-20T20:07:46Z",
-              "completed_at": "2026-12-20T20:07:46Z",
-              "steps_completed": 0,
-              "steps_total": 0,
-              "current_step": null
-            }
-          },
-          "reports": {
-            "unit-tests": {
-              "status": "failure",
-              "summary": "Kotlin parity-oracle tests (informational, not gating): failure",
-              "data": null,
-              "run_attempt": "1",
-              "reported_at": "2026-12-20T20:07:36.395Z"
-            }
-          },
-          "created_at": "2026-12-20T20:01:57.709Z",
-          "source_updated_at": "2026-12-20T20:07:46Z",
-          "run_number": 4719,
-          "run_attempt": 1,
-          "event": "push",
-          "branch": "main",
-          "sha": "6f09c7a5358688ca7a10ea88b8470098cfa00fa0",
-          "status": "completed",
-          "conclusion": "failure",
-          "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50673118987",
-          "started_at": "2026-12-20T20:01:43Z",
-          "updated_at": "2026-12-20T20:07:52.772Z"
         }
       ]
     },

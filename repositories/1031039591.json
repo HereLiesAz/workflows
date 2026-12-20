@@ -4,7 +4,7 @@
     "id": 1031039591,
     "full_name": "HereLiesAz/aive"
   },
-  "updated_at": "2026-12-20T21:32:35.348Z",
+  "updated_at": "2026-12-20T21:32:38.040Z",
   "workflows": {
     ".github/workflows/bitcos-engine.yml": {
       "name": "BITCOS Engine",
@@ -1440,6 +1440,28 @@
       "name": "Android CI",
       "runs": [
         {
+          "run_id": 50682758192,
+          "jobs": {
+            "emulator-smoke": {
+              "run_attempt": 1,
+              "status": "completed",
+              "conclusion": "skipped",
+              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50682758192/job/156391855359",
+              "started_at": "2026-12-20T21:32:34Z",
+              "completed_at": "2026-12-20T21:32:33Z",
+              "steps_completed": 0,
+              "steps_total": 0,
+              "current_step": null
+            }
+          },
+          "reports": {},
+          "created_at": "2026-12-20T21:32:38.040Z",
+          "sha": "52500345b2a7a9b52dc8c036d606ad87a2b882e4",
+          "branch": "recall-bank-hardening",
+          "status": "in_progress",
+          "updated_at": "2026-12-20T21:32:38.040Z"
+        },
+        {
           "run_id": 50682605302,
           "jobs": {
             "unit-tests": {
@@ -2203,46 +2225,6 @@
           "conclusion": "cancelled",
           "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50679027554",
           "started_at": "2026-12-20T20:58:03Z"
-        },
-        {
-          "run_id": 50679002881,
-          "jobs": {
-            "android-live-acceptance": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "skipped",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50679002881/job/156380089663",
-              "started_at": "2026-12-20T20:57:49Z",
-              "completed_at": "2026-12-20T20:57:48Z",
-              "steps_completed": 0,
-              "steps_total": 0,
-              "current_step": null
-            },
-            "unit-tests": {
-              "run_attempt": 1,
-              "status": "in_progress",
-              "conclusion": null,
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50679002881/job/156380088034",
-              "started_at": "2026-12-20T21:27:29Z",
-              "completed_at": null,
-              "steps_completed": 0,
-              "steps_total": 1,
-              "current_step": "Set up job"
-            }
-          },
-          "reports": {},
-          "created_at": "2026-12-20T20:57:50.341Z",
-          "sha": "248f0d251cfa1fe98c1c2a546f041ec41d90ba36",
-          "branch": "rust-memory-embedders",
-          "status": "in_progress",
-          "updated_at": "2026-12-20T21:27:40.800Z",
-          "source_updated_at": "2026-12-20T21:27:30Z",
-          "run_number": 4758,
-          "run_attempt": 1,
-          "event": "pull_request",
-          "conclusion": null,
-          "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50679002881",
-          "started_at": "2026-12-20T20:57:48Z"
         }
       ]
     },

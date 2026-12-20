@@ -1,3 +1,4 @@
+import {poolForName,isSecondary,verifiedSecondary,bindingMatchesRun,archiveDirectory,runKey} from "./execution-pools.js";
 /**
  * Runnerless workflow reporting. Webhook bodies are normalized into a bounded,
  * credential-free event schema. A per-run durable inbox resolves the immutable
@@ -30,7 +31,7 @@ const keyFor = number => String(number).padStart(16,"0");
 export function lifecycleRecord(eventName, event) {
   if (!["workflow_run","workflow_job"].includes(eventName)) return null;
   const repo = event?.repository;
-  if (!id(repo?.id) || !REPO.test(repo?.full_name) || String(repo?.owner?.id) !== OWNER || repo.private !== false) return null;
+  if (!id(repo?.id) || (!(REPO.test(repo?.full_name)&&String(repo?.owner?.id)===OWNER)&&!verifiedSecondary(repo)) || repo.private !== false) return null;
   const run = eventName === "workflow_run";
   const source = run ? event.workflow_run : event.workflow_job;
   const runId = id(run ? source?.id : source?.run_id);
@@ -57,21 +58,22 @@ export function lifecycleRecord(eventName, event) {
 }
 
 export function validOrigin(record, run, binding, consumers) {
-  const central = same(record.execution_repository, CENTRAL);
+  const central = !!poolForName(record.execution_repository);
   const workflow = path(run?.path);
   if (!workflow || String(run?.id) !== record.run_id ||
       String(run?.repository?.id) !== record.execution_repository_id ||
-      run.repository.private !== false || String(run.repository.owner?.id) !== OWNER ||
+      run.repository.private !== false || (isSecondary(record.execution_repository)?!verifiedSecondary(run.repository):String(run.repository.owner?.id)!==OWNER) ||
       !same(run.repository.full_name, record.execution_repository)) return null;
   if (central) {
     if (binding) {
       const registered = consumers[String(binding.repository_id)];
-      if (String(binding.central_run_id) !== record.run_id || binding.central_workflow !== workflow ||
+      if (!bindingMatchesRun(binding,record.execution_repository,run)||String(binding.central_run_id) !== record.run_id || binding.central_workflow !== workflow ||
           !id(binding.repository_id) || !path(binding.workflow_path) || !registered ||
           !same(registered.repository, binding.repository)) return null;
       return { repository: registered.repository, repository_id: String(binding.repository_id),
         workflow_path: binding.workflow_path, sha: sha(binding.target_sha), ref: text(binding.target_ref,256), kind:"central" };
     }
+    if(isSecondary(record.execution_repository))return null;
     const filename=workflow.split("/").at(-1);
     if (NON_REPORTING_CONTROLLER.has(filename)) return {ignore:true};
     if (!CONTROLLER.has(filename)) return null;
@@ -101,7 +103,7 @@ export class ProgressStream extends Serial {
       if (previous) return previous;
       const sequence=(await this.storage.get("latest")||0)+1;
       const logKey=event.kind==="central"&&event.run_id&&event.attempt
-        ?"logs:"+event.run_id+":"+event.attempt:null;
+        ?"logs:"+runKey(event.execution_repository,event.run_id)+":"+event.attempt:null;
       const known=logKey?await this.storage.get(logKey):null;
       if(known&&event.type==="run"&&event.status==="completed")event={...event,archive_status:known.status};
       const record={sequence,digest,event};
@@ -113,7 +115,7 @@ export class ProgressStream extends Serial {
       if(obsolete){
         await this.storage.delete("event:"+keyFor(expired));await this.storage.delete("digest:"+obsolete.digest);
         if(obsolete.event.type==="logs"){
-          const oldKey="logs:"+obsolete.event.run_id+":"+obsolete.event.attempt;
+          const oldKey="logs:"+runKey(obsolete.event.execution_repository,obsolete.event.run_id)+":"+obsolete.event.attempt;
           if((await this.storage.get(oldKey))?.sequence===expired)await this.storage.delete(oldKey);
         }
       }
@@ -225,7 +227,7 @@ export class ProgressInbox extends Serial {
           const publicEvent={...event,...origin,attempt:event.attempt||null};
           if(await this.storage.get("overflow"))publicEvent.inbox_gap=true;
           if(publicEvent.kind==="central"&&publicEvent.type==="run"&&publicEvent.status==="completed"&&publicEvent.attempt){
-            publicEvent.archive_url="https://github.com/"+origin.repository+"/tree/workflow-outcomes/runs/"+publicEvent.run_id+"/"+publicEvent.attempt;
+            publicEvent.archive_url="https://github.com/"+origin.repository+"/tree/workflow-outcomes/"+archiveDirectory(publicEvent.execution_repository,publicEvent.run_id,publicEvent.attempt);
             publicEvent.archive_status="pending";
           }
           await this.publish(origin.repository_id,publicEvent,digest);

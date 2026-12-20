@@ -12,7 +12,7 @@ The existing Worker receives signed `workflow_run.completed` events. It re-fetch
 
 ## Original repository logs
 
-For central runs the Worker copies the exact GitHub attempt ZIP to the original repository's `workflow-outcomes` branch, at `runs/<run-id>/<attempt>/`. Each directory contains `outcome.json` and either `logs.zip` or numbered `logs.zip.part-*` files. Concatenate parts in filename order before unzipping. Each part's byte count and Git blob SHA are in the index. A reader needs only ordinary read access to the original repository; no controller token is shared. The branch is an orphan containing data only. Commits carry [skip ci], ref updates are non-force, and the Worker discards its push/create/delete events. Existing check contexts remain intact. A terminal Check Run links to the original-repository directory after the record is committed. The badge reflects the actual conclusion even while copying; its JSON view explicitly says `logs_status: pending` until the archive is delivered. A central badge links there too; local badges link to native Actions.
+For central runs the Worker copies the exact GitHub attempt ZIP to the original repository's `workflow-outcomes` branch, at `runs/<run-id>/<attempt>/` for primary executions and `runs/1504479950/<run-id>/<attempt>/` for the verified secondary executor. Each directory contains `outcome.json` and either `logs.zip` or numbered `logs.zip.part-*` files. Concatenate parts in filename order before unzipping. Each part's byte count and Git blob SHA are in the index. A reader needs only ordinary read access to the original repository; no controller token is shared. The branch is an orphan containing data only. Commits carry [skip ci], ref updates are non-force, and the Worker discards its push/create/delete events. Existing check contexts remain intact. A terminal Check Run links to the original-repository directory after the record is committed. The badge reflects the actual conclusion even while copying; its JSON view explicitly says `logs_status: pending` until the archive is delivered. A central badge links there too; local badges link to native Actions.
 
 The Worker mints a single-repository contents/write and checks/write App token for storage and notifications. The central log request uses the existing trusted Worker credential; authorization is not forwarded to redirected storage. Only registered public repositories are eligible. GitHub's already-masked logs are copied unchanged, are untrusted data, and become persistent public Git history on the original repository's data branch. No LLM or arbitrary execution is involved.
 
@@ -53,7 +53,8 @@ connections are accepted per repository. GitHub tokens are checked with GitHub, 
 URLs, replay records, or socket attachments.
 
 Lifecycle frames include run/attempt, source workflow, original SHA/ref, execution repository,
-status/conclusion and timestamps. Job frames also carry job ID, step names/status/conclusions,
+status/conclusion and timestamps. Secondary executions use the same original-repository stream;
+the `execution_repository` field disambiguates run identifiers across accounts. Job frames also carry job ID, step names/status/conclusions,
 completed/total step counts and a link to the exact native Actions job logs. Central completion
 frames link to the original repository's archive and mark it pending unless its delivery is
 already known; a `logs` frame reports the mirror's complete/unavailable state. Failed relay

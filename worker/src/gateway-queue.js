@@ -10,10 +10,11 @@ const FAILED_MS = 7 * REPLAY_MS;
 const ID = /^[1-9][0-9]{0,19}$/;
 
 export class GatewayQueue {
-  constructor(storage, { plan, validate = async () => true, dispatch, bind, pollRun, now = Date.now }) {
+  constructor(storage, { plan, validate = async () => true, select = async action => action, dispatch, bind, pollRun, now = Date.now }) {
     this.storage = storage;
     this.plan = plan;
     this.validate = validate;
+    this.select = select;
     this.dispatch = dispatch;
     this.bind = bind;
     this.pollRun = pollRun;
@@ -92,7 +93,7 @@ export class GatewayQueue {
         } catch (error) {
           // A permanent first-binding error cannot starve later bindings.
           const due = this.now() + Math.max(RETRY_MS, error.retryAfterMs || 0);
-          await this.storage.put("binding:" + String(due).padStart(16,"0") + ":" + item.runId, { ...item, due });
+          await this.storage.put("binding:" + String(due).padStart(16,"0") + ":" + (item.binding.execution_repository||"primary") + ":" + item.runId, { ...item, due });
           await this.storage.delete(key);
           console.error("Direct dispatch outcome binding pending", item.runId, String(error?.message || "").match(/\(\d{3}\)/)?.[0] || "unavailable");
         }
@@ -147,7 +148,7 @@ export class GatewayQueue {
       // No polling of Actions runners and no spawned gateway job for direct work.
       if (active.next < active.count) {
         const key = "action:" + active.key + ":" + active.next;
-        const action = await this.storage.get(key);
+        let action = await this.storage.get(key);
         if (!action) throw Error("Missing durable dispatch intent");
         if (active.waitRunId) {
           let run;
@@ -165,7 +166,10 @@ export class GatewayQueue {
           console.error("Direct dispatch result ambiguous; retained for recovery", key);
         } else {
           let valid;
-          try { valid = await this.validate(action); }
+          try {
+            action = await this.select(action);
+            valid = await this.validate(action);
+          }
           catch (error) {
             if (error.rateLimited || (active.validationRetries || 0) < 4) {
               const retryAt = this.now() + Math.max(RETRY_MS, error.retryAfterMs || 0);
@@ -181,6 +185,9 @@ export class GatewayQueue {
           await this.archive(key, { action, reason: "stale-dispatch-contract" });
           console.error("Direct dispatch contract changed; retained for recovery", key);
           } else {
+          // Select only before a non-idempotent POST, and persist the exact executor with
+          // its binding so an ambiguous response can never be retried on another account.
+          await this.storage.put(key, action);
           await this.storage.put("active", { ...active, started: true });
           let response;
           try {
@@ -209,7 +216,7 @@ export class GatewayQueue {
             const runId = String(response?.workflow_run_id || "");
             if (ID.test(runId)) {
               const due = this.now();
-              await this.storage.put("binding:" + String(due).padStart(16,"0") + ":" + runId, { runId, binding: action.binding, due });
+              await this.storage.put("binding:" + String(due).padStart(16,"0") + ":" + (action.binding.execution_repository||"primary") + ":" + runId, { runId, binding: action.binding, due });
             } else {
               await this.archive(key, { action, reason: "missing-run-id" });
               console.error("Direct dispatch response missing run ID", key);

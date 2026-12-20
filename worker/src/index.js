@@ -8,6 +8,7 @@ import { pushDropReason, pushFilesKnown, pushWithFiles, quietBranchDropReason, r
 import { createRemoteRunToken, markRemoteRunJtiUsed, markRemoteRunReported, recordRemoteRunStart, remoteRunJtiIsFresh, remoteRunSupersededBy, newRemoteRunJti, normalizeRemoteRunState, sanitizeStatusDescription, sweepExpiredRemoteRuns, verifyRemoteRunToken, REMOTE_RUN_EXPIRED_DESCRIPTION } from "./remote-run.js";
 import { receiveWebDeploy } from "./web-deploy.js";
 import { boundCentralIdentity, cancelOlderDuplicates, duplicateIdentity } from "./smart-cancel.js";
+import { PRIMARY_POOL, SECONDARY_POOL, poolForName, isSecondary, verifiedSecondary, chooseExecutor, verifyExecutor, archiveDirectory, runKey, OVERFLOW_PATH, bindingMatchesRun } from "./execution-pools.js";
 import { GatewayQueue } from "./gateway-queue.js";
 import { planDirect, verifyDispatchGuard } from "./direct-dispatch.js";
 import { lifecycleRecord, validOrigin, ProgressInbox, ProgressStream } from "./workflow-progress.js";
@@ -35,6 +36,7 @@ const IGNORED_WEBHOOK_EVENTS = new Set(["check_run", "check_suite", "workflow_jo
 
 let jwksCache;
 let jwksCacheExpiresAt = 0;
+let secondaryTokenCache=null;
 let githubInstallationTokenCache = "";
 let githubInstallationTokenExpiresAt = 0;
 let azphaltPublishTokenCache = "";
@@ -107,7 +109,8 @@ export class RepositoryGatewayQueue extends DurableObject {
         return [{ endpoint: `/repos/${CENTRAL_REPOSITORY}/actions/workflows/${GATEWAY_WORKFLOW}/dispatches`,
           body: gatewayDispatchBody(request, encoded), binding: null, fallback: true }];
       },
-      validate: action => verifyDispatchGuard(action, api),
+      validate: async action => await verifyDispatchGuard(action, api) && await verifyExecutor(action, api),
+      select: action => chooseExecutor(action,api,{enabled:env.SECONDARY_EXECUTOR_ENABLED==="true",webhookUrl:"https://workflows.hereliesaz.workers.dev/executor-webhook"}),
       dispatch: action => api(action.endpoint, "POST", action.body),
       pollRun: runId => api(`/repos/${CENTRAL_REPOSITORY}/actions/runs/${runId}`),
       bind: async (runId, binding) => {
@@ -117,8 +120,8 @@ export class RepositoryGatewayQueue extends DurableObject {
         if (run && run.status !== "completed") {
           ctx.waitUntil((async () => {
             try {
-              const central = await api(`/repos/${CENTRAL_REPOSITORY}`);
-              await applySmartCancellation(env, central, run);
+              const executor = await api("/repos/"+(binding.execution_repository||CENTRAL_REPOSITORY));
+              await applySmartCancellation(env, executor, run);
             } catch (error) { console.error("Direct run cancellation unavailable", error); }
           })());
         }
@@ -146,8 +149,8 @@ export class WorkflowProgressInbox extends DurableObject {
         let run;
         try{run=await api("/repos/"+record.execution_repository+"/actions/runs/"+record.run_id);}
         catch(error){if(/\(404\)/.test(error.message))return null;throw error;}
-        const central=record.execution_repository.toLowerCase()===CENTRAL_REPOSITORY.toLowerCase();
-        const binding=central?await readCentralBinding(record.run_id,api):null;
+        const central=!!poolForName(record.execution_repository);
+        const binding=central?await readCentralBinding(record.run_id,api,record.execution_repository):null;
         const origin=validOrigin(record,run,binding,EVENT_CONSUMERS);
         if(!origin)return null;
         if(!central){
@@ -261,8 +264,8 @@ export default {
       if (request.method === "POST" && url.pathname === "/register") {
         return await registerRepositoryWebhook(request, env, url);
       }
-      if (request.method === "POST" && url.pathname === "/webhook") {
-        return await receiveRepositoryWebhook(request, env, ctx);
+      if (request.method === "POST" && ["/webhook","/executor-webhook"].includes(url.pathname)) {
+        return await receiveRepositoryWebhook(request, env, ctx,url.pathname==="/executor-webhook");
       }
       const crashRoute = url.pathname.match(/^\/crash-report\/([A-Za-z0-9_.-]{1,100})$/);
       if (request.method === "POST" && crashRoute) {
@@ -286,6 +289,9 @@ export default {
         }
         return await receiveTestReport(request, testRoute[1], (path, method, body) =>
           githubApi(env, path, method, body));
+      }
+      if (request.method === "POST" && url.pathname === "/executor-token") {
+        return await receiveExecutorToken(request,env);
       }
       if (request.method === "POST" && url.pathname === "/outcome/complete") {
         return await receiveOutcomeCompletion(request, env, ctx);
@@ -411,22 +417,31 @@ async function registerRepositoryWebhook(request, env, url) {
     throw new HttpError(403, "Central workflow owner mismatch");
   }
 
+  if (String(claims.workflow_ref || "").toLowerCase().includes("/.github/workflows/codeql-scan.yml@")) {
+    throw new HttpError(403, "CodeQL workflows cannot register repository webhooks");
+  }
   const body = await readJsonBody(request);
   const repository = String(body.repository || "");
   const repositoryId = String(body.repository_id || "");
-  if (!/^HereLiesAz\/[A-Za-z0-9_.-]+$/.test(repository)) {
+  const secondary=isSecondary(repository);
+  if (secondary && claims.workflow_ref !== CENTRAL_REPOSITORY+"/.github/workflows/validate-controller.yml@refs/heads/main") {
+    throw new HttpError(403,"Only the main controller deploy may register the secondary executor");
+  }
+  if (!secondary && !/^HereLiesAz\/[A-Za-z0-9_.-]+$/.test(repository)) {
     throw new HttpError(400, "repository is required");
   }
 
   const repo = await githubApi(env, `/repos/${repository}`);
   if (repositoryId && String(repo.id) !== repositoryId) throw new HttpError(409, "Repository ID mismatch");
-  if (String(repo.owner?.id) !== OWNER_ID ||
-      String(repo.owner?.login || "").toLowerCase() !== OWNER_LOGIN.toLowerCase()) {
-    throw new HttpError(403, "Repository is not owned by HereLiesAz");
+  if (secondary?!verifiedSecondary(repo):(
+      String(repo.owner?.id) !== OWNER_ID ||
+      String(repo.owner?.login || "").toLowerCase() !== OWNER_LOGIN.toLowerCase())) {
+    throw new HttpError(403, "Repository is not an authorized origin/executor");
   }
 
-  const webhookUrl = `${url.origin}/webhook`;
-  const secret = await derivedWebhookSecret(env);
+  const webhookUrl = `${url.origin}/${secondary?"executor-webhook":"webhook"}`;
+  const secret = await derivedWebhookSecret(env,secondary);
+  const events=secondary?["workflow_run","workflow_job"]:["*"];
   const hooks = await githubApi(env, `/repos/${repository}/hooks?per_page=100`);
   const existing = Array.isArray(hooks)
     ? hooks.find((hook) => String(hook?.config?.url || "") === webhookUrl)
@@ -435,7 +450,7 @@ async function registerRepositoryWebhook(request, env, url) {
   const payload = {
     name: "web",
     active: true,
-    events: ["*"],
+    events,
     config: {
       url: webhookUrl,
       content_type: "json",
@@ -457,17 +472,17 @@ async function registerRepositoryWebhook(request, env, url) {
     repository_id: String(repo.id),
     hook_id: hook?.id,
     webhook_url: webhookUrl,
-    events: ["*"],
+    events,
   }, existing ? 200 : 201);
 }
 
-async function receiveRepositoryWebhook(request, env, ctx) {
+async function receiveRepositoryWebhook(request, env, ctx, secondary=false) {
   requireDispatchToken(env);
   const rawBody = await readRawBody(request);
   const signature = request.headers.get("X-Hub-Signature-256") || "";
   if (!signature.startsWith("sha256=")) throw new HttpError(401, "Missing GitHub webhook signature");
 
-  const valid = await verifyWebhookSignature(env, rawBody, signature.slice("sha256=".length));
+  const valid = await verifyWebhookSignature(env, rawBody, signature.slice("sha256=".length),secondary);
   if (!valid) throw new HttpError(401, "Invalid GitHub webhook signature");
 
   const eventName = request.headers.get("X-GitHub-Event") || "";
@@ -483,6 +498,9 @@ async function receiveRepositoryWebhook(request, env, ctx) {
     throw new HttpError(400, "Webhook body is not valid JSON");
   }
 
+  if(secondary&&(!verifiedSecondary(event.repository)||!["ping","workflow_run","workflow_job"].includes(eventName)))
+    throw new HttpError(403,"Secondary executor may send lifecycle events only");
+  if(!secondary&&isSecondary(event.repository?.full_name))throw new HttpError(403,"Secondary requires its dedicated signature");
   if (eventName === "ping") {
     return json({ ok: true, pong: true, zen: event.zen || "" });
   }
@@ -498,7 +516,7 @@ async function receiveRepositoryWebhook(request, env, ctx) {
   }
   // A claim for a delivery that then failed to dispatch is released, so a redelivery is not "duplicate".
   try {
-    return await routeWebhook(env, eventName, event, delivery, ctx, replayKey);
+    return await routeWebhook(env, eventName, event, delivery, ctx, replayKey,secondary);
   } catch (error) {
     await releaseOnce(env.WEBHOOK_SEEN, claimKey);
     throw error;
@@ -531,31 +549,44 @@ async function applySmartCancellation(env, repository, run) {
   const api = (path, method, body, allowEmpty) => githubApi(env, path, method, body, allowEmpty);
   // Central shared executors must use their origin binding rather than a
   // coincidentally identical title. For local work the existing ref key applies.
-  const resolver = String(repository.full_name).toLowerCase() === CENTRAL_REPOSITORY.toLowerCase()
-    ? candidate => {
-        // A recognized title may rule out a different repository, but it is
-        // never sufficient to authorize a shared-executor cancellation.
-        const left = duplicateIdentity(repository, run, registered)?.split(":")[0];
-        const right = duplicateIdentity(repository, candidate, registered)?.split(":")[0];
-        if (left && right && left !== right) return null;
-        return boundCentralIdentity(repository, candidate, registered, id => readCentralBinding(id, api));
-      }
-    : undefined;
-  const decision = await cancelOlderDuplicates(repository, run, api, registered, Date.now, resolver, true);
+  const pool=poolForName(repository.full_name);
+  const resolver=pool? (candidate,repo=repository)=>boundCentralIdentity(repo,candidate,registered,
+    id=>readCentralBinding(id,api,repo.full_name)):undefined;
+  // Only the reviewed overflow CI executor is shared; all releases, controller
+  // operations and remote compute remain primary. A disabled pool still reports
+  // its already-dispatched work through its own signed events.
+  const extra=pool&&String(run?.path||"").split("@",1)[0]===OVERFLOW_PATH&&
+    (env.SECONDARY_EXECUTOR_ENABLED==="true"||pool===SECONDARY_POOL)
+      ? [{full_name:(pool===PRIMARY_POOL?SECONDARY_POOL:PRIMARY_POOL).repository,
+          id:Number((pool===PRIMARY_POOL?SECONDARY_POOL:PRIMARY_POOL).repositoryId)}]:[];
+  const decision = await cancelOlderDuplicates(repository, run, api, registered, Date.now, resolver, true,extra);
   if (decision.cancelled?.length || decision.failures?.length) console.log("Workflow duplicate cancellation:", JSON.stringify(decision));
   return decision;
 }
 
-async function routeWebhook(env, eventName, event, delivery, ctx, replayKey) {
+async function routeWebhook(env, eventName, event, delivery, ctx, replayKey,secondary=false) {
   let progressError=null;
   if(env.WORKFLOW_PROGRESS_INBOX){
     const record=lifecycleRecord(eventName,event);
     if(record&&(Object.hasOwn(EVENT_CONSUMERS,record.execution_repository_id)||
-        record.execution_repository.toLowerCase()===CENTRAL_REPOSITORY.toLowerCase())){
+        !!poolForName(record.execution_repository))){
       try{
         await env.WORKFLOW_PROGRESS_INBOX.getByName(record.execution_repository_id+":"+record.run_id).ingest(record,replayKey);
       }catch(error){progressError=error;console.error("Workflow progress inbox unavailable",record.run_id);}
     }
+  }
+
+  if(secondary){
+    if(progressError)throw progressError;
+    if(eventName==="workflow_run"){
+      const api=(path,method,body)=>githubApi(env,path,method,body);
+      if(event.action==="completed")await reportCompletedRun(event,api,EVENT_CONSUMERS,outcomeOptions(env,ctx));
+      else if(["requested","in_progress"].includes(event.action)){
+        try{await applySmartCancellation(env,event.repository,event.workflow_run);}
+        catch(error){console.error("Secondary duplicate cancellation unavailable",event.workflow_run?.id);}
+      }
+    }
+    return json({ok:true,recorded:"executor-lifecycle"},202);
   }
 
   // Target-repository CI runs locally; its run/job lifecycle is recorded on the ci-status ledger.
@@ -1182,10 +1213,10 @@ function outcomeOptions(env, ctx = null) {
     hash: sha256Hex, ownerId: OWNER_ID, appId: env.GH_APP_ID,
     ...(env.WORKFLOW_PROGRESS ? {reportProgress: async outcome => {
       const event={type:"logs",kind:"central",repository:outcome.repository,repository_id:outcome.repository_id,
-        workflow_path:outcome.workflow_path,execution_repository:CENTRAL_REPOSITORY,run_id:outcome.run_id,
+        workflow_path:outcome.workflow_path,execution_repository:outcome.execution_repository,run_id:outcome.run_id,
         attempt:outcome.attempt,sha:outcome.target_sha,ref:outcome.target_ref,conclusion:outcome.conclusion,
-        archive_status:outcome.logs_status,archive_url:"https://github.com/"+outcome.repository+"/tree/workflow-outcomes/runs/"+outcome.run_id+"/"+outcome.attempt};
-      await env.WORKFLOW_PROGRESS.getByName(outcome.repository_id).publish(event,await sha256Hex("logs:"+outcome.repository_id+":"+outcome.run_id+":"+outcome.attempt+":"+outcome.logs_status));
+        archive_status:outcome.logs_status,archive_url:"https://github.com/"+outcome.repository+"/tree/workflow-outcomes/"+archiveDirectory(outcome.execution_repository,outcome.run_id,outcome.attempt)};
+      await env.WORKFLOW_PROGRESS.getByName(outcome.repository_id).publish(event,await sha256Hex("logs:"+outcome.repository_id+":"+runKey(outcome.execution_repository,outcome.run_id)+":"+outcome.attempt+":"+outcome.logs_status));
     }} : {}),
     ...(ctx ? {defer: promise => ctx.waitUntil(promise)} : {}),
     async targetApi(repository, repositoryId) {
@@ -1201,8 +1232,10 @@ function outcomeOptions(env, ctx = null) {
       };
     },
     async downloadArchive(outcome) {
-      const token = await githubInstallationToken(env);
-      const path = "/repos/" + CENTRAL_REPOSITORY + "/actions/runs/" + outcome.run_id + "/attempts/" + outcome.attempt + "/logs";
+      const execution=poolForName(outcome.execution_repository)?.repository;
+      if(!execution)throw Error("Untrusted archive executor");
+      const token = isSecondary(execution)?await secondaryInstallationToken(env):await githubInstallationToken(env);
+      const path = "/repos/" + execution + "/actions/runs/" + outcome.run_id + "/attempts/" + outcome.attempt + "/logs";
       let location = new URL("https://api.github.com" + path);
       let response = await fetch(location, {
         redirect: "manual", headers: {Authorization: "Bearer " + token,
@@ -1225,6 +1258,42 @@ function outcomeOptions(env, ctx = null) {
   };
 }
 
+/** Only the bound, reviewed secondary run can mint narrow target credentials. */
+async function receiveExecutorToken(request,env){
+  const bearer=(request.headers.get("Authorization")||"").match(/^Bearer\s+(.+)$/i);
+  if(!bearer)throw new HttpError(401,"Missing executor OIDC token");
+  const claims=await verifyGitHubOidc(bearer[1]);
+  const workflow=SECONDARY_POOL.repository+"/"+OVERFLOW_PATH+"@refs/heads/main";
+  if(String(claims.repository_id)!==SECONDARY_POOL.repositoryId||
+     String(claims.repository_owner_id)!==SECONDARY_POOL.ownerId||
+     !isSecondary(claims.repository)||String(claims.workflow_ref).toLowerCase()!==workflow.toLowerCase()||
+     claims.ref!=="refs/heads/main"||claims.event_name!=="workflow_dispatch"||
+     !/^[1-9][0-9]{0,19}$/.test(String(claims.run_id))||
+     !/^[1-9][0-9]{0,19}$/.test(String(claims.run_attempt)))throw new HttpError(403,"Untrusted executor identity");
+  const body=await readJsonBody(request);
+  const permissions={status:{contents:"read",statuses:"write"},
+    sarif:{contents:"read",security_events:"write"}};
+  if(!Object.hasOwn(permissions,body.purpose))throw new HttpError(400,"Invalid executor token purpose");
+  const api=(path,method,payload)=>githubApi(env,path,method,payload);
+  const binding=await readCentralBinding(String(claims.run_id),api,SECONDARY_POOL.repository);
+  if(!binding)throw new HttpError(409,"Executor binding not yet recorded");
+  const registered=EVENT_CONSUMERS[String(binding.repository_id)];
+  if(binding.central_run_id!==String(claims.run_id)||!registered||
+     registered.repository.toLowerCase()!==String(binding.repository).toLowerCase()||
+     claims.sha!==binding.executor_sha)throw new HttpError(403,"Invalid executor binding");
+  const run=await api("/repos/"+SECONDARY_POOL.repository+"/actions/runs/"+claims.run_id+"/attempts/"+claims.run_attempt);
+  if(!verifiedSecondary(run.repository)||String(run.id)!==String(claims.run_id)||
+     String(run.run_attempt)!==String(claims.run_attempt)||run.status!=="in_progress"||
+     String(run.path).split("@",1)[0]!==OVERFLOW_PATH||!bindingMatchesRun(binding,SECONDARY_POOL.repository,run))
+    throw new HttpError(403,"Unverified executor attempt");
+  const target=await api("/repos/"+registered.repository);
+  if(String(target.id)!==String(binding.repository_id)||target.private!==false||
+     String(target.owner?.id)!==OWNER_ID||target.full_name.toLowerCase()!==registered.repository.toLowerCase())
+    throw new HttpError(403,"Origin repository no longer eligible");
+  const minted=await mintInstallationToken(env,{repository_ids:[Number(binding.repository_id)],permissions:permissions[body.purpose]});
+  return json({ok:true,token:minted.token,expires_at:minted.expiresAt});
+}
+
 /** Close the fast-completion race from the already-running gateway, without a new job. */
 async function receiveOutcomeCompletion(request, env, ctx) {
   const bearer = (request.headers.get("Authorization") || "").match(/^Bearer\s+(.+)$/i);
@@ -1244,7 +1313,8 @@ async function receiveOutcomeCompletion(request, env, ctx) {
 }
 
 async function githubApi(env, path, method = "GET", body = undefined, allowEmpty = false, scopedToken = null) {
-  const token = scopedToken || await githubInstallationToken(env);
+  const secondary=/^\/repos\/azcamehere\/workflows(?:[/?]|$)/i.test(path);
+  const token = scopedToken || (secondary?await secondaryInstallationToken(env):await githubInstallationToken(env));
   const response = await fetch(`https://api.github.com${path}`, {
     method,
     headers: {
@@ -1260,8 +1330,8 @@ async function githubApi(env, path, method = "GET", body = undefined, allowEmpty
   if (!response.ok) {
     const detail = await response.text();
     if (response.status === 401 && !scopedToken) {
-      githubInstallationTokenCache = "";
-      githubInstallationTokenExpiresAt = 0;
+      if(secondary)secondaryTokenCache=null;
+      else {githubInstallationTokenCache = "";githubInstallationTokenExpiresAt = 0;}
     }
     // GitHub's body can carry App-side detail; keep it in the Worker log, not in the response.
     // The status stays in the message: ci-status.js branches on "(404)", "(409)" and "(422)".
@@ -1343,12 +1413,24 @@ async function githubInstallationToken(env) {
   return minted.token;
 }
 
+/** Secondary credentials can address only the exact executor repository. */
+async function secondaryInstallationToken(env){
+  const now=Math.floor(Date.now()/1000);
+  if(!secondaryTokenCache||now>=secondaryTokenCache.expiresAt-120){
+    secondaryTokenCache=await mintInstallationToken(env,{
+      repository_ids:[Number(SECONDARY_POOL.repositoryId)],
+      permissions:{actions:"write",contents:"read",repository_hooks:"write"},
+    },SECONDARY_POOL);
+  }
+  return secondaryTokenCache.token;
+}
+
 /**
  * Mint an installation token for the App's installation on OWNER_LOGIN. `request` is the body of
  * GitHub's access-token call: empty for the installation's full access, or `repositories` and
  * `permissions` to narrow it (never wider than the App's own grant — GitHub refuses that with 422).
  */
-async function mintInstallationToken(env, request = {}) {
+async function mintInstallationToken(env, request = {}, owner=PRIMARY_POOL) {
   requireGitHubAppCredentials(env);
 
   const appJwt = await createGitHubAppJwt(env);
@@ -1368,11 +1450,11 @@ async function mintInstallationToken(env, request = {}) {
   const installations = await installationsResponse.json();
   const installation = Array.isArray(installations)
     ? installations.find((item) =>
-        String(item?.account?.id) === OWNER_ID &&
-        String(item?.account?.login || "").toLowerCase() === OWNER_LOGIN.toLowerCase())
+        String(item?.account?.id) === owner.ownerId &&
+        String(item?.account?.login || "").toLowerCase() === owner.owner.toLowerCase())
     : undefined;
   if (!installation?.id) {
-    throw new HttpError(502, `GitHub App is not installed on ${OWNER_LOGIN}`);
+    throw new HttpError(502, `GitHub App is not installed on ${owner.owner}`);
   }
 
   const tokenResponse = await fetch(
@@ -1521,7 +1603,7 @@ function base64UrlEncodeBytes(bytes) {
   return btoa(binary).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
 }
 
-async function derivedWebhookSecret(env) {
+async function derivedWebhookSecret(env,secondary=false) {
   const key = await crypto.subtle.importKey(
     "raw",
     new TextEncoder().encode(env.DISPATCH_TOKEN),
@@ -1532,14 +1614,14 @@ async function derivedWebhookSecret(env) {
   const signature = await crypto.subtle.sign(
     "HMAC",
     key,
-    new TextEncoder().encode("HereLiesAz/workflows:webhook-signing:v1"),
+    new TextEncoder().encode(secondary?"Azcamehere/workflows:executor-webhook-signing:v1":"HereLiesAz/workflows:webhook-signing:v1"),
   );
   return bytesToHex(new Uint8Array(signature));
 }
 
-async function verifyWebhookSignature(env, rawBody, suppliedHex) {
+async function verifyWebhookSignature(env, rawBody, suppliedHex,secondary=false) {
   if (!/^[0-9a-f]{64}$/i.test(suppliedHex)) return false;
-  const secret = await derivedWebhookSecret(env);
+  const secret = await derivedWebhookSecret(env,secondary);
   const key = await crypto.subtle.importKey(
     "raw",
     new TextEncoder().encode(secret),

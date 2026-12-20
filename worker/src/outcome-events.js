@@ -1,3 +1,4 @@
+import { SECONDARY_POOL, poolForName, isSecondary, verifiedSecondary, runKey, archiveDirectory, bindingMatchesPool, bindingMatchesRun } from "./execution-pools.js";
 /** Signed lifecycle events and public status badges. No model invocation or external provider is involved. */
 const CENTRAL = "HereLiesAz/workflows";
 export const OUTCOME_BRANCH = "workflow-outcomes";
@@ -48,7 +49,7 @@ const conflict = error => /\((409|422)\)/.test(String(error.message));
 const centralContent = path => "/repos/" + CENTRAL + "/contents/" + path;
 const originContent = (repo, path) => "/repos/" + repo + "/contents/" + path;
 const originRef = repo => "/repos/" + repo + "/git/ref/heads/" + OUTCOME_BRANCH;
-const runDirectory = outcome => "runs/" + outcome.run_id + "/" + outcome.attempt;
+const runDirectory = outcome => archiveDirectory(outcome.execution_repository, outcome.run_id, outcome.attempt);
 const mirrorUrl = outcome => "https://github.com/" + outcome.repository + "/tree/" + OUTCOME_BRANCH + "/" + runDirectory(outcome);
 
 async function readRecord(api, path, branch) {
@@ -75,7 +76,7 @@ async function writeLatest(api, outcome, hash) {
       const newer = byDate > 0 || (byDate === 0 &&
         (BigInt(a.run_id) > BigInt(outcome.run_id) ||
           (String(a.run_id) === outcome.run_id && BigInt(a.attempt) > BigInt(outcome.attempt))));
-      const sameAttempt = String(a.run_id) === outcome.run_id && String(a.attempt) === outcome.attempt;
+      const sameAttempt = same(a.execution_repository,outcome.execution_repository)&&String(a.run_id) === outcome.run_id && String(a.attempt) === outcome.attempt;
       const alreadyDelivered = sameAttempt && ["complete", "unavailable"].includes(a.logs_status) && outcome.logs_status === "pending";
       if (newer || alreadyDelivered || JSON.stringify(a) === JSON.stringify(outcome)) return;
     }
@@ -91,7 +92,7 @@ async function writeLatest(api, outcome, hash) {
 }
 
 function pendingPath(outcome) {
-  return centralContent("outcomes/pending/" + outcome.run_id + "-" + outcome.attempt + ".json");
+  return centralContent("outcomes/pending/" + runKey(outcome.execution_repository, outcome.run_id) + "-" + outcome.attempt + ".json");
 }
 
 /** Persist work before network-intensive mirroring so the existing Worker cron can recover it. */
@@ -101,7 +102,7 @@ async function markPending(api, outcome) {
   try {
     await api(path, "PUT", {branch: "ci-status", message: "Queue workflow log mirror [skip ci]",
       content: encodeBytes(new TextEncoder().encode(JSON.stringify({
-        run_id: outcome.run_id, attempt: outcome.attempt,
+        run_id: outcome.run_id, attempt: outcome.attempt, execution_repository: outcome.execution_repository,
       }) + "\n"))});
   } catch (error) {
     if (!conflict(error) || !(await readRecord(api, path, "ci-status"))) throw error;
@@ -116,7 +117,7 @@ async function recordPendingFailure(api, outcome, stage, error) {
     const existing = await readRecord(api, path, "ci-status");
     if (!existing) return; // Another delivery already completed.
     const record = {
-      run_id: outcome.run_id, attempt: outcome.attempt,
+      run_id: outcome.run_id, attempt: outcome.attempt, execution_repository: outcome.execution_repository,
       last_failure: {stage, ...(status ? {http_status: Number(status)} : {}),
         type: error instanceof TypeError ? "network_or_type_error" : "operation_failed"},
       updated_at: new Date().toISOString(),
@@ -248,7 +249,7 @@ export async function mirrorArchive(api, outcome, downloadArchive, onStage = () 
         if (value.repository_id !== outcome.repository_id || value.repository !== repo ||
             value.run_id !== outcome.run_id || value.attempt !== outcome.attempt ||
             value.workflow_path !== outcome.workflow_path || value.conclusion !== outcome.conclusion ||
-            value.execution_repository !== CENTRAL || !["complete", "unavailable"].includes(value.archive?.status)) {
+            value.execution_repository !== outcome.execution_repository || !["complete", "unavailable"].includes(value.archive?.status)) {
           throw Error("Conflicting original-repository outcome record");
         }
         // Retry a previously unavailable archive when GitHub redelivers the event.
@@ -297,7 +298,7 @@ async function publishCheck(api, outcome, appId) {
   if (!/^[0-9a-f]{40}$/.test(outcome.target_sha)) throw Error("Missing original commit SHA");
   const repo = outcome.repository;
   const name = "Workflow outcome / " + outcome.workflow_path.split("/").at(-1);
-  const externalId = "workflow-outcome:" + outcome.run_id + ":" + outcome.attempt;
+  const externalId = "workflow-outcome:" + runKey(outcome.execution_repository,outcome.run_id) + ":" + outcome.attempt;
   const url = mirrorUrl(outcome);
   const query = new URLSearchParams({check_name: name, filter: "all", per_page: "100"});
   const checks = await api("/repos/" + repo + "/commits/" + outcome.target_sha + "/check-runs?" + query);
@@ -306,7 +307,7 @@ async function publishCheck(api, outcome, appId) {
   const summary = "GitHub conclusion: " + outcome.conclusion + "\n\n" +
     "[Outcome and full log archive in this repository](" + url + ")\n\n" +
     (outcome.logs_status === "complete" ? "Log archive copied." : "Logs unavailable: " + outcome.logs_reason) +
-    "\n\n[Original execution](https://github.com/" + CENTRAL + "/actions/runs/" + outcome.run_id + "/attempts/" + outcome.attempt + ")";
+    "\n\n[Original execution](https://github.com/" + outcome.execution_repository + "/actions/runs/" + outcome.run_id + "/attempts/" + outcome.attempt + ")";
   const body = {name, status: "completed", external_id: externalId, details_url: url,
     conclusion: outcome.conclusion === "startup_failure" ? "failure" : outcome.conclusion,
     output: {title: "Workflow completed: " + outcome.conclusion, summary}};
@@ -324,16 +325,18 @@ export async function reportCompletedRun(event, api, consumers, options) {
   const run = event?.workflow_run;
   if (event?.action !== "completed" || run?.status !== "completed" ||
       !positive(run?.id) || !positive(run?.run_attempt) ||
-      !repoName(repo?.full_name) || !positive(repo?.id) || repo.private !== false ||
-      String(repo.owner?.id) !== String(options.ownerId)) return false;
+      !positive(repo?.id) || repo.private !== false ||
+      !(verifiedSecondary(repo) || (repoName(repo.full_name)&&String(repo.owner?.id)===String(options.ownerId)))) return false;
   const path = workflowPath(run.path);
   if (!path || path === LEGACY_REPORTER) return false;
   const runId = String(run.id), attempt = String(run.run_attempt);
-  const central = same(repo.full_name, CENTRAL);
+  const pool=poolForName(repo.full_name);
+  const central=!!pool;
+  const execution=pool?.repository||repo.full_name;
   let target = repo.full_name, targetId = String(repo.id), binding = null;
   if (central) {
-    binding = await readLedger(api, "outcomes/bindings/" + runId + ".json");
-    if (!binding || String(binding.central_run_id) !== runId ||
+    binding = await readCentralBinding(runId,api,execution);
+    if (!binding || !bindingMatchesPool(binding,execution) || String(binding.central_run_id) !== runId ||
         workflowPath(binding.central_workflow) !== path ||
         !workflowPath(binding.workflow_path) || !positive(binding.repository_id) ||
         !repoName(binding.repository)) return false;
@@ -348,13 +351,14 @@ export async function reportCompletedRun(event, api, consumers, options) {
       String(currentRepo.owner?.id) !== String(options.ownerId) || !same(currentRepo.full_name, target)) {
     throw Error("Original repository is no longer eligible");
   }
-  const exact = await api("/repos/" + (central ? CENTRAL : target) + "/actions/runs/" + runId + "/attempts/" + attempt);
+  const exact = await api("/repos/" + execution + "/actions/runs/" + runId + "/attempts/" + attempt);
   if (String(exact.id) !== runId || String(exact.run_attempt) !== attempt ||
       exact.status !== "completed" || workflowPath(exact.path) !== path ||
       String(exact.repository?.id) !== String(repo.id) || exact.repository?.private !== false ||
-      String(exact.repository?.owner?.id) !== String(options.ownerId) ||
+      String(exact.repository?.owner?.id) !== String(isSecondary(execution)?SECONDARY_POOL.ownerId:options.ownerId) ||
+      !same(exact.repository?.full_name||repo.full_name,execution) ||
       !STATES.has(exact.conclusion) || ["unknown", "unavailable"].includes(exact.conclusion) ||
-      !Number.isFinite(Date.parse(exact.created_at))) throw Error("Unverified completed workflow attempt");
+      !Number.isFinite(Date.parse(exact.created_at)) || (central&&!bindingMatchesRun(binding,execution,exact))) throw Error("Unverified completed workflow attempt");
   const sameHead = String(exact.head_repository?.id) === targetId;
   const sha = central ? String(binding.target_sha || "") : sameHead ? String(exact.head_sha || "") : "";
   if (!central) {
@@ -373,7 +377,7 @@ export async function reportCompletedRun(event, api, consumers, options) {
     }
   }
   const outcome = {repository: target, repository_id: targetId,
-    workflow_path: central ? binding.workflow_path : path, execution_repository: central ? CENTRAL : target,
+    workflow_path: central ? binding.workflow_path : path, execution_repository: central ? execution : target,
     run_id: runId, attempt, created_at: exact.created_at, conclusion: exact.conclusion,
     target_sha: sha, target_ref: central ? String(binding.target_ref || "") : String(exact.head_branch || ""),
     event: String(exact.event || "")};
@@ -423,9 +427,9 @@ async function readLedgerMain(api, id) {
 }
 
 /** Read an immutable central binding for the cancellation policy. */
-export async function readCentralBinding(runId, api) {
-  if (!positive(runId)) return null;
-  return readLedger(api, "outcomes/bindings/" + runId + ".json");
+export async function readCentralBinding(runId, api, execution=CENTRAL) {
+  if (!positive(runId)||!poolForName(execution)) return null;
+  return readLedger(api, "outcomes/bindings/" + runKey(execution,runId) + ".json");
 }
 
 /** Record direct dispatch's API-returned run ID using the same immutable ledger as Python. */
@@ -434,8 +438,16 @@ export async function recordDirectBinding(runId, binding, api, consumers, option
       !workflowPath(binding.workflow_path) || !workflowPath(binding.central_workflow)) {
     throw Error("Invalid direct dispatch binding");
   }
+  const execution=poolForName(binding.execution_repository||CENTRAL)?.repository;
+  if(!execution)throw Error("Untrusted execution repository");
+  if(isSecondary(execution)){
+    const verified=await api("/repos/"+execution+"/actions/runs/"+runId);
+    if(String(verified.id)!==String(runId)||!verifiedSecondary(verified.repository)||
+       workflowPath(verified.path)!==binding.central_workflow||!bindingMatchesRun(binding,execution,verified))
+      throw Error("Unverified secondary workflow execution");
+  }
   const record = { central_run_id: String(runId), ...binding };
-  const path = centralContent("outcomes/bindings/" + runId + ".json");
+  const path = centralContent("outcomes/bindings/" + runKey(execution,runId) + ".json");
   for (let retry = 0; retry < 6; retry++) {
     const current = await readRecord(api, path, "ci-status");
     if (current) {
@@ -454,18 +466,18 @@ export async function recordDirectBinding(runId, binding, api, consumers, option
     }
   }
   // Repair the completion race without starting an Actions runner.
-  const run = await api("/repos/" + CENTRAL + "/actions/runs/" + runId);
+  const run = await api("/repos/" + execution + "/actions/runs/" + runId);
   if (run?.status === "completed") {
-    await reportCentralAttempt(runId, String(run.run_attempt), api, consumers, options);
+    await reportCentralAttempt(runId, String(run.run_attempt), api, consumers, options,execution);
   }
   return run;
 }
 
 /** Recover a specific central attempt from GitHub, not a user-supplied target. */
-export async function reportCentralAttempt(runId, attempt, api, consumers, options) {
-  if (!positive(runId) || !positive(attempt)) throw Error("Invalid workflow attempt identifiers");
-  const repository = await api("/repos/" + CENTRAL);
-  const workflow_run = await api("/repos/" + CENTRAL + "/actions/runs/" + runId + "/attempts/" + attempt);
+export async function reportCentralAttempt(runId, attempt, api, consumers, options, execution=CENTRAL) {
+  if (!positive(runId) || !positive(attempt)||!poolForName(execution)) throw Error("Invalid workflow attempt identifiers");
+  const repository = await api("/repos/" + execution);
+  const workflow_run = await api("/repos/" + execution + "/actions/runs/" + runId + "/attempts/" + attempt);
   return reportCompletedRun({action: "completed", repository, workflow_run}, api, consumers, options);
 }
 
@@ -475,13 +487,15 @@ export async function retryPendingOutcomes(api, consumers, options) {
   try { files = await api(centralContent("outcomes/pending") + "?ref=ci-status"); }
   catch (error) { if (missing(error)) return; throw error; }
   if (!Array.isArray(files)) throw Error("Invalid pending outcome directory");
-  const pending = files.filter(item => item.type === "file" && /^[1-9]\d*-[1-9]\d*\.json$/.test(item.name));
+  const pending = files.filter(item => item.type === "file" && /^(?:1504479950-)?[1-9]\d*-[1-9]\d*\.json$/.test(item.name));
   if (!pending.length) return;
   // Rotate the bounded sweep so a permanently failing earlier copy cannot starve later ones.
   const start = Math.floor(Date.now() / 3600000) % pending.length;
   for (const file of Array.from({length: Math.min(3, pending.length)}, (_, i) => pending[(start + i) % pending.length])) {
-    const [runId, attempt] = file.name.slice(0, -5).split("-");
-    try { await reportCentralAttempt(runId, attempt, api, consumers, options); }
+    const parts=file.name.slice(0,-5).split("-");
+    const secondary=parts.length===3&&parts.shift()===SECONDARY_POOL.repositoryId;
+    const [runId,attempt]=parts;
+    try { await reportCentralAttempt(runId, attempt, api, consumers, options,secondary?SECONDARY_POOL.repository:CENTRAL); }
     catch (error) { console.error("Pending workflow outcome retry failed", runId, attempt, error.message); }
   }
 }
@@ -536,17 +550,17 @@ export async function outcomeBadge(url, id, api, consumers, hash, ownerId) {
   let safe = null;
   if (record && String(record.repository_id) === id && same(record.repository, registered.repository) &&
       record.workflow_path === path && positive(record.run_id) && positive(record.attempt) &&
-      STATES.has(record.conclusion) && (same(record.execution_repository, CENTRAL) ||
+      STATES.has(record.conclusion) && (poolForName(record.execution_repository) ||
         same(record.execution_repository, registered.repository))) {
-    const execution = same(record.execution_repository, CENTRAL) ? CENTRAL : registered.repository;
+    const execution = poolForName(record.execution_repository)?.repository || registered.repository;
     safe = {
       repository: registered.repository, repository_id: id, workflow_path: path,
       conclusion: record.conclusion, execution_repository: execution,
       run_id: String(record.run_id), attempt: String(record.attempt),
       run_url: "https://github.com/" + execution + "/actions/runs/" + record.run_id + "/attempts/" + record.attempt,
-      ...(execution === CENTRAL && record.logs_status === "pending" ? {logs_status: "pending"} : {}),
-      ...(execution === CENTRAL && ["complete", "unavailable"].includes(record.logs_status) ? {
-        logs_status: record.logs_status, logs_url: mirrorUrl({repository: registered.repository, run_id: String(record.run_id), attempt: String(record.attempt)}),
+      ...(poolForName(execution) && record.logs_status === "pending" ? {logs_status: "pending"} : {}),
+      ...(poolForName(execution) && ["complete", "unavailable"].includes(record.logs_status) ? {
+        logs_status: record.logs_status, logs_url: mirrorUrl({repository: registered.repository, execution_repository:execution, run_id: String(record.run_id), attempt: String(record.attempt)}),
       } : {}),
     };
   }

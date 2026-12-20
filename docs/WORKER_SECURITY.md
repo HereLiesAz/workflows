@@ -71,3 +71,20 @@ logs and the repository Durable Object's `failed:` keys (seven-day retention) be
 an uncertain event. Failed outcome-binding writes retry independently. Normal direct routing never
 starts an Actions intermediary; manual, scheduled and stale-contract compatibility routes retain
 the legacy dispatcher.
+
+## Secondary executor isolation
+
+Only the exact public `Azcamehere/workflows` repository (ID 1504479950, owner ID 178749432)
+is eligible, and it cannot enter the origin event router or registry. Its dedicated lifecycle
+webhook uses an independently derived signing secret and accepts only run/job events and pings;
+the main controller deploy's OIDC identity is required to register it. Its GitHub App token is
+narrowed to the one executor repository with Actions, contents-read and webhooks permissions.
+Original-repository writes still use the primary installation. The secondary is opt-in, accepts
+only the reviewed CodeQL executor and must match the reviewed primary CodeQL workflow blob,
+pass webhook/Actions checks, and have all other workflows disabled before selection.
+The exact selected commit is bound to its resulting run, so a changed fork cannot
+obtain credentials or report as an admitted run. OIDC permits only bound, in-progress
+secondary CodeQL attempts to mint one-origin installation tokens with predefined
+commit-status or SARIF permissions; no key or general-purpose token is copied.
+Target builds run without OIDC; only isolated status and SARIF-upload jobs can obtain these tokens. Unknown executor state
+falls back before any dispatch POST. See [setup](SECONDARY_EXECUTOR.md).

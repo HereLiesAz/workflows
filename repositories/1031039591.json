@@ -4,7 +4,7 @@
     "id": 1031039591,
     "full_name": "HereLiesAz/aive"
   },
-  "updated_at": "2026-12-20T20:36:19.725Z",
+  "updated_at": "2026-12-20T20:36:20.906Z",
   "workflows": {
     ".github/workflows/bitcos-engine.yml": {
       "name": "BITCOS Engine",
@@ -2335,6 +2335,24 @@
           "started_at": "2026-12-20T20:32:20Z"
         },
         {
+          "run_id": 50676361375,
+          "jobs": {},
+          "reports": {
+            "unit-tests": {
+              "status": "failure",
+              "summary": "Kotlin parity-oracle tests (informational, not gating): failure",
+              "data": null,
+              "run_attempt": "1",
+              "reported_at": "2026-12-20T20:36:20.906Z"
+            }
+          },
+          "created_at": "2026-12-20T20:36:20.906Z",
+          "sha": "ef3e4d08b1ae36eb943295e3ab1934f3539a9c74",
+          "event": "pull_request",
+          "branch": "refs/pull/1753/merge",
+          "updated_at": "2026-12-20T20:36:20.906Z"
+        },
+        {
           "run_id": 50675997921,
           "jobs": {
             "unit-tests": {
@@ -3158,65 +3176,6 @@
           "conclusion": "cancelled",
           "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50632071705",
           "started_at": "2026-12-20T13:35:56Z"
-        },
-        {
-          "run_id": 50632043594,
-          "jobs": {
-            "emulator-smoke": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "skipped",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50632043594/job/156232826238",
-              "started_at": "2026-12-20T13:35:40Z",
-              "completed_at": "2026-12-20T13:35:40Z",
-              "steps_completed": 0,
-              "steps_total": 0,
-              "current_step": null
-            },
-            "unit-tests": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "failure",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50632043594/job/156232824416",
-              "started_at": "2026-12-20T14:54:28Z",
-              "completed_at": "2026-12-20T14:58:27Z",
-              "steps_completed": 20,
-              "steps_total": 20,
-              "current_step": null
-            },
-            "build-and-release": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "skipped",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50632043594/job/156259884011",
-              "started_at": "2026-12-20T14:58:27Z",
-              "completed_at": "2026-12-20T14:58:27Z",
-              "steps_completed": 0,
-              "steps_total": 0,
-              "current_step": null
-            }
-          },
-          "reports": {
-            "unit-tests": {
-              "status": "failure",
-              "summary": "Kotlin parity-oracle tests (informational, not gating): failure",
-              "data": null,
-              "run_attempt": "1",
-              "reported_at": "2026-12-20T14:58:15.331Z"
-            }
-          },
-          "created_at": "2026-12-20T13:36:02.874Z",
-          "sha": "d43a299f4d3e8f0107b3bf564183ae970f926954",
-          "branch": "claude/rust-engine-cancel",
-          "status": "completed",
-          "updated_at": "2026-12-20T14:58:33.123Z",
-          "event": "pull_request",
-          "source_updated_at": "2026-12-20T14:58:27Z",
-          "run_number": 4710,
-          "run_attempt": 1,
-          "conclusion": "failure",
-          "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50632043594",
-          "started_at": "2026-12-20T13:35:39Z"
         }
       ]
     },

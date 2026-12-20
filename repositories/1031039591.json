@@ -4,7 +4,7 @@
     "id": 1031039591,
     "full_name": "HereLiesAz/aive"
   },
-  "updated_at": "2026-12-20T11:59:45.640Z",
+  "updated_at": "2026-12-20T11:59:47.162Z",
   "workflows": {
     ".github/workflows/bitcos-engine.yml": {
       "name": "BITCOS Engine",
@@ -1718,6 +1718,28 @@
       "name": "Android CI",
       "runs": [
         {
+          "run_id": 50622196674,
+          "jobs": {
+            "android-live-acceptance": {
+              "run_attempt": 1,
+              "status": "completed",
+              "conclusion": "skipped",
+              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50622196674/job/156202176181",
+              "started_at": "2026-12-20T11:59:45Z",
+              "completed_at": "2026-12-20T11:59:45Z",
+              "steps_completed": 0,
+              "steps_total": 0,
+              "current_step": null
+            }
+          },
+          "reports": {},
+          "created_at": "2026-12-20T11:59:47.162Z",
+          "sha": "130d2282e4179dbd5cedbf834acb512fc1dbfd05",
+          "branch": "claude/sweep-http",
+          "status": "in_progress",
+          "updated_at": "2026-12-20T11:59:47.162Z"
+        },
+        {
           "run_id": 50621925834,
           "jobs": {
             "unit-tests": {
@@ -2578,54 +2600,6 @@
           "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50619656309",
           "started_at": "2026-12-20T11:33:03Z",
           "updated_at": "2026-12-20T11:35:13.078Z"
-        },
-        {
-          "run_id": 50619492452,
-          "jobs": {
-            "emulator-smoke": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "failure",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50619492452/job/156193656138",
-              "started_at": "2026-12-20T11:31:32Z",
-              "completed_at": "2026-12-20T11:32:53Z",
-              "steps_completed": 14,
-              "steps_total": 14,
-              "current_step": null
-            },
-            "unit-tests": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "cancelled",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50619492452/job/156193656386",
-              "started_at": "2026-12-20T11:31:32Z",
-              "completed_at": "2026-12-20T11:33:16Z",
-              "steps_completed": 14,
-              "steps_total": 17,
-              "current_step": "Post Setup Gradle"
-            }
-          },
-          "reports": {
-            "unit-tests": {
-              "status": "failure",
-              "summary": "",
-              "data": null,
-              "run_attempt": "1",
-              "reported_at": "2026-12-20T11:33:12.359Z"
-            }
-          },
-          "created_at": "2026-12-20T11:31:27.206Z",
-          "source_updated_at": "2026-12-20T11:33:17Z",
-          "run_number": 4574,
-          "run_attempt": 1,
-          "event": "push",
-          "branch": "main",
-          "sha": "0dc937dfc8970d5b36c7eda0ed70a6e2debfe181",
-          "status": "completed",
-          "conclusion": "cancelled",
-          "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50619492452",
-          "started_at": "2026-12-20T11:31:26Z",
-          "updated_at": "2026-12-20T11:33:29.564Z"
         }
       ]
     },

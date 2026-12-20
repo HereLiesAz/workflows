@@ -4,7 +4,7 @@
     "id": 1031039591,
     "full_name": "HereLiesAz/aive"
   },
-  "updated_at": "2026-12-20T20:46:03.126Z",
+  "updated_at": "2026-12-20T20:46:04.233Z",
   "workflows": {
     ".github/workflows/bitcos-engine.yml": {
       "name": "BITCOS Engine",
@@ -4063,6 +4063,28 @@
       "name": "Rust workspace",
       "runs": [
         {
+          "run_id": 50677678736,
+          "jobs": {
+            "rust": {
+              "run_attempt": 1,
+              "status": "in_progress",
+              "conclusion": null,
+              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50677678736/job/156375930840",
+              "started_at": "2026-12-20T20:45:30Z",
+              "completed_at": null,
+              "steps_completed": 0,
+              "steps_total": 1,
+              "current_step": "Set up job"
+            }
+          },
+          "reports": {},
+          "created_at": "2026-12-20T20:46:04.233Z",
+          "sha": "1e02d743d9804b2052cd8924a3458b8b424ec6eb",
+          "branch": "main",
+          "status": "in_progress",
+          "updated_at": "2026-12-20T20:46:04.233Z"
+        },
+        {
           "run_id": 50677431406,
           "jobs": {
             "android-ffi": {
@@ -5432,90 +5454,6 @@
           "conclusion": "failure",
           "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50632702097",
           "started_at": "2026-12-20T13:42:09Z"
-        },
-        {
-          "run_id": 50632644668,
-          "jobs": {
-            "android-check": {
-              "run_attempt": 1,
-              "status": "in_progress",
-              "conclusion": null,
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50632644668/job/156234740125",
-              "started_at": "2026-12-20T14:56:25Z",
-              "completed_at": null,
-              "steps_completed": 1,
-              "steps_total": 7,
-              "current_step": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
-            },
-            "rust": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "failure",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50632644668/job/156234740103",
-              "started_at": "2026-12-20T14:56:03Z",
-              "completed_at": "2026-12-20T14:56:46Z",
-              "steps_completed": 15,
-              "steps_total": 15,
-              "current_step": null
-            },
-            "windows-check": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "success",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50632644668/job/156234739944",
-              "started_at": "2026-12-20T14:46:50Z",
-              "completed_at": "2026-12-20T14:48:13Z",
-              "steps_completed": 9,
-              "steps_total": 9,
-              "current_step": null
-            },
-            "android-ffi": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "success",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50632644668/job/156234739791",
-              "started_at": "2026-12-20T14:54:58Z",
-              "completed_at": "2026-12-20T14:56:05Z",
-              "steps_completed": 11,
-              "steps_total": 11,
-              "current_step": null
-            }
-          },
-          "reports": {
-            "windows-check": {
-              "status": "success",
-              "summary": "",
-              "data": null,
-              "run_attempt": "1",
-              "reported_at": "2026-12-20T14:47:59.921Z"
-            },
-            "android-ffi": {
-              "status": "success",
-              "summary": "",
-              "data": null,
-              "run_attempt": "1",
-              "reported_at": "2026-12-20T14:55:58.804Z"
-            },
-            "android-check": {
-              "status": "success",
-              "summary": "",
-              "data": null,
-              "run_attempt": "1",
-              "reported_at": "2026-12-20T14:56:45.615Z"
-            }
-          },
-          "created_at": "2026-12-20T13:41:36.879Z",
-          "source_updated_at": "2026-12-20T14:56:49Z",
-          "run_number": 107,
-          "run_attempt": 1,
-          "event": "pull_request",
-          "branch": "claude/rust-consolidate-5",
-          "sha": "0d92bcda0333559897d6061b670c86ba133a2446",
-          "status": "completed",
-          "conclusion": "failure",
-          "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50632644668",
-          "started_at": "2026-12-20T13:41:36Z",
-          "updated_at": "2026-12-20T14:56:49Z"
         }
       ]
     }

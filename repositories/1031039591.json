@@ -4,7 +4,7 @@
     "id": 1031039591,
     "full_name": "HereLiesAz/aive"
   },
-  "updated_at": "2026-12-20T13:10:05.908Z",
+  "updated_at": "2026-12-20T13:10:07.074Z",
   "workflows": {
     ".github/workflows/bitcos-engine.yml": {
       "name": "BITCOS Engine",
@@ -1295,6 +1295,28 @@
       "name": "Android CI",
       "runs": [
         {
+          "run_id": 50629397318,
+          "jobs": {
+            "emulator-smoke": {
+              "run_attempt": 1,
+              "status": "completed",
+              "conclusion": "skipped",
+              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50629397318/job/156224541443",
+              "started_at": "2026-12-20T13:10:06Z",
+              "completed_at": "2026-12-20T13:10:06Z",
+              "steps_completed": 0,
+              "steps_total": 0,
+              "current_step": null
+            }
+          },
+          "reports": {},
+          "created_at": "2026-12-20T13:10:07.074Z",
+          "sha": "58636ca73d71cff099ce6ac4f78c47ebe1478fb0",
+          "branch": "claude/rust-memory-consolidate-1",
+          "status": "in_progress",
+          "updated_at": "2026-12-20T13:10:07.074Z"
+        },
+        {
           "run_id": 50629333659,
           "jobs": {
             "unit-tests": {
@@ -1880,46 +1902,6 @@
           "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50627688669",
           "started_at": "2026-12-20T12:53:16Z",
           "updated_at": "2026-12-20T12:55:44.992Z"
-        },
-        {
-          "run_id": 50627677134,
-          "jobs": {
-            "emulator-smoke": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "skipped",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50627677134/job/156219176241",
-              "started_at": "2026-12-20T12:53:10Z",
-              "completed_at": "2026-12-20T12:53:10Z",
-              "steps_completed": 0,
-              "steps_total": 0,
-              "current_step": null
-            },
-            "unit-tests": {
-              "run_attempt": 1,
-              "status": "in_progress",
-              "conclusion": null,
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50627677134/job/156219174812",
-              "started_at": "2026-12-20T13:03:53Z",
-              "completed_at": null,
-              "steps_completed": 0,
-              "steps_total": 1,
-              "current_step": "Set up job"
-            }
-          },
-          "reports": {},
-          "created_at": "2026-12-20T12:53:18.451Z",
-          "sha": "fcd504d6711c12d61921d5732544985af50365c8",
-          "branch": "claude/memory-related-keyed",
-          "status": "in_progress",
-          "updated_at": "2026-12-20T13:03:54Z",
-          "source_updated_at": "2026-12-20T13:03:54Z",
-          "run_number": 4657,
-          "run_attempt": 1,
-          "event": "pull_request",
-          "conclusion": null,
-          "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50627677134",
-          "started_at": "2026-12-20T12:53:09Z"
         }
       ]
     },

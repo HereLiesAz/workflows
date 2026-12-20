@@ -136,19 +136,7 @@ jobs:
             echo "::group::Registering ${repository}"
 
             # An unavailable target must not abort the rest of the account-wide registration.
-            resolve_err="${RUNNER_TEMP}/resolve-${repository##*/}.err"
-            if ! repository_id="$(gh api "repos/${repository}" --jq '.id' 2>"$resolve_err")" || [[ ! "$repository_id" =~ ^[0-9]+$ ]]; then
-              cat "$resolve_err" >&2 || true
-              # Account-wide (auto) discovery lists repositories from a scrape, so a repository
-              # that was deleted, renamed or made private since then answers 404. That is not a
-              # sync failure: skip it and say so. An explicit single-repository dispatch, and any
-              # non-404 error (auth, rate limit, outage), still fails the run.
-              if [[ -z "$INPUT_REPOSITORY" ]] && grep -q "HTTP 404" "$resolve_err"; then
-                echo "::warning::Skipping ${repository}: not found (deleted, renamed or private)"
-                echo "- ⚠️ ${repository}: not found (deleted, renamed or private), skipped" >> "$GITHUB_STEP_SUMMARY"
-                echo "::endgroup::"
-                continue
-              fi
+            if ! repository_id="$(gh api "repos/${repository}" --jq '.id')" || [[ ! "$repository_id" =~ ^[0-9]+$ ]]; then
               echo "::error::Could not resolve public repository ${repository}"
               failures+=("$repository")
               echo "- ❌ ${repository}: repository unavailable" >> "$GITHUB_STEP_SUMMARY"

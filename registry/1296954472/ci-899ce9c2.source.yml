@@ -6,6 +6,10 @@ name: CI
 # reference for what the profile runs.
 on: [push, pull_request]
 permissions: read-all
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   build-test:
     runs-on: ubuntu-latest

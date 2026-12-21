@@ -16,7 +16,7 @@ on:
 # ⚡ Concurrency: Cancels the entire job if a new push comes in.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build-and-release:

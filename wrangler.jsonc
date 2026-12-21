@@ -8,14 +8,12 @@
     "bindings": [
       { "name": "GATEWAY_QUEUE", "class_name": "RepositoryGatewayQueue" },
       { "name": "WORKFLOW_PROGRESS_INBOX", "class_name": "WorkflowProgressInbox" },
-      { "name": "WORKFLOW_PROGRESS", "class_name": "WorkflowProgressStream" },
-      { "name": "CAPACITY_WAITERS", "class_name": "CapacityWaiters" }
+      { "name": "WORKFLOW_PROGRESS", "class_name": "WorkflowProgressStream" }
     ]
   },
   "migrations": [
     { "tag": "gateway-queue-v1", "new_sqlite_classes": ["RepositoryGatewayQueue"] },
-    { "tag": "workflow-progress-v1", "new_sqlite_classes": ["WorkflowProgressInbox", "WorkflowProgressStream"] },
-    { "tag": "capacity-waiters-v1", "new_sqlite_classes": ["CapacityWaiters"] }
+    { "tag": "workflow-progress-v1", "new_sqlite_classes": ["WorkflowProgressInbox", "WorkflowProgressStream"] }
   ],
   // Hourly: fail remote runs still pending after their callback token expired (docs/WORKER_SECURITY.md).
   // The sweep needs the REMOTE_RUN_JTI KV binding and does nothing without it.

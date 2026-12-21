@@ -117,7 +117,7 @@ export class RepositoryGatewayQueue extends DurableObject {
         enabled:env.SECONDARY_EXECUTOR_ENABLED==="true",
         webhookUrl:"https://workflows.hereliesaz.workers.dev/executor-webhook",
         slots:{primary:env.EXECUTOR_SLOTS_PRIMARY,secondary:env.EXECUTOR_SLOTS_SECONDARY}}) : null,
-      onHold: async () => { if (env.CAPACITY_WAITERS && ctx.id.name) await env.CAPACITY_WAITERS.getByName("all").add(ctx.id.name); },
+      onHold: async () => { if (env.GATEWAY_QUEUE && ctx.id.name && ctx.id.name !== CAPACITY_REGISTRY) await env.GATEWAY_QUEUE.getByName(CAPACITY_REGISTRY).addWaiter(ctx.id.name); },
       dispatch: action => api(action.endpoint, "POST", action.body),
       pollRun: runId => api(`/repos/${CENTRAL_REPOSITORY}/actions/runs/${runId}`),
       bind: async (runId, binding) => {
@@ -138,14 +138,12 @@ export class RepositoryGatewayQueue extends DurableObject {
   enqueue(encoded, digest) { return this.queue.enqueue(encoded, digest); }
   wake() { return this.queue.wake(); }
   alarm() { return this.queue.alarm(); }
-}
-
-/** Repository queues holding a dispatch for capacity. A finished run wakes them all once. */
-export class CapacityWaiters extends DurableObject {
-  async add(name) {
+  // The instance named CAPACITY_REGISTRY never queues events; it only records which repository
+  // queues hold a dispatch for capacity. Reusing this class needs no new Durable Object migration.
+  async addWaiter(name) {
     if (typeof name === "string" && name) await this.ctx.storage.put("waiter:" + name, 1);
   }
-  async wakeAll() {
+  async wakeWaiters() {
     const waiters = await this.ctx.storage.list({ prefix: "waiter:", limit: 500 });
     for (const key of waiters.keys()) {
       await this.ctx.storage.delete(key);
@@ -155,6 +153,7 @@ export class CapacityWaiters extends DurableObject {
     return waiters.size;
   }
 }
+const CAPACITY_REGISTRY = "capacity-registry";
 
 /** Public lifecycle events are partitioned by verified origin, never a run title. */
 export class WorkflowProgressInbox extends DurableObject {
@@ -655,7 +654,7 @@ async function routeWebhook(env, eventName, event, delivery, ctx, replayKey,seco
   let outcomeError = null;
   if (eventName === "workflow_run" && event.action === "completed") {
     // A pool just freed a slot: wake dispatches held for capacity. A no-op with no waiters.
-    if (env.CAPACITY_WAITERS) ctx.waitUntil(env.CAPACITY_WAITERS.getByName("all").wakeAll().catch(error => console.error("Capacity wake failed", String(error?.message || error))));
+    if (env.GATEWAY_QUEUE && env.CAPACITY_GATE_ENABLED === "true") ctx.waitUntil(env.GATEWAY_QUEUE.getByName(CAPACITY_REGISTRY).wakeWaiters().catch(error => console.error("Capacity wake failed", String(error?.message || error))));
     try {
       outcomeRecorded = await reportCompletedRun(event,
         (path, method, body) => githubApi(env, path, method, body), EVENT_CONSUMERS, outcomeOptions(env, ctx));

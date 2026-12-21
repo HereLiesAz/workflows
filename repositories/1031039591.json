@@ -4,7 +4,7 @@
     "id": 1031039591,
     "full_name": "HereLiesAz/aive"
   },
-  "updated_at": "2026-12-21T04:10:10.081Z",
+  "updated_at": "2026-12-21T04:10:13.128Z",
   "workflows": {
     ".github/workflows/bitcos-engine.yml": {
       "name": "BITCOS Engine",
@@ -703,6 +703,28 @@
       "name": "Build and Deploy",
       "runs": [
         {
+          "run_id": 50726083891,
+          "jobs": {
+            "Claude connector tests (Node)": {
+              "run_attempt": 1,
+              "status": "queued",
+              "conclusion": null,
+              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50726083891/job/156529134829",
+              "started_at": "2026-12-21T04:09:59Z",
+              "completed_at": null,
+              "steps_completed": 0,
+              "steps_total": 0,
+              "current_step": null
+            }
+          },
+          "reports": {},
+          "created_at": "2026-12-21T04:10:13.128Z",
+          "sha": "9bd2274a08b459ad12eb8be961463d23269a48c9",
+          "branch": "claude/remove-kotlin-sqlstore",
+          "status": "queued",
+          "updated_at": "2026-12-21T04:10:13.128Z"
+        },
+        {
           "run_id": 50726023621,
           "jobs": {
             "Claude connector tests (Node)": {
@@ -1310,76 +1332,6 @@
           "conclusion": null,
           "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50725224149",
           "started_at": "2026-12-21T04:02:35Z"
-        },
-        {
-          "run_id": 50724809165,
-          "jobs": {
-            "build": {
-              "run_attempt": 1,
-              "status": "in_progress",
-              "conclusion": null,
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50724809165/job/156525090571",
-              "started_at": "2026-12-21T03:59:03Z",
-              "completed_at": null,
-              "steps_completed": 0,
-              "steps_total": 1,
-              "current_step": "Set up job"
-            },
-            "Claude connector tests (Node)": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "success",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50724809165/job/156525090593",
-              "started_at": "2026-12-21T03:59:04Z",
-              "completed_at": "2026-12-21T03:59:23Z",
-              "steps_completed": 7,
-              "steps_total": 7,
-              "current_step": null
-            },
-            "Resolve four-part version": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "success",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50724809165/job/156525090485",
-              "started_at": "2026-12-21T03:59:04Z",
-              "completed_at": "2026-12-21T03:59:15Z",
-              "steps_completed": 5,
-              "steps_total": 5,
-              "current_step": null
-            },
-            "Desktop installer (${{ matrix.platform }})": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "skipped",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50724809165/job/156525197171",
-              "started_at": "2026-12-21T03:59:16Z",
-              "completed_at": "2026-12-21T03:59:16Z",
-              "steps_completed": 0,
-              "steps_total": 0,
-              "current_step": null
-            }
-          },
-          "reports": {
-            "build": {
-              "status": "failure",
-              "summary": "Kotlin parity-oracle tests (informational, not gating): failure",
-              "data": null,
-              "run_attempt": "1",
-              "reported_at": "2026-12-21T04:05:35.282Z"
-            }
-          },
-          "created_at": "2026-12-21T03:58:58.206Z",
-          "source_updated_at": "2026-12-21T03:59:04Z",
-          "run_number": 4272,
-          "run_attempt": 1,
-          "event": "pull_request",
-          "branch": "claude/runloop-switch-facts",
-          "sha": "5d657160eb65adaa29a362fe2ce01c61391d2d9e",
-          "status": "in_progress",
-          "conclusion": null,
-          "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50724809165",
-          "started_at": "2026-12-21T03:58:57Z",
-          "updated_at": "2026-12-21T04:05:35.282Z"
         }
       ]
     },

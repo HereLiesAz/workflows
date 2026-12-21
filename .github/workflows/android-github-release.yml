@@ -340,6 +340,7 @@ jobs:
             echo "PERSIST_VERSION=$(jq -r '.persist_version // true' <<<"$PROFILE_JSON")"
             echo "VERSION_MODE=$(jq -r '.version_mode // "version-properties"' <<<"$PROFILE_JSON")"
             echo "ASSET_NAME_MODE=$(jq -r '.asset_name_mode // "normalized"' <<<"$PROFILE_JSON")"
+            echo "ASSET_NAME_TEMPLATE=$(jq -r '.asset_name_template // empty' <<<"$PROFILE_JSON")"
             echo "MOVE_TAG=$(jq -r '.move_tag // true' <<<"$PROFILE_JSON")"
             echo "PRERELEASE=$(jq -r '.prerelease // false' <<<"$PROFILE_JSON")"
             echo "BASE_VERSION=$(jq -r '.base_version // empty' <<<"$PROFILE_JSON")"
@@ -681,6 +682,18 @@ jobs:
               ;;
             normalized)
               ASSET="${APP_NAME}-${VERSION}-release.apk"
+              cp "$APK" "$ASSET"
+              ;;
+            template)
+              # The profile names the file: `${VERSION}` and `${APP_NAME}` are the only placeholders. For a
+              # product whose installed app (or download page) finds its own release asset by file name.
+              [[ -n "$ASSET_NAME_TEMPLATE" ]] || { echo "::error::asset_name_mode template needs asset_name_template" >&2; exit 1; }
+              ASSET="${ASSET_NAME_TEMPLATE//\$\{VERSION\}/$VERSION}"
+              ASSET="${ASSET//\$\{APP_NAME\}/$APP_NAME}"
+              [[ "$ASSET" == *"$VERSION"* && "$ASSET" != */* && "$ASSET" != *'$'* && "$ASSET" == *.apk ]] || {
+                echo "::error::asset_name_template must name one .apk file that contains \${VERSION} and no other placeholder: $ASSET_NAME_TEMPLATE" >&2
+                exit 1
+              }
               cp "$APK" "$ASSET"
               ;;
             *)

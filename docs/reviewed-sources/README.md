@@ -9,6 +9,8 @@ Each file here is the exact text of a workflow a target repository installs so t
 | `otherwise-publish-kotlin.yml` | `HereLiesAz/otherwise` | `maven-package-publish.yml` |
 | `infinite-prompts-desktop-release.yml` | `HereLiesAz/infinite-prompts` | `multi-platform-app-release.yml` |
 | `rifling-android-github-release.yml` | `HereLiesAz/rifling` | `android-github-release.yml` |
+| `aive-android-github-release.yml` | `HereLiesAz/aive` | `android-github-release.yml` |
+| `aive-desktop-release.yml` | `HereLiesAz/aive` | `multi-platform-app-release.yml` |
 
 Changing a file here changes its hash: update the catalog in the same pull request.
 
@@ -23,3 +25,12 @@ Manual release trigger only. The existing central Android GitHub Release executo
 ## Infinite Prompts desktop release
 
 The exact reviewed trigger uses the existing multi-platform executor, with canonical shared Android/desktop version allocation and patch-grouped release. The standalone desktop project builds with the repository's Android Gradle wrapper using `-p desktop`, tests before packaging on Linux, Windows, and both macOS architectures, and passes the full allocated version to `versionNameOverride`. Partial builds do not publish. Native launch and signing/device acceptance still require the target repository's release review; catalog admission does not establish that a package has passed.
+
+## The Aive GitHub release (Android APK and desktop installers)
+
+Two reviewed triggers (`aive-android-github-release.yml`, `aive-desktop-release.yml`), each a push to `main` plus a manual run, replace the release half of aive's former `multiplatform.yml` ("Build and Deploy"). Neither is CI: tests belong to the central `ci-validation.yml` bindings (`android-ci.yml`, `rust.yml`).
+
+- **One version, one Release.** Both runs allocate through the version contract with the push's delivery as the trigger id, so they share one `MAJOR.MINOR.PATCH.BUILD` (and the Play run for the same push, `android-play-release.yml`, shares it too). Each calls `patch-grouped-release`: the exact tag is `0.104.13.3794`, the grouped tag and Release `0.104.13`, titled `The Aive 0.104.13`, a prerelease (aive is `0.x`, as `0.92` is). Because the allocator advances PATCH for every new allocation, each merge to `main` gets its own `MAJOR.MINOR.PATCH` Release holding the APK, `.deb`, `.msi` and `.dmg`. The Releases `0.92`, `0.91` and `0.60` were grouped by `MAJOR.MINOR` by the old action; nothing here touches, migrates or renames them. No `0.104.x.y` Release exists yet, so there is nothing to migrate.
+- **Android.** `android-github-release.yml` builds `:androidApp:assembleGithubRelease` with `-Papp.versionCode` (one more than the larger of `version.properties` and what Google Play has accepted for `com.hereliesaz.aive`) and `-Papp.versionName`. Signing uses aive's own `.github/actions/android-keystore`, checked out at the SHA (`project_keystore_action`), fed by the `aive` environment's `KEYSTORE_PRIVATE`/`KEYSTORE_RSA`, `KEYSTORE_PUBLIC`, `KEYSTORE_CHAIN`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD` and the pinned fingerprints `KEYSTORE_SHA256`/`KEYSTORE_SHA1`/`KEYSTORE_OWNER`, all catalog names. The action fails closed when neither fingerprint is present, and it fails when the rebuilt certificate differs from the pin, so a release is never signed with the wrong key. The installed app finds its update by the asset name `TheAive-<version>-android.apk`, which `asset_name_mode: template` produces.
+- **Desktop.** `multi-platform-app-release.yml` builds `packageDeb`, `packageMsi` and `packageDmg` from `:desktopApp` on one runner of each system, tests on Windows and macOS first, and publishes `TheAive-<version>.deb|msi|dmg` only when all three build (`allow_partial: false`). The desktop update check reads those names.
+- **Google Play and Pages are not here.** Play stays in `android-play-release.yml`. The GitHub Pages deploy is caller-local by design (see [Pinned assets and GitHub Pages](../PINNED_ASSETS_PAGES.md)) and is not part of either profile.

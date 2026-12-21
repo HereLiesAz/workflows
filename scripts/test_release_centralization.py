@@ -1031,3 +1031,84 @@ for _firebase_path in (".github/workflows/android-github-release.yml", ".github/
         _firebase_run = _fs.run(["jq", "-e", "--arg", "package", "com.hereliesaz.lexorcist", _firebase_filter], input=_fj.dumps(_firebase_doc), text=True, capture_output=True)
         assert (_firebase_run.returncode == 0) is _expected, _firebase_run.stderr
 print("Firebase configuration contract ok")
+
+
+# HereLiesAz/aive: the sideloaded APK and the desktop installers run centrally from two reviewed trigger-contract
+# sources. They share one canonical version and one patch GitHub Release; Play stays in android-play-release.yml.
+import hashlib as _avhash
+import os as _avos
+import subprocess as _avsub
+import tempfile as _avtmp
+from semantic_catalog import SEMANTIC_WORKFLOWS as _AV_WORKFLOWS
+
+_AV_ANDROID = ("docs/reviewed-sources/aive-android-github-release.yml", ".github/workflows/android-github-release.yml",
+               "23c92d8b90061e14ffb79ea26ff42ae25eab3b1dca997eb3ebfef697ba8c0b7c")
+_AV_DESKTOP = ("docs/reviewed-sources/aive-desktop-release.yml", ".github/workflows/multi-platform-app-release.yml",
+               "e12acc093e330dd37d73652612659c0ad69ca1606a4714d0497c17d09e3d1c56")
+for _av_path, _av_central, _av_hash in (_AV_ANDROID, _AV_DESKTOP):
+    _av_bytes = Path(_av_path).read_bytes()
+    assert _avhash.sha256(_av_bytes).hexdigest() == _av_hash, f"{_av_path} changed: update its hash in semantic_catalog.py"
+    assert _ipoverride(_av_hash) == _av_central
+    assert _av_hash in _AV_WORKFLOWS[_av_central]["source_hashes"]
+    _av_doc = load_yaml(_av_bytes.decode("utf-8"))
+    # A trigger contract only: every merge to main and a manual run, no pull_request (CI is central ci-validation),
+    # nothing but a hand-off step, and no secret.
+    _av_on = _av_doc.get("on") or _av_doc.get(True)
+    assert set(_av_on) == {"push", "workflow_dispatch"} and _av_on["push"] == {"branches": ["main"]}, _av_on
+    assert [step.get("run", "").split()[0] for job in _av_doc["jobs"].values() for step in job["steps"]] == ["echo"]
+    assert b"secrets." not in _av_bytes
+
+_av_android = _ipprofile(_AV_ANDROID[2])
+# Signing is aive's own verified keystore action at the SHA, fed by catalog secrets that already exist.
+assert _av_android["project_keystore_action"] is True and _av_android["signing_env_prefix"] == "AIVE"
+assert _av_android["package_name"] == "com.hereliesaz.aive"
+assert _av_android["prerelease"] is True and _av_android["release_notes_mode"] == "changelog"
+assert _av_android["artifact_glob"] == "androidApp/build/outputs/apk/github/release/*.apk"
+assert ":androidApp:assembleGithubRelease" in _av_android["build_command"]
+assert '-Papp.versionCode="$ANDROID_VERSION_CODE"' in _av_android["build_command"]
+assert '-Papp.versionName="$VERSION"' in _av_android["build_command"]
+_av_tail = _av_android["build_command"].split("&&")[-1].split(";")[-1]
+assert "gradlew" not in _av_tail, "the release workflow appends -PversionCode arguments to a build command that ends in Gradle"
+assert not any(key in _av_android for key in ("tracks", "aab_glob", "publish_on_push")), "Google Play is not part of this profile"
+
+_av_desktop = _ipprofile(_AV_DESKTOP[2])
+assert _av_desktop["version_contract"] is True and _av_desktop["allow_partial"] is False
+assert _av_desktop["prerelease"] is True and _av_desktop["release_name_prefix"] == "The Aive"
+assert "tag_prefix" not in _av_desktop, "the exact and grouped tags are bare version numbers"
+assert {row["os"] for row in _av_desktop["matrix"]["include"]} == {"ubuntu-latest", "windows-latest", "macos-latest"}
+for _av_row, _av_task, _av_ext in zip(_av_desktop["matrix"]["include"], ("packageDeb", "packageMsi", "packageDmg"), ("deb", "msi", "dmg")):
+    assert f":desktopApp:{_av_task}" in _av_row["build"] and '-Papp.versionName="$RELEASE_VERSION"' in _av_row["build"]
+    assert f'"dist/TheAive-$RELEASE_VERSION.{_av_ext}"' in _av_row["build"], "the desktop update check reads TheAive-<version>.<ext>"
+    assert _av_row["artifact_path"] == "dist/*" and _av_row["gradle"] is True and _av_row["java_version"] == "21"
+    assert ("desktopTest" in _av_row["build"]) is (_av_ext != "deb"), "Windows and macOS test before packaging"
+
+# Every secret the aive release reads is a name already in the policy catalog: nothing new is requested.
+_av_secrets = set(re.findall(r"secrets\.([A-Z][A-Z0-9_]*)", Path(".github/workflows/android-github-release.yml").read_text(encoding="utf-8")))
+import json as _avjson
+_av_catalog = set(_avjson.loads(Path("policy/workflow-policy.json").read_text(encoding="utf-8"))["secret_catalog"])
+assert _av_secrets - {"GITHUB_TOKEN"} <= _av_catalog, sorted(_av_secrets - _av_catalog)
+
+# The asset-name template: execute the real step with the aive profile and the template's failure cases.
+_av_yaml = load_yaml(Path(".github/workflows/android-github-release.yml").read_text(encoding="utf-8"))
+_av_step = next(s for s in _av_yaml["jobs"]["build_and_release"]["steps"] if s.get("name") == "Resolve version and artifact")
+with _avtmp.TemporaryDirectory() as _av_dir:
+    (Path(_av_dir) / "out").mkdir()
+    (Path(_av_dir) / "out" / "app-github-release.apk").write_bytes(b"apk")
+
+    def _av_resolve(template: str, mode: str = "template") -> tuple[int, str, list[str]]:
+        _av_output = Path(_av_dir) / "github-output"
+        _av_output.write_text("", encoding="utf-8")
+        _av_env = dict(_avos.environ, GITHUB_OUTPUT=str(_av_output), VERSION="0.104.13.3794", VERSION_MAJOR="0", VERSION_MINOR="104",
+                       VERSION_PATCH="13", VERSION_BUILD="3794", ARTIFACT_GLOB="out/*.apk", ASSET_NAME_MODE=mode,
+                       ASSET_NAME_TEMPLATE=template, APP_NAME_OVERRIDE="The Aive", TARGET_REPOSITORY_NAME="aive")
+        _av_run = _avsub.run(["bash", "-c", _av_step["run"]], cwd=_av_dir, env=_av_env, capture_output=True, text=True)
+        return _av_run.returncode, _av_run.stderr, _av_output.read_text(encoding="utf-8").splitlines()
+
+    _av_code, _av_err, _av_lines = _av_resolve("TheAive-${VERSION}-android.apk")
+    assert _av_code == 0, _av_err
+    assert "asset=TheAive-0.104.13.3794-android.apk" in _av_lines and (Path(_av_dir) / "TheAive-0.104.13.3794-android.apk").read_bytes() == b"apk"
+    assert _av_resolve("${APP_NAME}.apk")[0] != 0, "a template without the version would collide between builds"
+    assert _av_resolve("a/${VERSION}.apk")[0] != 0 and _av_resolve("${VERSION}-${OTHER}.apk")[0] != 0 and _av_resolve("${VERSION}.zip")[0] != 0
+    assert _av_resolve("", "template")[0] != 0
+    assert _av_resolve("", "normalized")[0] == 0
+print("Aive central release (GitHub APK and desktop installers) contract ok")

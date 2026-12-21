@@ -4,7 +4,7 @@
     "id": 1031039591,
     "full_name": "HereLiesAz/aive"
   },
-  "updated_at": "2026-12-21T03:44:25.942Z",
+  "updated_at": "2026-12-21T03:44:27.974Z",
   "workflows": {
     ".github/workflows/bitcos-engine.yml": {
       "name": "BITCOS Engine",
@@ -1916,6 +1916,23 @@
       "name": "Android CI",
       "runs": [
         {
+          "run_id": 50723220109,
+          "jobs": {},
+          "reports": {},
+          "created_at": "2026-12-21T03:44:27.974Z",
+          "source_updated_at": "2026-12-21T03:44:23Z",
+          "run_number": 4921,
+          "run_attempt": 1,
+          "event": "pull_request",
+          "branch": "claude/ci-fix-parity2",
+          "sha": "4450bc1f5796826ada714c207db309781f808317",
+          "status": "queued",
+          "conclusion": null,
+          "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50723220109",
+          "started_at": "2026-12-21T03:44:23Z",
+          "updated_at": "2026-12-21T03:44:23Z"
+        },
+        {
           "run_id": 50723147443,
           "jobs": {
             "unit-tests": {
@@ -2857,76 +2874,6 @@
           "status": "queued",
           "updated_at": "2026-12-21T02:52:21.555Z",
           "event": "push"
-        },
-        {
-          "run_id": 50716146816,
-          "jobs": {
-            "emulator-smoke": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "skipped",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50716146816/job/156497662571",
-              "started_at": "2026-12-21T02:42:48Z",
-              "completed_at": "2026-12-21T02:42:48Z",
-              "steps_completed": 0,
-              "steps_total": 0,
-              "current_step": null
-            },
-            "android-live-acceptance": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "skipped",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50716146816/job/156497663551",
-              "started_at": "2026-12-21T02:42:48Z",
-              "completed_at": "2026-12-21T02:42:48Z",
-              "steps_completed": 0,
-              "steps_total": 0,
-              "current_step": null
-            },
-            "build-and-release": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "skipped",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50716146816/job/156499639822",
-              "started_at": "2026-12-21T02:48:24Z",
-              "completed_at": "2026-12-21T02:48:24Z",
-              "steps_completed": 0,
-              "steps_total": 0,
-              "current_step": null
-            },
-            "unit-tests": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "failure",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50716146816/job/156497661264",
-              "started_at": "2026-12-21T02:43:02Z",
-              "completed_at": "2026-12-21T02:48:23Z",
-              "steps_completed": 20,
-              "steps_total": 20,
-              "current_step": null
-            }
-          },
-          "reports": {
-            "unit-tests": {
-              "status": "failure",
-              "summary": "Kotlin parity-oracle tests (informational, not gating): failure",
-              "data": null,
-              "run_attempt": "1",
-              "reported_at": "2026-12-21T02:48:15.564Z"
-            }
-          },
-          "created_at": "2026-12-21T02:42:58.776Z",
-          "sha": "f0b1c6b2038749028a669c91d71368eb8255d8e1",
-          "branch": "claude/rust-fmt-1-11",
-          "status": "completed",
-          "updated_at": "2026-12-21T02:48:28.602Z",
-          "source_updated_at": "2026-12-21T02:48:24Z",
-          "run_number": 4900,
-          "run_attempt": 1,
-          "event": "pull_request",
-          "conclusion": "failure",
-          "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50716146816",
-          "started_at": "2026-12-21T02:42:47Z"
         }
       ]
     },

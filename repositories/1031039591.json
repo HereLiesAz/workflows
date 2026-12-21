@@ -4,7 +4,7 @@
     "id": 1031039591,
     "full_name": "HereLiesAz/aive"
   },
-  "updated_at": "2026-12-21T23:39:00.934Z",
+  "updated_at": "2026-12-21T23:40:52.761Z",
   "workflows": {
     ".github/workflows/bitcos-engine.yml": {
       "name": "BITCOS Engine",
@@ -1705,6 +1705,24 @@
           "updated_at": "2026-12-21T23:33:56.942Z"
         },
         {
+          "run_id": 50926059042,
+          "jobs": {},
+          "reports": {
+            "unit-tests": {
+              "status": "failure",
+              "summary": "Kotlin parity-oracle tests (informational, not gating): failure",
+              "data": null,
+              "run_attempt": "1",
+              "reported_at": "2026-12-21T23:40:52.761Z"
+            }
+          },
+          "created_at": "2026-12-21T23:40:52.761Z",
+          "sha": "ca2e7e1f497f44bcf9b070b71c950447fe9deee6",
+          "event": "push",
+          "branch": "main",
+          "updated_at": "2026-12-21T23:40:52.761Z"
+        },
+        {
           "run_id": 50926036389,
           "jobs": {
             "android-live-acceptance": {
@@ -2233,54 +2251,6 @@
           "conclusion": "cancelled",
           "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50915598581",
           "started_at": "2026-12-21T22:33:45Z"
-        },
-        {
-          "run_id": 50915576132,
-          "jobs": {
-            "unit-tests": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "cancelled",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50915576132/job/157171031223",
-              "started_at": "2026-12-21T22:33:44Z",
-              "completed_at": "2026-12-21T23:14:04Z",
-              "steps_completed": 20,
-              "steps_total": 20,
-              "current_step": null
-            },
-            "build-and-release": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "skipped",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50915576132/job/157195505017",
-              "started_at": "2026-12-21T23:14:05Z",
-              "completed_at": "2026-12-21T23:14:04Z",
-              "steps_completed": 0,
-              "steps_total": 0,
-              "current_step": null
-            }
-          },
-          "reports": {
-            "unit-tests": {
-              "status": "cancelled",
-              "summary": "Kotlin parity-oracle tests (informational, not gating): cancelled",
-              "data": null,
-              "run_attempt": "1",
-              "reported_at": "2026-12-21T23:14:00.922Z"
-            }
-          },
-          "created_at": "2026-12-21T22:34:13.012Z",
-          "source_updated_at": "2026-12-21T23:14:05Z",
-          "run_number": 5146,
-          "run_attempt": 1,
-          "event": "pull_request",
-          "branch": "claude/kind-fermat-dt9wdk",
-          "sha": "8e9769fb1d65256193dd0d0f81ebf0f0bf94962a",
-          "status": "completed",
-          "conclusion": "cancelled",
-          "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50915576132",
-          "started_at": "2026-12-21T22:33:38Z",
-          "updated_at": "2026-12-21T23:14:09.492Z"
         }
       ]
     },

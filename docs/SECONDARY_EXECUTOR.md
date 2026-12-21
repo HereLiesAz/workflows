@@ -57,7 +57,7 @@ See [workflow outcomes](WORKFLOW_OUTCOMES.md). Inspect the source repository bad
 
 With `CAPACITY_GATE_ENABLED` (`wrangler.jsonc`), a bound target dispatch is released to GitHub only when a pool
 can start it: `running + pending < slots` (`EXECUTOR_SLOTS_PRIMARY` / `EXECUTOR_SLOTS_SECONDARY`, each account's
-concurrent-job limit). Otherwise it stays in the repository's durable queue, which keeps the full dispatch
+concurrent-job limit; the free tier gives 20 per account, shared by all its repos, so the primary is set to 10). Otherwise it stays in the repository's durable queue, which keeps the full dispatch
 inputs that the Actions API never returns, so held work can still go to either pool.
 
 - Nothing pending and a free slot: the run goes to the primary and the fork is not consulted.

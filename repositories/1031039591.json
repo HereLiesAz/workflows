@@ -4,7 +4,7 @@
     "id": 1031039591,
     "full_name": "HereLiesAz/aive"
   },
-  "updated_at": "2026-12-21T05:25:17.135Z",
+  "updated_at": "2026-12-21T05:27:58.004Z",
   "workflows": {
     ".github/workflows/bitcos-engine.yml": {
       "name": "BITCOS Engine",
@@ -702,6 +702,23 @@
     ".github/workflows/multiplatform.yml": {
       "name": "Build and Deploy",
       "runs": [
+        {
+          "run_id": 50735410757,
+          "jobs": {},
+          "reports": {},
+          "created_at": "2026-12-21T05:27:58.004Z",
+          "source_updated_at": "2026-12-21T05:27:57Z",
+          "run_number": 4365,
+          "run_attempt": 1,
+          "event": "pull_request",
+          "branch": "claude/fix-ci-compile",
+          "sha": "72fa5235aecd00c25850ffdb7023ecdd3bc1110a",
+          "status": "queued",
+          "conclusion": null,
+          "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50735410757",
+          "started_at": "2026-12-21T05:27:57Z",
+          "updated_at": "2026-12-21T05:27:57Z"
+        },
         {
           "run_id": 50733148630,
           "jobs": {
@@ -1995,87 +2012,6 @@
           "branch": "main",
           "status": "queued",
           "updated_at": "2026-12-21T04:51:21.267Z"
-        },
-        {
-          "run_id": 50730921332,
-          "jobs": {
-            "Claude connector tests (Node)": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "success",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50730921332/job/156544370391",
-              "started_at": "2026-12-21T04:54:59Z",
-              "completed_at": "2026-12-21T04:55:18Z",
-              "steps_completed": 7,
-              "steps_total": 7,
-              "current_step": null
-            },
-            "Resolve four-part version": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "success",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50730921332/job/156544370776",
-              "started_at": "2026-12-21T05:00:50Z",
-              "completed_at": "2026-12-21T05:00:59Z",
-              "steps_completed": 5,
-              "steps_total": 5,
-              "current_step": null
-            },
-            "Desktop installer (${{ matrix.platform }})": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "skipped",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50730921332/job/156547980429",
-              "started_at": "2026-12-21T05:00:59Z",
-              "completed_at": "2026-12-21T05:00:59Z",
-              "steps_completed": 0,
-              "steps_total": 0,
-              "current_step": null
-            },
-            "build": {
-              "run_attempt": 1,
-              "status": "in_progress",
-              "conclusion": null,
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50730921332/job/156544370805",
-              "started_at": "2026-12-21T05:01:21Z",
-              "completed_at": null,
-              "steps_completed": 0,
-              "steps_total": 1,
-              "current_step": "Set up job"
-            },
-            "Publish patch-grouped release": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "skipped",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50730921332/job/156551193890",
-              "started_at": "2026-12-21T05:09:31Z",
-              "completed_at": "2026-12-21T05:09:30Z",
-              "steps_completed": 0,
-              "steps_total": 0,
-              "current_step": null
-            }
-          },
-          "reports": {
-            "build": {
-              "status": "failure",
-              "summary": "Kotlin parity-oracle tests (informational, not gating): failure",
-              "data": null,
-              "run_attempt": "1",
-              "reported_at": "2026-12-21T05:09:26.422Z"
-            }
-          },
-          "created_at": "2026-12-21T04:50:56.198Z",
-          "sha": "af971663da44aec1de187b11663f969c18128612",
-          "branch": "claude/arcball-orbit",
-          "status": "completed",
-          "updated_at": "2026-12-21T05:09:35.828Z",
-          "source_updated_at": "2026-12-21T05:09:31Z",
-          "run_number": 4345,
-          "run_attempt": 1,
-          "event": "pull_request",
-          "conclusion": "failure",
-          "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50730921332",
-          "started_at": "2026-12-21T04:50:52Z"
         }
       ]
     },

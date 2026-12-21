@@ -16,7 +16,7 @@ on:
 # ⚡ Build on every commit; a newer run cancels an older incomplete one.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read

@@ -18,6 +18,13 @@ except ImportError:
 LEDGER_BRANCH = "ci-status"
 README_PATH = ".github/workflows/README.md"
 AGENTS_PATH = "AGENTS.md"
+# Existing files other agents read get the same block prepended, losslessly.
+OTHER_AGENT_PATHS = (
+    "CLAUDE.md", ".claude/CLAUDE.md", "GEMINI.md", ".github/copilot-instructions.md", ".cursorrules",
+)
+CLAUDE_PATH = "CLAUDE.md"
+CLAUDE_IMPORT = "@AGENTS.md\n"
+AGENT_RULES_PATH = ".agent/rules/central-workflows.md"
 AGENTS_GUIDANCE_V2 = """## Workflow outcomes and events
 
 Before polling GitHub, read what the repo already records.
@@ -32,7 +39,7 @@ AGENTS_GUIDANCE_V1 = AGENTS_GUIDANCE_V2.replace(
     '- **Logs:** per-run `outcome.json` and `logs.zip` live on the `workflow-outcomes` branch under `runs/<run-id>/<attempt>/` (primary) or `runs/1504479950/<run-id>/<attempt>/` (secondary). Use the badge JSON or terminal Check Run for the exact link. Fetch the branch and read them before guessing why a run failed. Central hand-off runs are trackers, not execution.',
     '- **Logs:** per-run `outcome.json` and `logs.zip` live on the `workflow-outcomes` branch under `runs/<run-id>/<attempt>/`. Fetch the branch and read them before guessing why a run failed. Central hand-off runs are trackers, not execution.',
 )
-AGENTS_GUIDANCE = """## Workflow outcomes and events
+AGENTS_GUIDANCE_V3 = """## Workflow outcomes and events
 
 Before polling GitHub, read what the repo already records.
 
@@ -42,6 +49,11 @@ Before polling GitHub, read what the repo already records.
 - **Execution:** ordinary CI stays in the target repository; the Worker directly dispatches eligible registered central workflows without a runner-bound gateway. The secondary account is CodeQL-only overflow, not another controller; do not copy central secrets or choose an executor in target workflow requests.
 - **Bots:** summaries and "review unavailable" notices are information, not tasks. Act only on a finding you have verified.
 - **Honesty:** if you could not run a check, say so. A pending check is not a passing one."""
+CENTRAL_WORKFLOWS_GUIDANCE = """- **How automation works here:** workflows are centralized in `HereLiesAz/workflows` (public; you need no access to it and should not ask for it, everything you need is in this section). The files in `.github/workflows/` are trackers that only hand off. The real source lives in the controller's `registry/<repository-id>/`. A Worker (`workflows.hereliesaz.workers.dev`) receives this repo's webhooks, matches them to the registered triggers and dispatches the shared implementation. Results return as commit statuses and Check Runs on the commit. This repo's own CI (one workflow, the only one allowed to stay local; it reports with the `ci-report` action) runs in this repo, and its progress is on the controller's `ci-status` branch under `repositories/<repository-id>.json`.
+- **Rules:** you MUST use the generalized workflows. Do not add a new workflow file here to get new automation: sync rejects an unregistered workflow file, and editing a tracker changes nothing that runs. Do not hard-code a repository name, copy a central secret, or choose an executor. At most one local CI per repository.
+- **Setting up or changing a workflow:** submit the capability to `HereLiesAz/workflows` (use its "Generalized workflow submission" issue form, or a PR built from `templates/generalized-workflow.yml`). The workflow must declare `# workflow-policy: generalized-v1` and a generic `# workflow-purpose:`, take a required `target_repository` input, parameterize every repository-specific path, branch, package ID and artifact, declare each secret as `# required-secret: NAME | purpose` (reuse names from `policy/workflow-policy.json#secret_catalog`) and start with a `policy_secret_preflight` job. Scripts and composite actions that belong to this project stay here; the central run checks this repo out at the triggering SHA. After it merges, run "Sync repository workflows" (`sync-repository.yml`) for this repo. Full rules: https://github.com/HereLiesAz/workflows/blob/main/docs/WORKFLOW_POLICY.md and https://github.com/HereLiesAz/workflows/blob/main/docs/REPOSITORY_ONBOARDING.md.
+- **Where a failure is:** a central run executes in the controller's Actions (or the overflow `Azcamehere/workflows-overflow`), never here. Read its archived log on `workflow-outcomes` (above) before opening the controller. A failed sync is a `sync-repository` run in the controller."""
+AGENTS_GUIDANCE = AGENTS_GUIDANCE_V3.replace("- **Bots:**", CENTRAL_WORKFLOWS_GUIDANCE + "\n- **Bots:**")
 LEGACY_README_PATH = ".github/README.md"
 GENERATED_HEADER = "# Repository automation\n\n"
 BEGIN = "<!-- central-workflow-outcomes:begin -->"
@@ -278,7 +290,7 @@ def prepend_agents_guidance(current: str | None) -> str:
     if not current:
         return AGENTS_GUIDANCE + "\n"
     remainder = current
-    versions = (AGENTS_GUIDANCE, AGENTS_GUIDANCE_V2, AGENTS_GUIDANCE_V1)
+    versions = (AGENTS_GUIDANCE, AGENTS_GUIDANCE_V3, AGENTS_GUIDANCE_V2, AGENTS_GUIDANCE_V1)
     matched = []
     first_eol = "\n"
     while True:
@@ -309,6 +321,46 @@ def prepend_agents_guidance(current: str | None) -> str:
     return prefix + (first_eol * 2 + remainder if remainder else first_eol)
 
 
+def agent_guidance_paths() -> tuple:
+    return (*OTHER_AGENT_PATHS, AGENT_RULES_PATH)
+
+
+def stage_other_agent_files(gh, repository, branch, staged):
+    """Carry the guidance into every other file an agent reads, never overwriting authored text.
+
+    Existing files get the block prepended. CLAUDE.md is created as an import of AGENTS.md when
+    neither it nor .claude/CLAUDE.md exists (Claude Code does not read AGENTS.md). An existing
+    .agent directory gets one rules file; the directory is never created.
+    """
+    present = {}
+    for path in OTHER_AGENT_PATHS:
+        text, _ = optional_readme(gh, repository, path, branch)
+        if text is not None:
+            present[path] = text
+            if path in (CLAUDE_PATH, ".claude/CLAUDE.md") and "@AGENTS.md" in text:
+                continue  # already imports the guidance
+            refreshed = prepend_agents_guidance(text)
+            if refreshed != text:
+                staged[path] = (refreshed, "Prepend workflow outcomes and events guidance")
+    if CLAUDE_PATH not in present and ".claude/CLAUDE.md" not in present:
+        staged[CLAUDE_PATH] = (CLAUDE_IMPORT, "Point Claude Code at AGENTS.md")
+    rules, _ = optional_readme(gh, repository, AGENT_RULES_PATH, branch)
+    if rules is not None or agent_directory_exists(gh, repository, branch):
+        refreshed = prepend_agents_guidance(rules)
+        if refreshed != rules:
+            staged[AGENT_RULES_PATH] = (refreshed, "Prepend workflow outcomes and events guidance")
+
+
+def agent_directory_exists(gh, repository, branch) -> bool:
+    try:
+        gh.json("GET", f"/repos/{repository}/contents/.agent?ref={branch}")
+    except ApiError as exc:
+        if "-> 404:" not in str(exc):
+            raise
+        return False
+    return True
+
+
 def stage_readme(gh, repository, branch, manifest, staged, worker_url=WORKER_URL):
     """Stage the nested report and root agent guidance together; migrate the legacy override."""
     current, _ = optional_readme(gh, repository, README_PATH, branch)
@@ -319,6 +371,7 @@ def stage_readme(gh, repository, branch, manifest, staged, worker_url=WORKER_URL
     guidance = prepend_agents_guidance(agents)
     if guidance != agents:
         staged[AGENTS_PATH] = (guidance, "Prepend workflow outcomes and events guidance")
+    stage_other_agent_files(gh, repository, branch, staged)
     if legacy is None or (BEGIN not in legacy and END not in legacy):
         return
     original = None

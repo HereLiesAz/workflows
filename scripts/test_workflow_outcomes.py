@@ -5,6 +5,7 @@ import unittest
 
 from sync_repository_catalog import ApiError
 from workflow_outcomes import (
+    AGENTS_GUIDANCE_V3,
     BEGIN, END, binding_path, ledger_update, record_central_binding, render_readme,
     stage_readme, legacy_readme_cleanup, prepend_agents_guidance,
 )
@@ -85,6 +86,49 @@ class OutcomeTests(unittest.TestCase):
         edited = old.replace("Before polling GitHub", "Project-specific instructions before polling")
         self.assertTrue(prepend_agents_guidance(edited).endswith("\n\n" + edited))
 
+    def test_agents_guidance_explains_central_workflows(self):
+        text = prepend_agents_guidance(None)
+        for needle in ("you MUST use the generalized workflows", "# workflow-policy: generalized-v1",
+                       "Generalized workflow submission", "sync-repository.yml", "`ci-status` branch",
+                       "`workflow-outcomes`", "At most one local CI per repository", "should not ask for it"):
+            self.assertIn(needle, text)
+        # The previous guidance migrates without losing repository-authored text.
+        previous = AGENTS_GUIDANCE_V3 + "\n\n# Mine\n"
+        self.assertEqual(prepend_agents_guidance(previous), text.rstrip("\n") + "\n\n# Mine\n")
+
+    def test_other_agent_files_are_extended_and_claude_imports_agents(self):
+        manifest = {"repository": {"id": 1}, "workflows": {}}
+        files = {"GEMINI.md": "# Gemini\n", ".github/copilot-instructions.md": "Be kind.  "}
+
+        class Fixture:
+            def get_file(self, repo, path, ref):
+                if path not in files:
+                    raise ApiError("GET fixture -> 404: missing")
+                return files[path], "fixture"
+
+            def json(self, method, path):
+                if "/contents/.agent" in path:
+                    return [{"name": "rules"}]
+                raise ApiError("GET fixture -> 404: missing")
+
+        staged = {}
+        stage_readme(Fixture(), "HereLiesAz/example", "head", manifest, staged)
+        self.assertEqual(staged["CLAUDE.md"][0], "@AGENTS.md\n")
+        self.assertTrue(staged["GEMINI.md"][0].endswith("\n\n# Gemini\n"))
+        self.assertTrue(staged[".github/copilot-instructions.md"][0].endswith("\n\nBe kind.  "))
+        self.assertTrue(staged[".agent/rules/central-workflows.md"][0].startswith("## Workflow outcomes and events"))
+        files.update({path: value[0] for path, value in staged.items()})
+        staged = {}
+        stage_readme(Fixture(), "HereLiesAz/example", "head", manifest, staged)
+        self.assertEqual(set(staged) - {".github/workflows/README.md"}, set())
+        # An existing .claude/CLAUDE.md suppresses the root import file.
+        files.pop("CLAUDE.md")
+        files[".claude/CLAUDE.md"] = "# Claude\n"
+        staged = {}
+        stage_readme(Fixture(), "HereLiesAz/example", "head", manifest, staged)
+        self.assertNotIn("CLAUDE.md", staged)
+        self.assertIn(".claude/CLAUDE.md", staged)
+
     def test_legacy_cleanup_preserves_exact_original_and_custom_text(self):
         generated = "# Repository automation\n\n" + BEGIN + "\nmanaged\n" + END + "\n"
         self.assertIsNone(legacy_readme_cleanup(generated, None, True))
@@ -114,6 +158,8 @@ class OutcomeTests(unittest.TestCase):
                 raise ApiError("GET fixture -> 404: missing")
 
             def json(self, method, path):
+                if "/contents/.agent" in path:
+                    raise ApiError("GET fixture -> 404: missing")
                 if method != "GET" or "/commits?" not in path:
                     raise AssertionError(path)
                 return [{"sha": "introduced", "parents": [{"sha": "before"}],
@@ -121,7 +167,7 @@ class OutcomeTests(unittest.TestCase):
 
         staged = {}
         stage_readme(ReadmeFixture(), "HereLiesAz/example", "head", manifest, staged)
-        self.assertEqual(set(staged), {".github/workflows/README.md", ".github/README.md", "AGENTS.md"})
+        self.assertEqual(set(staged), {".github/workflows/README.md", ".github/README.md", "AGENTS.md", "CLAUDE.md"})
         self.assertTrue(staged["AGENTS.md"][0].startswith("## Workflow outcomes and events\n"))
         self.assertTrue(staged[".github/workflows/README.md"][0].startswith("# Existing workflows guide\n"))
         self.assertIsNone(staged[".github/README.md"][0])
@@ -137,9 +183,12 @@ class OutcomeTests(unittest.TestCase):
                     raise ApiError("GET fixture -> 404: missing")
                 return files[path], "fixture"
 
+            def json(self, method, path):
+                raise ApiError("GET fixture -> 404: missing")
+
         staged = {}
         stage_readme(Fixture(), "HereLiesAz/example", "head", manifest, staged)
-        self.assertEqual(set(staged), {".github/workflows/README.md", "AGENTS.md"})
+        self.assertEqual(set(staged), {".github/workflows/README.md", "AGENTS.md", "CLAUDE.md"})
         self.assertTrue(staged["AGENTS.md"][0].endswith("\n\n" + original))
         files.update({path: value[0] for path, value in staged.items()})
         staged = {}

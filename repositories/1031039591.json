@@ -4,7 +4,7 @@
     "id": 1031039591,
     "full_name": "HereLiesAz/aive"
   },
-  "updated_at": "2026-12-21T04:04:55.077Z",
+  "updated_at": "2026-12-21T04:04:59.336Z",
   "workflows": {
     ".github/workflows/bitcos-engine.yml": {
       "name": "BITCOS Engine",
@@ -1928,6 +1928,28 @@
       "name": "Android CI",
       "runs": [
         {
+          "run_id": 50725414268,
+          "jobs": {
+            "unit-tests": {
+              "run_attempt": 1,
+              "status": "in_progress",
+              "conclusion": null,
+              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50725414268/job/156527003822",
+              "started_at": "2026-12-21T04:04:40Z",
+              "completed_at": null,
+              "steps_completed": 1,
+              "steps_total": 17,
+              "current_step": "Checkout"
+            }
+          },
+          "reports": {},
+          "created_at": "2026-12-21T04:04:59.336Z",
+          "sha": "660112c61d5259c362e98e2bd3d0d43c2108f9bd",
+          "branch": "claude/remove-kotlin-graphmemorytool",
+          "status": "in_progress",
+          "updated_at": "2026-12-21T04:04:59.336Z"
+        },
+        {
           "run_id": 50725334086,
           "jobs": {},
           "reports": {},
@@ -2848,54 +2870,6 @@
           "branch": "main",
           "status": "queued",
           "updated_at": "2026-12-21T02:45:31.253Z"
-        },
-        {
-          "run_id": 50716415267,
-          "jobs": {
-            "unit-tests": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "failure",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50716415267/job/156500105057",
-              "started_at": "2026-12-21T02:50:48Z",
-              "completed_at": "2026-12-21T02:57:33Z",
-              "steps_completed": 20,
-              "steps_total": 20,
-              "current_step": null
-            },
-            "build-and-release": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "skipped",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50716415267/job/156502803573",
-              "started_at": "2026-12-21T02:57:33Z",
-              "completed_at": "2026-12-21T02:57:33Z",
-              "steps_completed": 0,
-              "steps_total": 0,
-              "current_step": null
-            }
-          },
-          "reports": {
-            "unit-tests": {
-              "status": "failure",
-              "summary": "Kotlin parity-oracle tests (informational, not gating): failure",
-              "data": null,
-              "run_attempt": "1",
-              "reported_at": "2026-12-21T02:57:21.363Z"
-            }
-          },
-          "created_at": "2026-12-21T02:50:51.099Z",
-          "source_updated_at": "2026-12-21T02:57:33Z",
-          "run_number": 4908,
-          "run_attempt": 1,
-          "event": "pull_request",
-          "branch": "claude/ci-fix-android-unit-test-native",
-          "sha": "dd67f40953053e11a88d1e942e5f0a6e19ff98c9",
-          "status": "completed",
-          "conclusion": "failure",
-          "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50716415267",
-          "started_at": "2026-12-21T02:45:09Z",
-          "updated_at": "2026-12-21T02:57:33Z"
         }
       ]
     },

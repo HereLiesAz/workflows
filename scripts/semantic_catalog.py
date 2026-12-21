@@ -196,6 +196,8 @@ SEMANTIC_WORKFLOWS: Final[dict[str, dict[str, object]]] = {
             "e6dc8ef902c25e4c1b5dfcc338526e617afb9e104fb1cadbaac740ab7b259d3e",
             # HereLiesAz/Middleman:.github/workflows/android-github-release.yml
             "5a0dcbd891f28129e9994754ae5633768603aeabd45025b4670eb672416e4003",
+            # HereLiesAz/aive: docs/reviewed-sources/aive-android-github-release.yml (push to main + dispatch); purpose profile below.
+            "23c92d8b90061e14ffb79ea26ff42ae25eab3b1dca997eb3ebfef697ba8c0b7c",
         },
     },
     ".github/workflows/android-dependency-update.yml": {
@@ -320,6 +322,9 @@ SEMANTIC_WORKFLOWS: Final[dict[str, dict[str, object]]] = {
             # HereLiesAz/stencil-artist:.github/workflows/desktop-release.yml — Compose Desktop installers from :desktopApp
             # (Windows .msi, macOS .dmg arm64 + x86_64, Linux .deb); purpose profile below.
             "61865bceebcc36e8848a886b0b96ec068066d6627b31010288fc138c60cc1c9b",
+            # HereLiesAz/aive: docs/reviewed-sources/aive-desktop-release.yml — Compose Desktop .deb, .msi, .dmg from :desktopApp
+            # (push to main + dispatch); purpose profile below.
+            "e12acc093e330dd37d73652612659c0ad69ca1606a4714d0497c17d09e3d1c56",
         },
     },
     ".github/workflows/artifact-github-release.yml": {
@@ -485,6 +490,83 @@ ILLUMERA_STREMIO_AARS: Final[dict[str, object]] = {
         "for aar in lib-exoplayer-release.aar lib-decoder-av1-release.aar lib-decoder-ffmpeg-release.aar lib-decoder-iamf-release.aar lib-decoder-mpegh-release.aar; do test -s \"stremio-aars/$aar\" || { echo \"Missing Stremio playback artifact: $aar\" >&2; exit 1; }; cp \"stremio-aars/$aar\" \"playbackcore/libs/$aar\"; done"
     ),
 }
+
+# HereLiesAz/aive release: the sideloaded GitHub APK (android-github-release.yml) and the desktop installers
+# (multi-platform-app-release.yml) share one canonical version per push and one patch GitHub Release. These are the
+# aive-specific build and verification steps that used to sit in aive's multiplatform.yml; the build commands run
+# from aive's own checkout at the exact SHA. The verification text has no `gradlew` after its last `;` or `&&`
+# (android-github-release.yml appends -PversionCode arguments to a build command that ends in a Gradle call).
+_AIVE_LIB_ALIGNMENT = (
+    'check_alignment() { for align in $(readelf -lW "$1" | awk \'/LOAD/ {print $NF}\' | sort -u); do '
+    'if [ $((align)) -lt 16384 ]; then echo "::error::$1 has a LOAD segment aligned to $align; 16 KB (0x4000) required"; bad=1; fi; done; }'
+)
+_AIVE_NATIVE_PACKAGING = "\n".join([
+    "bad=0",
+    _AIVE_LIB_ALIGNMENT,
+    # Google Play's 16 KB page-size rule applies to every 64-bit library; the 32-bit ABI is only checked for existence.
+    "for abi in arm64-v8a armeabi-v7a x86_64; do for lib in androidApp/build/generated/bitcos/jniLibs/$abi/libaive_bitcos.so androidApp/build/generated/djl-tokenizer/jniLibs/$abi/libdjl_tokenizer.so; do",
+    '  test -f "$lib" || { echo "::error::Expected native runtime library was not found: $lib"; exit 1; }',
+    '  [ "$abi" = armeabi-v7a ] || check_alignment "$lib"',
+    "done; done",
+    "for abi in arm64-v8a x86_64; do lib=androidApp/build/generated/aive-ffi/jniLibs/$abi/libaive_ffi.so",
+    '  test -f "$lib" || { echo "::error::Expected native runtime library was not found: $lib"; exit 1; }',
+    '  check_alignment "$lib"',
+    "done",
+])
+_AIVE_GITHUB_APK_VERIFY = "\n".join([
+    _AIVE_NATIVE_PACKAGING,
+    'apk="$(compgen -G "androidApp/build/outputs/apk/github/release/*.apk" | head -1)"; test -n "$apk" || { echo "::error::No GitHub release APK was built"; exit 1; }',
+    'work="$(mktemp -d)"; unzip -q "$apk" "lib/*" -d "$work"',
+    "for abi in arm64-v8a x86_64; do",
+    '  test -f "$work/lib/$abi/liblitertlm_jni.so" || { echo "::error::liblitertlm_jni.so is missing from the APK for $abi"; bad=1; }',
+    "done",
+    'for so in $(find "$work/lib/arm64-v8a" "$work/lib/x86_64" -name "*.so" 2>/dev/null); do check_alignment "$so"; done',
+    'manifests="$(find androidApp/build/intermediates -type f -path "*githubRelease*" -name AndroidManifest.xml -print)"',
+    'test -n "$manifests" || { echo "::error::Could not find the merged GitHub manifest"; exit 1; }',
+    'printf "%s\\n" "$manifests" | xargs grep -Il InstalledGeminiAccessibilityService | grep -q . || { echo "::error::GitHub manifest is missing the installed-Gemini accessibility bridge"; bad=1; }',
+    # The app opens the release page in a browser; it never installs an APK itself.
+    'if printf "%s\\n" "$manifests" | xargs grep -IlE "REQUEST_INSTALL_PACKAGES|androidx\\.core\\.content\\.FileProvider" | grep -q .; then echo "::error::GitHub manifest declares the package-install permission or an update FileProvider"; bad=1; fi',
+    'test "$bad" -eq 0',
+])
+_AIVE_RUST = "rustup toolchain install stable --profile minimal && rustup default stable"
+_AIVE_REFRESH_GRADLE = (
+    'for attempt in 1 2 3; do ./gradlew --refresh-dependencies help && break; '
+    '[ "$attempt" -lt 3 ] || exit 1; sleep $((attempt * 20)); done'
+)
+# A stale or transient lookup must not decide a release by itself: the build resolves for itself and says what is missing.
+_AIVE_REFRESH_GRADLE_BEST_EFFORT = (
+    'for attempt in 1 2 3; do ./gradlew --refresh-dependencies help && break; sleep $((attempt * 20)); done'
+)
+_AIVE_ICONS = (
+    "./gradlew :desktopApp:generateDesktopBrandAssets\n"
+    "for icon in desktopApp/build/generated/brand/desktop/aive-icon-color.png desktopApp/build/generated/brand/desktop/aive-icon.ico desktopApp/build/generated/brand/desktop/aive-icon.icns; do\n"
+    '  test -f "$icon" || { echo "::error::Expected generated desktop brand asset was not found: $icon"; exit 1; }\n'
+    "done"
+)
+
+
+def _aive_desktop_build(task: str, extension: str, artifact: str, test_first: bool) -> str:
+    """One installer leg: refresh Gradle, brand assets, optional OS tests, package, verify, name the file."""
+    lines = [
+        "chmod +x gradlew",
+        _AIVE_REFRESH_GRADLE,
+        _AIVE_ICONS,
+    ]
+    if test_first:
+        # The Linux leg's tests are Android CI's; the other two systems run them here before packaging.
+        lines.append("./gradlew :shared:desktopTest :desktopApp:test")
+    lines += [
+        f'./gradlew -Papp.versionName="$RELEASE_VERSION" :desktopApp:{task} || {{ echo "=== Native packaging diagnostics ==="; '
+        'find desktopApp/build/compose/logs -type f -print -exec cat {} \\; 2>/dev/null; exit 1; }',
+        "test \"$(find desktopApp/build/generated/bitcos/desktop/bitcos -maxdepth 1 -type f | wc -l | tr -d ' ')\" -ge 1",
+        # LiteRT-LM's JVM jar carries its natives; it must be on the packaged runtime classpath.
+        './gradlew -q :desktopApp:dependencies --configuration runtimeClasspath > "$RUNNER_TEMP/desktop-deps.txt"',
+        "grep -q com.google.ai.edge.litertlm:litertlm-jvm \"$RUNNER_TEMP/desktop-deps.txt\"",
+        "mkdir -p dist",
+        f'cp desktopApp/build/compose/binaries/main/{extension}/*.{extension} "dist/{artifact}-$RELEASE_VERSION.{extension}"',
+    ]
+    return "\n".join(lines)
+
 
 PLAY_TRACKS: Final[list[dict[str, object]]] = [
     {"track": "internal", "status": "completed"},
@@ -1098,6 +1180,41 @@ PURPOSE_PROFILES: Final[dict[str, dict[str, object]]] = {
     },
     # HereLiesAz/sir-match-a-lot desktop (Compose Desktop module :desktopApp): .msi, .dmg (arm64 + x86_64), .deb.
     "954da55c4f56dca0fff3cd1e01e7ca2fc3105be9ae6891e72cf005d7af5987f0": {"serialize": True, "prepare_command": "v() { grep \"^$1=\" version.properties | cut -d= -f2 | tr -d '\\r '; }\nbase=\"$(v versionMajor).$(v versionMinor).$(v versionPatch)\"\nversion=\"$base.${TARGET_RUN_NUMBER:-$GITHUB_RUN_NUMBER}\"\necho \"version=$version\" >> \"$GITHUB_OUTPUT\"\necho \"tag=v$base\" >> \"$GITHUB_OUTPUT\"", "matrix": {"include": [{"os": "ubuntu-latest", "java_version": "21", "gradle": True, "artifact_name": "sirmatchalot-desktop-linux", "prepare": "sudo apt-get update && sudo apt-get install -y fakeroot", "build": "chmod +x gradlew && ./gradlew :desktopApp:packageDeb --no-daemon --stacktrace && mkdir -p dist && for f in desktopApp/build/compose/binaries/main/deb/*.deb; do cp \"$f\" \"dist/SirMatchALot-$RELEASE_VERSION-linux-amd64.deb\"; done", "artifact_path": "dist/*"}, {"os": "macos-latest", "java_version": "21", "gradle": True, "artifact_name": "sirmatchalot-desktop-macos-arm64", "build": "chmod +x gradlew && ./gradlew :desktopApp:packageDmg --no-daemon --stacktrace && mkdir -p dist && for f in desktopApp/build/compose/binaries/main/dmg/*.dmg; do cp \"$f\" \"dist/SirMatchALot-$RELEASE_VERSION-macos-arm64.dmg\"; done", "artifact_path": "dist/*"}, {"os": "macos-15-intel", "java_version": "21", "gradle": True, "artifact_name": "sirmatchalot-desktop-macos-x86_64", "build": "chmod +x gradlew && ./gradlew :desktopApp:packageDmg --no-daemon --stacktrace && mkdir -p dist && for f in desktopApp/build/compose/binaries/main/dmg/*.dmg; do cp \"$f\" \"dist/SirMatchALot-$RELEASE_VERSION-macos-x86_64.dmg\"; done", "artifact_path": "dist/*"}, {"os": "windows-latest", "java_version": "21", "gradle": True, "shell": "pwsh", "artifact_name": "sirmatchalot-desktop-windows", "prepare": "choco install wixtoolset --no-progress -y", "build": "./gradlew.bat :desktopApp:packageMsi --no-daemon --stacktrace; if ($LASTEXITCODE) { exit $LASTEXITCODE }; New-Item -ItemType Directory -Force dist | Out-Null; Get-ChildItem desktopApp/build/compose/binaries/main/msi/*.msi | ForEach-Object { Copy-Item $_.FullName \"dist/SirMatchALot-$env:RELEASE_VERSION-windows-x64.msi\" }", "artifact_path": "dist/*"}]}, "allow_partial": True, "release_when": "always", "tag_mode": "prepare-output", "force_tag": False, "prerelease": False, "release_name_prefix": "Sir Match-a-Lot", "title_template": "Sir Match-a-Lot $VERSION", "body_template": "Sir Match-a-Lot desktop installers built from commit $BUILD_SHA: Windows (.msi), macOS (.dmg for Apple silicon and Intel), Linux (.deb). The builds are unsigned: on macOS right-click the app and choose Open the first time; on Windows choose More info then Run anyway if SmartScreen asks."},
+    # HereLiesAz/aive Android GitHub Release (docs/reviewed-sources/aive-android-github-release.yml): the sideloaded
+    # :androidApp githubRelease APK, signed with aive's own verified keystore action (checked out at the SHA) from the `aive`
+    # environment's KEYSTORE_* / KEY_* secrets. The installed app finds its update by the name TheAive-<version>-android.apk.
+    "23c92d8b90061e14ffb79ea26ff42ae25eab3b1dca997eb3ebfef697ba8c0b7c": {
+        "signing": "project", "project_keystore_action": True, "signing_env_prefix": "AIVE",
+        "java_version": "21", "google_services": "none", "package_name": "com.hereliesaz.aive",
+        "pre_build_command": _AIVE_RUST + " && rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android"
+            + " && (cargo install --locked cargo-ndk || command -v cargo-ndk)\n" + _AIVE_REFRESH_GRADLE_BEST_EFFORT,
+        "build_command": './gradlew -Papp.versionCode="$ANDROID_VERSION_CODE" -Papp.versionName="$VERSION" --stacktrace :androidApp:assembleGithubRelease\n'
+            + _AIVE_GITHUB_APK_VERIFY,
+        "artifact_glob": "androidApp/build/outputs/apk/github/release/*.apk",
+        "mapping_file": "androidApp/build/outputs/mapping/githubRelease/mapping.txt",
+        "asset_name_mode": "template", "asset_name_template": "TheAive-${VERSION}-android.apk",
+        "app_name": "The Aive", "release_notes_mode": "changelog", "prerelease": True,
+    },
+    # HereLiesAz/aive Desktop Release (docs/reviewed-sources/aive-desktop-release.yml): .deb, .msi and .dmg from :desktopApp
+    # onto the same patch Release as the APK. The installers are named TheAive-<version>.<ext>, which the desktop update check
+    # reads. Every installer must build: a partial set never publishes.
+    "e12acc093e330dd37d73652612659c0ad69ca1606a4714d0497c17d09e3d1c56": {
+        "version_contract": True, "allow_partial": False, "release_when": "always", "tag_mode": "prepare-output",
+        "prepare_command": 'test -n "${VERSION:-}" || { echo "::error::canonical version missing" >&2; exit 1; }\nbase="$VERSION_MAJOR.$VERSION_MINOR.$VERSION_PATCH"\necho "version=$VERSION" >> "$GITHUB_OUTPUT"\necho "tag=$base" >> "$GITHUB_OUTPUT"',
+        "matrix": {"include": [
+            {"os": "ubuntu-latest", "java_version": "21", "gradle": True, "artifact_name": "aive-desktop-linux",
+             "prepare": _AIVE_RUST + " && sudo apt-get update && sudo apt-get install -y --no-install-recommends fakeroot",
+             "build": _aive_desktop_build("packageDeb", "deb", "TheAive", False), "artifact_path": "dist/*"},
+            {"os": "windows-latest", "java_version": "21", "gradle": True, "artifact_name": "aive-desktop-windows",
+             "prepare": _AIVE_RUST + " && choco install ffmpeg -y --no-progress",
+             "build": _aive_desktop_build("packageMsi", "msi", "TheAive", True), "artifact_path": "dist/*"},
+            {"os": "macos-latest", "java_version": "21", "gradle": True, "artifact_name": "aive-desktop-macos",
+             "prepare": _AIVE_RUST + " && brew install ffmpeg",
+             "build": _aive_desktop_build("packageDmg", "dmg", "TheAive", True), "artifact_path": "dist/*"},
+        ]},
+        "prerelease": True, "release_name_prefix": "The Aive",
+        "body_template": "Desktop installers (Linux .deb, Windows .msi, macOS .dmg) built from commit $BUILD_SHA.",
+    },
     # HereLiesAz/aive CI, moved from target CI to this repository by the owner. Hash-bound to the reviewed sources;
     # `central_ci` is what lets target_ci_reason() release them from the target-CI rule.
     # android-ci.yml (Android CI): the unit-test and release-lint jobs. Not carried over: the manual android-live-acceptance

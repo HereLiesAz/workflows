@@ -86,6 +86,15 @@ any tag is created or anything is uploaded, with a message naming the setting; a
 all already in the release with identical bytes still succeeds. Turn the setting off to group later
 builds, or publish them under a new patch version.
 
+### Release asset names
+
+`android-github-release.yml` names the APK from the profile's `asset_name_mode`: `normalized` (the default,
+`<app>-<version>-release.apk`), `app-v-version` (`<app>-v<version>.apk`), `preserve` (the build's own file name) or
+`template`. `template` takes `asset_name_template`, whose only placeholders are `${VERSION}` and `${APP_NAME}`; the
+result must be one `.apk` file name that contains the full version. A product whose installed app finds its own
+update by file name uses it (HereLiesAz/aive: `TheAive-${VERSION}-android.apk`). The desktop families name their files
+in the profile's own build commands.
+
 ## Legacy release migration
 
 Older repositories may already have one GitHub Release object per exact build. During a grouped publication, the centralized action can migrate

@@ -4,7 +4,7 @@
     "id": 1031039591,
     "full_name": "HereLiesAz/aive"
   },
-  "updated_at": "2026-12-21T02:44:51.416Z",
+  "updated_at": "2026-12-21T02:44:57.792Z",
   "workflows": {
     ".github/workflows/bitcos-engine.yml": {
       "name": "BITCOS Engine",
@@ -702,6 +702,28 @@
     ".github/workflows/multiplatform.yml": {
       "name": "Build and Deploy",
       "runs": [
+        {
+          "run_id": 50716294096,
+          "jobs": {
+            "Resolve four-part version": {
+              "run_attempt": 1,
+              "status": "completed",
+              "conclusion": "success",
+              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50716294096/job/156498121671",
+              "started_at": "2026-12-21T02:44:39Z",
+              "completed_at": "2026-12-21T02:44:49Z",
+              "steps_completed": 5,
+              "steps_total": 5,
+              "current_step": null
+            }
+          },
+          "reports": {},
+          "created_at": "2026-12-21T02:44:57.792Z",
+          "sha": "a7a33f11a2dbb5cf810d37222bde211f7573e32a",
+          "branch": "claude/ci-fix-windows-git-root",
+          "status": "in_progress",
+          "updated_at": "2026-12-21T02:44:57.792Z"
+        },
         {
           "run_id": 50716288258,
           "jobs": {
@@ -2081,23 +2103,6 @@
           "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50702376532",
           "started_at": "2026-12-21T00:40:18Z",
           "updated_at": "2026-12-21T00:40:45.447Z"
-        },
-        {
-          "run_id": 50702289563,
-          "jobs": {},
-          "reports": {},
-          "created_at": "2026-12-21T00:39:34.985Z",
-          "source_updated_at": "2026-12-21T00:39:33Z",
-          "run_number": 4232,
-          "run_attempt": 1,
-          "event": "pull_request",
-          "branch": "claude/cut-pr-run-load",
-          "sha": "c6a4220c23416af16f5de4f31a42c59791e2bbef",
-          "status": "completed",
-          "conclusion": "skipped",
-          "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50702289563",
-          "started_at": "2026-12-21T00:39:32Z",
-          "updated_at": "2026-12-21T00:39:33Z"
         }
       ]
     },

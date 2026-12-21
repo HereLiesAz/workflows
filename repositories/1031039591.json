@@ -4,7 +4,7 @@
     "id": 1031039591,
     "full_name": "HereLiesAz/aive"
   },
-  "updated_at": "2026-12-21T04:43:46.126Z",
+  "updated_at": "2026-12-21T04:43:49.450Z",
   "workflows": {
     ".github/workflows/bitcos-engine.yml": {
       "name": "BITCOS Engine",
@@ -702,6 +702,28 @@
     ".github/workflows/multiplatform.yml": {
       "name": "Build and Deploy",
       "runs": [
+        {
+          "run_id": 50730098929,
+          "jobs": {
+            "Resolve four-part version": {
+              "run_attempt": 1,
+              "status": "queued",
+              "conclusion": null,
+              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50730098929/job/156541784338",
+              "started_at": "2026-12-21T04:43:42Z",
+              "completed_at": null,
+              "steps_completed": 0,
+              "steps_total": 0,
+              "current_step": null
+            }
+          },
+          "reports": {},
+          "created_at": "2026-12-21T04:43:49.450Z",
+          "sha": "cee9ed32c3a4e36ee97a73147713d14e96142145",
+          "branch": "main",
+          "status": "queued",
+          "updated_at": "2026-12-21T04:43:49.450Z"
+        },
         {
           "run_id": 50730066147,
           "jobs": {
@@ -1462,87 +1484,6 @@
           "conclusion": "cancelled",
           "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50727871622",
           "started_at": "2026-12-21T04:24:42Z"
-        },
-        {
-          "run_id": 50727833820,
-          "jobs": {
-            "Claude connector tests (Node)": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "success",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50727833820/job/156534631738",
-              "started_at": "2026-12-21T04:34:49Z",
-              "completed_at": "2026-12-21T04:35:08Z",
-              "steps_completed": 7,
-              "steps_total": 7,
-              "current_step": null
-            },
-            "Resolve four-part version": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "success",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50727833820/job/156534631219",
-              "started_at": "2026-12-21T04:25:59Z",
-              "completed_at": "2026-12-21T04:26:09Z",
-              "steps_completed": 5,
-              "steps_total": 5,
-              "current_step": null
-            },
-            "Desktop installer (${{ matrix.platform }})": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "skipped",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50727833820/job/156535293250",
-              "started_at": "2026-12-21T04:26:10Z",
-              "completed_at": "2026-12-21T04:26:09Z",
-              "steps_completed": 0,
-              "steps_total": 0,
-              "current_step": null
-            },
-            "build": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "failure",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50727833820/job/156534631543",
-              "started_at": "2026-12-21T04:26:44Z",
-              "completed_at": "2026-12-21T04:34:46Z",
-              "steps_completed": 45,
-              "steps_total": 45,
-              "current_step": null
-            },
-            "deploy-pages": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "skipped",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50727833820/job/156538523942",
-              "started_at": "2026-12-21T04:34:47Z",
-              "completed_at": "2026-12-21T04:34:47Z",
-              "steps_completed": 0,
-              "steps_total": 0,
-              "current_step": null
-            }
-          },
-          "reports": {
-            "build": {
-              "status": "failure",
-              "summary": "Kotlin parity-oracle tests (informational, not gating): failure",
-              "data": null,
-              "run_attempt": "1",
-              "reported_at": "2026-12-21T04:34:42.631Z"
-            }
-          },
-          "created_at": "2026-12-21T04:24:23.890Z",
-          "source_updated_at": "2026-12-21T04:35:08Z",
-          "run_number": 4315,
-          "run_attempt": 1,
-          "event": "pull_request",
-          "branch": "claude/habit-ffi-1",
-          "sha": "3873708130d4ff0aa41f8e116bf9996749dddf0d",
-          "status": "completed",
-          "conclusion": "failure",
-          "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50727833820",
-          "started_at": "2026-12-21T04:24:23Z",
-          "updated_at": "2026-12-21T04:35:08Z"
         }
       ]
     },

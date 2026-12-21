@@ -9,7 +9,7 @@ on:
   pull_request:
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: false
 # Least privilege: read-only by default. Each job re-grants id-token: write because every job ends
 # with ci-report, which authenticates with the run's OIDC identity (see its action.yml).
 permissions:

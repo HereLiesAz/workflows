@@ -25,3 +25,10 @@ def test_generation_failure_falls_back_to_the_checked_in_map():
 
 def test_generator_is_present():
     assert (ROOT / "scripts" / "generate_event_consumers.py").is_file()
+
+
+if __name__ == "__main__":
+    for name, fn in sorted(globals().items()):
+        if name.startswith("test_") and callable(fn):
+            fn()
+    print("worker catalog build ok")

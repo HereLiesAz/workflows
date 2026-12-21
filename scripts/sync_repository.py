@@ -51,9 +51,9 @@ except ImportError:
 
 
 try:
-    from .workflow_outcomes import stage_readme, controller_readme_commits, optional_readme, README_PATH, LEGACY_README_PATH, AGENTS_PATH
+    from .workflow_outcomes import stage_readme, controller_readme_commits, optional_readme, README_PATH, LEGACY_README_PATH, AGENTS_PATH, agent_guidance_paths
 except ImportError:
-    from workflow_outcomes import stage_readme, controller_readme_commits, optional_readme, README_PATH, LEGACY_README_PATH, AGENTS_PATH
+    from workflow_outcomes import stage_readme, controller_readme_commits, optional_readme, README_PATH, LEGACY_README_PATH, AGENTS_PATH, agent_guidance_paths
 
 
 _base_compile_central = core.compile_central
@@ -1207,7 +1207,7 @@ def repair_workflow_readmes(gh, repository: str, worker_url: str, dry_run: bool 
     head = gh.json("GET", f"/repos/{repository}/git/ref/heads/{branch_ref}")["object"]["sha"]
     staged = {}
     stage_readme(gh, repository, head, manifest, staged, worker_url)
-    if not set(staged).issubset({README_PATH, LEGACY_README_PATH, AGENTS_PATH}):
+    if not set(staged).issubset({README_PATH, LEGACY_README_PATH, AGENTS_PATH, *agent_guidance_paths()}):
         raise RuntimeError("Documentation-only repair staged an unrelated path")
 
     # Compare root README blob identities in every known rollout commit, not

@@ -13,7 +13,7 @@ import urllib.parse
 import urllib.request
 import socket
 from datetime import datetime, timezone
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 from ruamel.yaml import YAML
@@ -292,6 +292,25 @@ CI_REPORT_ACTION = "HereLiesAz/workflows/.github/actions/ci-report"
 _SECRET_REFERENCE = re.compile(r"secrets\.([A-Za-z_][A-Za-z0-9_]*)")
 
 
+POLICY_PATH = Path(__file__).resolve().parents[1] / "policy" / "workflow-policy.json"
+CENTRAL_ONLY_MESSAGE = (
+    "{repository} is central-only (policy/workflow-policy.json central_only_repositories): its CI and "
+    "workflows run from HereLiesAz/workflows, so a target-side edit is not admitted. Submit the change "
+    "to HereLiesAz/workflows (a reviewed source hash and purpose profile), then sync."
+)
+
+
+def central_only_repository(repo_id: int | str | None, full_name: str | None = None) -> bool:
+    """True when the owner listed this repository (by id or name) in central_only_repositories."""
+    entries = json.loads(POLICY_PATH.read_text(encoding="utf-8")).get("central_only_repositories") or []
+    for entry in entries:
+        if repo_id is not None and str(entry.get("id")) == str(repo_id):
+            return True
+        if full_name and str(entry.get("repository", "")).casefold() == full_name.casefold():
+            return True
+    return False
+
+
 def _trigger_names(on_value: Any) -> set[str]:
     if isinstance(on_value, str):
         return {on_value}
@@ -300,7 +319,12 @@ def _trigger_names(on_value: Any) -> set[str]:
     return set()
 
 
-def target_ci_reason(doc: dict[str, Any], override: str | None, profile: dict[str, Any] | None = None) -> str | None:
+def target_ci_reason(
+    doc: dict[str, Any],
+    override: str | None,
+    profile: dict[str, Any] | None = None,
+    central_only: bool = False,
+) -> str | None:
     """Why a workflow is target-local CI, or None.
 
     CI runs in its own repository so central capacity can never block or delay it; the
@@ -313,6 +337,10 @@ def target_ci_reason(doc: dict[str, Any], override: str | None, profile: dict[st
         # An owner-approved exception, bound by reviewed source hash and purpose profile: this CI
         # runs in HereLiesAz/workflows (ci-validation.yml, kind "ci-matrix"), not in the target.
         # The source may still call ci-report; that is why this check comes first.
+        return None
+    if central_only:
+        # A central-only repository (policy `central_only_repositories`) has no target-side CI
+        # exception: calling ci-report or being bound to ci-validation does not make a workflow local.
         return None
     # Only a step's `uses:` declares the action; a mention elsewhere (env, run text) does not.
     jobs = doc.get("jobs") or {}
@@ -1195,7 +1223,16 @@ def sync_repository(gh: GitHub, full_name: str, worker_url: str, dry_run: bool =
             continue
 
         override = reviewed_override_for_source(source_hash) or CATALOG_PATH_OVERRIDES.get(path)
-        ci_reason = target_ci_reason(parsed, override, purpose_profile_for_source(source_hash))
+        profile = purpose_profile_for_source(source_hash)
+        central_only = central_only_repository(repo_id, repo["full_name"])
+        if central_only and not override and target_ci_reason(parsed, None, profile):
+            # Would have been target CI (ci-report) in any other repository, and its source is not a
+            # reviewed one: refuse to register it and keep the target file as it is.
+            blockers = [CENTRAL_ONLY_MESSAGE.format(repository=repo["full_name"])]
+            workflows_manifest[path] = {"status": "blocked", "name": workflow_name, "source_sha256": source_hash, "blockers": blockers, "registry_source": registry_source, "updated_at": now_iso()}
+            results.append({"path": path, "status": "blocked", "blockers": blockers})
+            continue
+        ci_reason = target_ci_reason(parsed, override, profile, central_only)
         if ci_reason:
             workflows_manifest[path] = {
                 "status": "local",

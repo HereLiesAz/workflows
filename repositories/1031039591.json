@@ -4,7 +4,7 @@
     "id": 1031039591,
     "full_name": "HereLiesAz/aive"
   },
-  "updated_at": "2026-12-21T05:58:34.281Z",
+  "updated_at": "2026-12-21T05:58:39.854Z",
   "workflows": {
     ".github/workflows/bitcos-engine.yml": {
       "name": "BITCOS Engine",
@@ -702,6 +702,28 @@
     ".github/workflows/multiplatform.yml": {
       "name": "Build and Deploy",
       "runs": [
+        {
+          "run_id": 50739267979,
+          "jobs": {
+            "Resolve four-part version": {
+              "run_attempt": 1,
+              "status": "queued",
+              "conclusion": null,
+              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50739267979/job/156570477761",
+              "started_at": "2026-12-21T05:58:39Z",
+              "completed_at": null,
+              "steps_completed": 0,
+              "steps_total": 0,
+              "current_step": null
+            }
+          },
+          "reports": {},
+          "created_at": "2026-12-21T05:58:39.854Z",
+          "sha": "b49ad689646ecce08cbfcafdc7779bd4b7258df2",
+          "branch": "main",
+          "status": "queued",
+          "updated_at": "2026-12-21T05:58:39.854Z"
+        },
         {
           "run_id": 50739058239,
           "jobs": {
@@ -1587,98 +1609,6 @@
           "conclusion": "failure",
           "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50733148630",
           "started_at": "2026-12-21T05:10:12Z"
-        },
-        {
-          "run_id": 50733143419,
-          "jobs": {
-            "Resolve four-part version": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "success",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50733143419/job/156551446897",
-              "started_at": "2026-12-21T05:11:53Z",
-              "completed_at": "2026-12-21T05:12:04Z",
-              "steps_completed": 5,
-              "steps_total": 5,
-              "current_step": null
-            },
-            "Claude connector tests (Node)": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "success",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50733143419/job/156551446564",
-              "started_at": "2026-12-21T05:11:16Z",
-              "completed_at": "2026-12-21T05:11:37Z",
-              "steps_completed": 7,
-              "steps_total": 7,
-              "current_step": null
-            },
-            "build": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "failure",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50733143419/job/156551446800",
-              "started_at": "2026-12-21T05:11:44Z",
-              "completed_at": "2026-12-21T05:20:33Z",
-              "steps_completed": 45,
-              "steps_total": 45,
-              "current_step": null
-            },
-            "Desktop installer (${{ matrix.platform }})": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "skipped",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50733143419/job/156552194063",
-              "started_at": "2026-12-21T05:12:05Z",
-              "completed_at": "2026-12-21T05:12:04Z",
-              "steps_completed": 0,
-              "steps_total": 0,
-              "current_step": null
-            },
-            "deploy-pages": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "skipped",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50733143419/job/156555589656",
-              "started_at": "2026-12-21T05:20:34Z",
-              "completed_at": "2026-12-21T05:20:33Z",
-              "steps_completed": 0,
-              "steps_total": 0,
-              "current_step": null
-            },
-            "Publish patch-grouped release": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "skipped",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50733143419/job/156555589585",
-              "started_at": "2026-12-21T05:20:33Z",
-              "completed_at": "2026-12-21T05:20:33Z",
-              "steps_completed": 0,
-              "steps_total": 0,
-              "current_step": null
-            }
-          },
-          "reports": {
-            "build": {
-              "status": "failure",
-              "summary": "Kotlin parity-oracle tests (informational, not gating): failure",
-              "data": null,
-              "run_attempt": "1",
-              "reported_at": "2026-12-21T05:20:30.426Z"
-            }
-          },
-          "created_at": "2026-12-21T05:10:11.682Z",
-          "sha": "53c9f3d268df533b08bf3f6b4b2ef94d7fd78f0d",
-          "branch": "claude/fix-slotted-kdoc",
-          "status": "completed",
-          "updated_at": "2026-12-21T05:20:43.405Z",
-          "source_updated_at": "2026-12-21T05:20:34Z",
-          "run_number": 4363,
-          "run_attempt": 1,
-          "event": "pull_request",
-          "conclusion": "failure",
-          "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50733143419",
-          "started_at": "2026-12-21T05:10:10Z"
         }
       ]
     },

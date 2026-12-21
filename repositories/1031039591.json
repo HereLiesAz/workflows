@@ -4,7 +4,7 @@
     "id": 1031039591,
     "full_name": "HereLiesAz/aive"
   },
-  "updated_at": "2026-12-21T03:17:29.234Z",
+  "updated_at": "2026-12-21T03:20:59.955Z",
   "workflows": {
     ".github/workflows/bitcos-engine.yml": {
       "name": "BITCOS Engine",
@@ -1977,6 +1977,23 @@
       "name": "Android CI",
       "runs": [
         {
+          "run_id": 50720535910,
+          "jobs": {},
+          "reports": {},
+          "created_at": "2026-12-21T03:20:59.955Z",
+          "source_updated_at": "2026-12-21T03:20:59Z",
+          "run_number": 4917,
+          "run_attempt": 1,
+          "event": "pull_request",
+          "branch": "claude/rust-ci-clippy",
+          "sha": "bc9bc5ce78371dc2cc12a8857d09880e2b837132",
+          "status": "queued",
+          "conclusion": null,
+          "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50720535910",
+          "started_at": "2026-12-21T03:20:59Z",
+          "updated_at": "2026-12-21T03:20:59Z"
+        },
+        {
           "run_id": 50719322728,
           "jobs": {
             "android-live-acceptance": {
@@ -2972,65 +2989,6 @@
           "conclusion": "failure",
           "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50707033105",
           "started_at": "2026-12-21T01:22:23Z"
-        },
-        {
-          "run_id": 50706934124,
-          "jobs": {
-            "unit-tests": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "failure",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50706934124/job/156468453908",
-              "started_at": "2026-12-21T01:21:47Z",
-              "completed_at": "2026-12-21T01:29:51Z",
-              "steps_completed": 19,
-              "steps_total": 19,
-              "current_step": null
-            },
-            "android-live-acceptance": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "skipped",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50706934124/job/156468455288",
-              "started_at": "2026-12-21T01:21:29Z",
-              "completed_at": "2026-12-21T01:21:29Z",
-              "steps_completed": 0,
-              "steps_total": 0,
-              "current_step": null
-            },
-            "build-and-release": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "skipped",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50706934124/job/156471409630",
-              "started_at": "2026-12-21T01:29:52Z",
-              "completed_at": "2026-12-21T01:29:51Z",
-              "steps_completed": 0,
-              "steps_total": 0,
-              "current_step": null
-            }
-          },
-          "reports": {
-            "unit-tests": {
-              "status": "failure",
-              "summary": "Kotlin parity-oracle tests (informational, not gating): failure",
-              "data": null,
-              "run_attempt": "1",
-              "reported_at": "2026-12-21T01:29:46.807Z"
-            }
-          },
-          "created_at": "2026-12-21T01:21:29.893Z",
-          "source_updated_at": "2026-12-21T01:29:52Z",
-          "run_number": 4896,
-          "run_attempt": 1,
-          "event": "pull_request",
-          "branch": "claude/rust-ci-fmt-android",
-          "sha": "c0169f6aadc9037ac0331d6c78039aeb22450177",
-          "status": "completed",
-          "conclusion": "failure",
-          "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50706934124",
-          "started_at": "2026-12-21T01:21:28Z",
-          "updated_at": "2026-12-21T01:29:57.688Z"
         }
       ]
     },

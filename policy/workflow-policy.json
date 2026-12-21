@@ -5,6 +5,13 @@
     "new_target_workflows": "central-submission-required",
     "new_central_workflows": "generalized-required"
   },
+  "central_only_repositories": [
+    {
+      "id": 1031039591,
+      "repository": "HereLiesAz/aive",
+      "reason": "Owner decision: aive's CI and workflows run from HereLiesAz/workflows only; calling ci-report never makes a target-side workflow local."
+    }
+  ],
   "grandfathered_workflows": [
     ".github/workflows/aive-bitcos-engine.yml",
     ".github/workflows/aive-distributed-compute.yml",

@@ -830,10 +830,29 @@ REPOSITORY_REVIEWED_WORKFLOW_BLOBS = {
     },
 }
 
+def _reject_edited_registered_ci(gh, repository: str, path: str, entry, unsubmitted: list[str]) -> None:
+    """Central-only repositories: a registered workflow that now calls ci-report from an unreviewed source."""
+    if not isinstance(entry, dict):
+        return
+    try:
+        text, _ = gh.get_file(repository, path)
+    except core.ApiError:
+        return
+    if text.startswith(core.PROXY_MARKER):
+        return
+    digest = core.sha256_text(text)
+    if digest == entry.get("source_sha256") or core.reviewed_override_for_source(digest):
+        return
+    parsed = core.load_yaml(text)
+    if isinstance(parsed, dict) and core.target_ci_reason(parsed, None):
+        unsubmitted.append(path)
+
+
 def _enforce_new_workflow_submission_policy(
     gh,
     repository: str,
     manifest: dict,
+    repository_id: int | None = None,
 ) -> None:
     """Block brand-new target-repository workflow implementations.
 
@@ -853,12 +872,15 @@ def _enforce_new_workflow_submission_policy(
     if not isinstance(listing, list):
         raise RuntimeError(f"{repository}:.github/workflows is not a directory")
 
+    central_only = core.central_only_repository(repository_id, repository)
     unsubmitted: list[str] = []
     for item in listing:
         path = str(item.get("path") or "")
         if item.get("type") != "file" or not path.endswith((".yml", ".yaml")):
             continue
         if path in registered:
+            if central_only:
+                _reject_edited_registered_ci(gh, repository, path, registered[path], unsubmitted)
             continue
 
         reviewed_blobs = REPOSITORY_REVIEWED_WORKFLOW_BLOBS.get(repository.casefold(), {})
@@ -891,7 +913,7 @@ def _enforce_new_workflow_submission_policy(
         # CI runs in its own repository and is never blocked by central policy; declaring it
         # with the ci-report action is enough (it is registered local, ci: true).
         parsed = core.load_yaml(source_text)
-        if isinstance(parsed, dict) and core.target_ci_reason(parsed, None):
+        if isinstance(parsed, dict) and core.target_ci_reason(parsed, None, None, central_only):
             continue
 
         unsubmitted.append(path)
@@ -904,6 +926,7 @@ def _enforce_new_workflow_submission_policy(
             "Submit the capability to HereLiesAz/workflows, generalize it for reuse by "
             "any repository, reuse an existing secret when possible, and explicitly "
             "declare the name and purpose of any genuinely new required secret."
+            + (f"\n{core.CENTRAL_ONLY_MESSAGE.format(repository=repository)}" if central_only else "")
         )
 
 
@@ -1241,7 +1264,7 @@ def sync_repository(gh, repository: str, worker_url: str, dry_run: bool):
         raise RuntimeError("SearchA2A (repository 1452456930) manages its own Actions")
     default_branch = str(repo_info["default_branch"])
     before_manifest = copy.deepcopy(core.load_manifest(gh, repository_id))
-    _enforce_new_workflow_submission_policy(gh, repository, before_manifest)
+    _enforce_new_workflow_submission_policy(gh, repository, before_manifest, repository_id)
 
     # Stage target-repository writes in memory. The legacy synchronizer uses the
     # Contents API per file, which turns one synchronization into many pushes and

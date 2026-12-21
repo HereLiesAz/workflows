@@ -11,6 +11,13 @@
       { "name": "WORKFLOW_PROGRESS", "class_name": "WorkflowProgressStream" }
     ]
   },
+  // Every deploy, including Workers Builds from git, compiles the direct-dispatch catalog
+  // (routing filters and validated contracts with blob guards) into the Worker. Without it the
+  // Worker falls back to dispatching gateway.yml, which bypasses the capacity gate and the
+  // secondary executor. If generation fails the deploy proceeds with the checked-in map.
+  "build": {
+    "command": "(python3 -m pip install --quiet --disable-pip-version-check 'ruamel.yaml==0.18.15' && python3 scripts/generate_event_consumers.py --routing --direct) || echo 'Catalog generation failed; deploying the checked-in event map'"
+  },
   "migrations": [
     { "tag": "gateway-queue-v1", "new_sqlite_classes": ["RepositoryGatewayQueue"] },
     { "tag": "workflow-progress-v1", "new_sqlite_classes": ["WorkflowProgressInbox", "WorkflowProgressStream"] }

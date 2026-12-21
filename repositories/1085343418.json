@@ -4,11 +4,33 @@
     "id": 1085343418,
     "full_name": "HereLiesAz/IDEaz"
   },
-  "updated_at": "2026-12-21T23:45:36.465Z",
+  "updated_at": "2026-12-21T23:47:14.730Z",
   "workflows": {
     ".github/workflows/pr-ci.yml": {
       "name": "PR CI",
       "runs": [
+        {
+          "run_id": 50928056991,
+          "jobs": {
+            "build": {
+              "run_attempt": 1,
+              "status": "in_progress",
+              "conclusion": null,
+              "html_url": "https://github.com/HereLiesAz/IDEaz/actions/runs/50928056991/job/157213102941",
+              "started_at": "2026-12-21T23:47:12Z",
+              "completed_at": null,
+              "steps_completed": 0,
+              "steps_total": 0,
+              "current_step": null
+            }
+          },
+          "reports": {},
+          "created_at": "2026-12-21T23:47:14.730Z",
+          "sha": "1ad0312707c0ffbce9ceec10f8c647041555a165",
+          "branch": "dependabot/gradle/org.eclipse.jgit-org.eclipse.jgit-8.0.0.202612020050-r",
+          "status": "in_progress",
+          "updated_at": "2026-12-21T23:47:14.730Z"
+        },
         {
           "run_id": 50927973505,
           "jobs": {},
@@ -639,41 +661,6 @@
           "conclusion": "failure",
           "html_url": "https://github.com/HereLiesAz/IDEaz/actions/runs/47028317628",
           "started_at": "2026-12-03T03:31:33Z"
-        },
-        {
-          "run_id": 47026389441,
-          "jobs": {
-            "build": {
-              "status": "completed",
-              "conclusion": "success",
-              "html_url": "https://github.com/HereLiesAz/IDEaz/actions/runs/47026389441/job/143980233108",
-              "started_at": "2026-12-03T03:16:40Z",
-              "completed_at": "2026-12-03T03:21:38Z",
-              "steps_completed": 10,
-              "steps_total": 10,
-              "current_step": null
-            }
-          },
-          "reports": {
-            "build": {
-              "status": "success",
-              "summary": ":app:testDebugUnitTest :app:assembleDebug success",
-              "data": null,
-              "run_attempt": "1",
-              "reported_at": "2026-12-03T03:21:35.632Z"
-            }
-          },
-          "created_at": "2026-12-03T03:16:39.490Z",
-          "sha": "a399ad0e27a5364c3aa2240cdebf962680e026c0",
-          "branch": "claude/aznavrail-removal-cleanup-0mhb4a",
-          "status": "completed",
-          "updated_at": "2026-12-03T03:21:39Z",
-          "run_number": 156,
-          "run_attempt": 1,
-          "event": "pull_request",
-          "conclusion": "success",
-          "html_url": "https://github.com/HereLiesAz/IDEaz/actions/runs/47026389441",
-          "started_at": "2026-12-03T03:16:38Z"
         }
       ]
     }

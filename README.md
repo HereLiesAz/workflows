@@ -104,6 +104,8 @@ target CI run (runs in the target repository)
 
 **Owner-approved exception: central CI.** The owner can move one repository's CI here. It is never implicit: a reviewed source (by Git blob hash, in `SEMANTIC_WORKFLOWS`) is bound to `ci-validation.yml` with a purpose profile of `"kind": "ci-matrix"` and `"central_ci": true` in `scripts/semantic_catalog.py`. The next sync then registers it as an ordinary active workflow (no `ci: true`), replaces the target's file with a tracker that keeps the original triggers, and the Worker dispatches `ci-validation.yml` here, which checks the target out at the exact SHA and reports the commit status and Check Run. Each profile leg is one of the original jobs; see the header of the `plan_ci_matrix` job for the leg fields. `HereLiesAz/aive` (`android-ci.yml`, `rust.yml`) is the first. The trade-off is explicit: that CI now shares central runner capacity, runs on the primary executor only (`ci-validation` is a controller workflow the secondary never runs), and is subject to the Worker's duplicate-run cancellation.
 
+**Central-only repositories.** The owner can list a repository in `policy/workflow-policy.json#central_only_repositories` (by id and name). There the target-CI rule above is off: a `ci-report` call no longer registers a workflow `local`/`ci: true`; an unreviewed new or edited workflow is rejected with an instruction to submit it to `HereLiesAz/workflows`. `HereLiesAz/aive` is listed. See [Admission rules](docs/WORKFLOW_POLICY.md#admission-rules).
+
 Optional explicit report, as the last step of a CI job:
 
 ~~~yaml

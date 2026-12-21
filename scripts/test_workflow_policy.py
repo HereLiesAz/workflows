@@ -344,6 +344,22 @@ def main() -> int:
                 f"policy/workflow-policy.json: secret {name!r} must have an explicit purpose"
             )
 
+    central_only = policy.get("central_only_repositories") or []
+    if not isinstance(central_only, list):
+        errors.append("policy/workflow-policy.json: central_only_repositories must be a list")
+        central_only = []
+    for entry in central_only:
+        if (
+            not isinstance(entry, dict)
+            or not isinstance(entry.get("id"), int)
+            or not re.fullmatch(r"HereLiesAz/[A-Za-z0-9_.-]+", str(entry.get("repository") or ""))
+            or not str(entry.get("reason") or "").strip()
+        ):
+            errors.append(
+                "policy/workflow-policy.json: each central_only_repositories entry needs an integer "
+                f"id, a HereLiesAz/<name> repository and a reason: {entry!r}"
+            )
+
     current = {
         path.relative_to(ROOT).as_posix()
         for path in WORKFLOW_DIR.glob("*.y*ml")

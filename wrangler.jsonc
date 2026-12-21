@@ -26,9 +26,10 @@
   "vars": {
     "SECONDARY_EXECUTOR_ENABLED": "true",
     // Capacity gate: hold a bound dispatch in the Worker until a pool has a free slot (running +
-    // pending < slots), instead of queueing it at GitHub. Slots are each account's concurrent-job limit.
+    // pending < slots), instead of queueing it at GitHub. The free-tier limit is 20 concurrent jobs per account,
+    // shared by every repo in it, so the primary counts only 10 to leave room for the account's other repos.
     "CAPACITY_GATE_ENABLED": "true",
-    "EXECUTOR_SLOTS_PRIMARY": "20",
+    "EXECUTOR_SLOTS_PRIMARY": "10",
     "EXECUTOR_SLOTS_SECONDARY": "20"
   },
   "secrets": {

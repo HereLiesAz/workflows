@@ -2,7 +2,7 @@ name: Merged Build & Release
 
 on:
   push:
-    branches: ["main"]
+    branches: [ "**" ]
   pull_request:
     branches: [ "main" ]
   workflow_dispatch:
@@ -11,7 +11,7 @@ on:
 # main, which may be mid-release.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: false
 
 jobs:
   build-and-release:

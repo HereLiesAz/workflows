@@ -33,3 +33,10 @@ def test_direction_reverses():
 def test_controller_list_is_read_from_the_worker():
     names = controller_only()
     assert ".github/workflows/gateway.yml" in names and ".github/workflows/version-contract-sync.yml" in names
+
+
+if __name__ == "__main__":
+    for name, fn in sorted(globals().items()):
+        if name.startswith("test_") and callable(fn):
+            fn()
+    print("executor balance ok")

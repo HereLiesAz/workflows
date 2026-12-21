@@ -91,6 +91,12 @@ jobs:
       - name: Test bounded acquisition runner
         run: python scripts/test_run_acquisition.py
 
+      - name: Test executor balance report
+        run: python scripts/test_executor_balance.py
+
+      - name: Test Worker catalog build step
+        run: python scripts/test_worker_catalog_build.py
+
       - name: Classify workflows by purpose
         if: ${{ always() }}
         run: python scripts/report_workflow_purposes.py

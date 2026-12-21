@@ -8,7 +8,7 @@ name: Merged Build & Release
 
 on:
   push:
-    branches: ["main"]
+    branches: [ "**" ]
   pull_request:
     branches: [ "main" ]
   workflow_dispatch:
@@ -16,7 +16,7 @@ on:
 # ⚡ Build on every commit; a newer run cancels an older incomplete one.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: false
 
 permissions:
   contents: read

@@ -18,7 +18,7 @@ concurrency:
   group: build-${{ github.ref }}
   # The central Worker cancels superseded runs (HereLiesAz/workflows README, "Duplicate run
   # cancellation"); the central sync rewrites this to false for registered workflows.
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: false
 
 jobs:
   build:

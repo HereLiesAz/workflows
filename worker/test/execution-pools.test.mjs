@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {chooseExecutor,secondaryEligible,eligibleWorkflow,CONTROLLER_ONLY,verifyExecutor,PRIMARY_POOL,SECONDARY_POOL,archiveDirectory,runKey,bindingMatchesPool,verifiedSecondary} from "../src/execution-pools.js";
+import {placeAction,HOLD,chooseExecutor,secondaryEligible,eligibleWorkflow,CONTROLLER_ONLY,verifyExecutor,PRIMARY_POOL,SECONDARY_POOL,archiveDirectory,runKey,bindingMatchesPool,verifiedSecondary} from "../src/execution-pools.js";
 const fork={id:1504479950,full_name:"Azcamehere/workflows-overflow",owner:{id:178749432,login:"Azcamehere"},private:false,default_branch:"main"};
 const sha="a".repeat(40), workflowBlob="c".repeat(40), url="https://workflows.hereliesaz.workers.dev/executor-webhook";
 const action={endpoint:"/repos/HereLiesAz/workflows/actions/workflows/codeql-scan.yml/dispatches",
@@ -99,4 +99,48 @@ test("run binding, archive and dedup keys are qualified across accounts; legacy 
   assert.equal(bindingMatchesPool({},PRIMARY_POOL.repository),true);
   assert.equal(bindingMatchesPool({},SECONDARY_POOL.repository),false);
   assert.equal(verifiedSecondary({...fork,id:9}),false);
+});
+
+// ---- capacity gate (placeAction): hold in the Worker unless a pool can start the run now
+function load({primary=[0,0],secondary=[0,0],...rest}={}){
+  const calls=[],inner=api(rest);
+  const f=async path=>{
+    const m=/\/repos\/(.+?)\/actions\/runs\?status=(\w+)/.exec(path);
+    if(m){calls.push(path);const [running,pending]=m[1].startsWith("Azcamehere")?secondary:primary;
+      return {total_count:m[2]==="in_progress"?running:m[2]==="queued"?pending:0};}
+    return inner(path);
+  };
+  f.calls=calls;return f;
+}
+const gate={enabled:true,webhookUrl:url,slots:{primary:20,secondary:20},now:()=>0};
+test("gate: nothing pending and a free slot stays on the primary and never inspects the fork",async()=>{
+  const f=load({primary:[5,0]});
+  const placed=await placeAction(action,f,gate);
+  assert.equal(placed.binding.execution_repository,undefined);
+  assert.ok(f.calls.every(p=>p.includes("HereLiesAz")));
+});
+test("gate: a primary backlog with an idle fork moves the run to the fork",async()=>{
+  const placed=await placeAction(action,load({primary:[20,30],secondary:[0,0]}),gate);
+  assert.equal(placed.binding.execution_repository,"Azcamehere/workflows-overflow");
+});
+test("gate: pending ahead of a free slot only moves when the fork is lighter",async()=>{
+  assert.equal((await placeAction(action,load({primary:[5,5],secondary:[0,0]}),gate)).binding.execution_repository,"Azcamehere/workflows-overflow");
+  assert.equal((await placeAction(action,load({primary:[5,5],secondary:[12,0]}),gate)).binding.execution_repository,undefined);
+});
+test("gate: both pools full holds; a full fork does not help so the primary keeps a free slot",async()=>{
+  assert.equal(await placeAction(action,load({primary:[20,5],secondary:[20,0]}),gate),HOLD);
+  assert.equal((await placeAction(action,load({primary:[5,5],secondary:[20,0]}),gate)).binding.execution_repository,undefined);
+});
+test("gate: disabled secondary or unverified fork holds only when the primary is full",async()=>{
+  assert.equal(await placeAction(action,load({primary:[20,5]}),{...gate,enabled:false}),HOLD);
+  assert.equal((await placeAction(action,load({primary:[5,5]}),{...gate,enabled:false})).binding.execution_repository,undefined);
+  assert.equal(await placeAction(action,load({primary:[20,5],blob:"b".repeat(40)}),gate),HOLD);
+});
+test("gate: controller, fallback and unbound dispatches pass through; errors fail open",async()=>{
+  const passthrough=async()=>assert.fail("must not inspect load");
+  const unbound={...action,binding:null};
+  assert.equal(await placeAction(unbound,passthrough,gate),unbound);
+  const fallback={...action,fallback:true};
+  assert.equal(await placeAction(fallback,passthrough,gate),fallback);
+  assert.equal(await placeAction(action,async()=>{throw Error("down");},gate),action);
 });

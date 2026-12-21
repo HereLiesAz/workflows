@@ -7,14 +7,19 @@ const DEBOUNCE_MS = 1000;
 const RETRY_MS = 60000;
 const REPLAY_MS = 86400000;
 const FAILED_MS = 7 * REPLAY_MS;
+const HOLD = Symbol.for("workflows.hold");
+const HOLD_RETRY_MS = 30000;
+const MAX_HOLD_MS = 600000;
 const ID = /^[1-9][0-9]{0,19}$/;
 
 export class GatewayQueue {
-  constructor(storage, { plan, validate = async () => true, select = async action => action, dispatch, bind, pollRun, now = Date.now }) {
+  constructor(storage, { plan, validate = async () => true, select = async action => action, place = null, onHold = null, dispatch, bind, pollRun, now = Date.now }) {
     this.storage = storage;
     this.plan = plan;
     this.validate = validate;
     this.select = select;
+    this.place = place;
+    this.onHold = onHold;
     this.dispatch = dispatch;
     this.bind = bind;
     this.pollRun = pollRun;
@@ -76,6 +81,17 @@ export class GatewayQueue {
       await this.storage.delete(index);
     }
     return expiries.size >= 100 ? this.now() + RETRY_MS : null;
+  }
+
+  /** A pool finished a run: let a held dispatch re-check capacity now instead of at its retry. */
+  wake() {
+    return this.ingress(async () => {
+      const active = await this.storage.get("active");
+      if (!active?.heldSince) return false;
+      await this.storage.put("active", { ...active, retryAt: 0 });
+      await this.storage.setAlarm(this.now());
+      return true;
+    });
   }
 
   alarm() {
@@ -165,10 +181,15 @@ export class GatewayQueue {
           await this.archive(key, { action, reason: "unknown-dispatch-result" });
           console.error("Direct dispatch result ambiguous; retained for recovery", key);
         } else {
-          let valid;
+          let valid, held = false;
           try {
-            action = await this.select(action);
-            valid = await this.validate(action);
+            // A held dispatch is released only when a pool has a free slot, or after MAX_HOLD_MS
+            // regardless, so a miscounted queue can delay work but never strand it.
+            const heldTooLong = active.heldSince && this.now() - active.heldSince >= MAX_HOLD_MS;
+            const placed = this.place && !heldTooLong ? await this.place(action) : null;
+            if (placed === HOLD) held = true;
+            else action = placed || await this.select(action);
+            if (!held) valid = await this.validate(action);
           }
           catch (error) {
             if (error.rateLimited || (active.validationRetries || 0) < 4) {
@@ -178,6 +199,13 @@ export class GatewayQueue {
               return;
             }
             valid = false;
+          }
+          if (held) {
+            const retryAt = this.now() + HOLD_RETRY_MS;
+            await this.storage.put("active", { ...active, heldSince: active.heldSince || this.now(), retryAt });
+            await this.storage.setAlarm(retryAt);
+            try { await this.onHold?.(); } catch (error) { console.error("Capacity waiter registration unavailable", String(error?.message || error)); }
+            return;
           }
           if (!valid) {
           // A partial fanout cannot be replayed through the gateway without risking
@@ -225,7 +253,7 @@ export class GatewayQueue {
         }
           }
         // Advance before removing the intent. A restart never replays a completed POST.
-        active = { ...active, next: active.next + 1, started: false, retries: 0, waitRunId: null, validationRetries: 0, retryAt: 0 };
+        active = { ...active, next: active.next + 1, started: false, retries: 0, waitRunId: null, validationRetries: 0, retryAt: 0, heldSince: 0 };
         await this.storage.put("active", active);
         await this.storage.delete(key);
       }

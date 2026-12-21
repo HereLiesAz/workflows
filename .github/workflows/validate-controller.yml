@@ -79,6 +79,12 @@ jobs:
       - name: Test workflow hygiene audit
         run: python scripts/test_audit_workflow_hygiene.py
 
+      - name: Enforce one local CI per repository
+        run: python scripts/check_single_local_ci.py
+
+      - name: Test single local CI check
+        run: python scripts/test_check_single_local_ci.py
+
       - name: Test workflow effects and output similarity
         run: python scripts/test_workflow_effects.py
 

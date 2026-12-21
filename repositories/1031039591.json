@@ -4,7 +4,7 @@
     "id": 1031039591,
     "full_name": "HereLiesAz/aive"
   },
-  "updated_at": "2026-12-21T04:10:02.845Z",
+  "updated_at": "2026-12-21T04:10:06.318Z",
   "workflows": {
     ".github/workflows/bitcos-engine.yml": {
       "name": "BITCOS Engine",
@@ -1387,6 +1387,28 @@
       "name": "Android CI",
       "runs": [
         {
+          "run_id": 50726083836,
+          "jobs": {
+            "unit-tests": {
+              "run_attempt": 1,
+              "status": "queued",
+              "conclusion": null,
+              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50726083836/job/156529134122",
+              "started_at": "2026-12-21T04:09:59Z",
+              "completed_at": null,
+              "steps_completed": 0,
+              "steps_total": 0,
+              "current_step": null
+            }
+          },
+          "reports": {},
+          "created_at": "2026-12-21T04:10:06.318Z",
+          "sha": "9bd2274a08b459ad12eb8be961463d23269a48c9",
+          "branch": "claude/remove-kotlin-sqlstore",
+          "status": "queued",
+          "updated_at": "2026-12-21T04:10:06.318Z"
+        },
+        {
           "run_id": 50726023631,
           "jobs": {
             "android-live-acceptance": {
@@ -1998,57 +2020,6 @@
           "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50723231610",
           "started_at": "2026-12-21T03:44:29Z",
           "updated_at": "2026-12-21T03:53:46.816Z"
-        },
-        {
-          "run_id": 50723220109,
-          "jobs": {
-            "emulator-smoke": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "skipped",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50723220109/job/156522432615",
-              "started_at": "2026-12-21T03:51:10Z",
-              "completed_at": "2026-12-21T03:51:10Z",
-              "steps_completed": 0,
-              "steps_total": 0,
-              "current_step": null
-            },
-            "unit-tests": {
-              "run_attempt": 1,
-              "status": "in_progress",
-              "conclusion": null,
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50723220109/job/156522431500",
-              "started_at": "2026-12-21T03:51:32Z",
-              "completed_at": null,
-              "steps_completed": 0,
-              "steps_total": 0,
-              "current_step": null
-            },
-            "android-live-acceptance": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "skipped",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50723220109/job/156522467981",
-              "started_at": "2026-12-21T03:51:16Z",
-              "completed_at": "2026-12-21T03:51:10Z",
-              "steps_completed": 0,
-              "steps_total": 0,
-              "current_step": null
-            }
-          },
-          "reports": {},
-          "created_at": "2026-12-21T03:44:27.974Z",
-          "source_updated_at": "2026-12-21T03:51:33Z",
-          "run_number": 4921,
-          "run_attempt": 1,
-          "event": "pull_request",
-          "branch": "claude/ci-fix-parity2",
-          "sha": "4450bc1f5796826ada714c207db309781f808317",
-          "status": "in_progress",
-          "conclusion": null,
-          "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50723220109",
-          "started_at": "2026-12-21T03:44:23Z",
-          "updated_at": "2026-12-21T03:51:33Z"
         }
       ]
     },

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from generate_event_consumers import repository_entry
+from semantic_catalog import purpose_profile_for_source, reviewed_override_for_source
 from sync_repository_catalog import CI_VALIDATION_WORKFLOW, load_yaml, required_secrets, target_ci_reason
 
 declared = load_yaml("""
@@ -26,6 +27,37 @@ assert target_ci_reason(experiment, CI_VALIDATION_WORKFLOW), "CI runs in its own
 
 mention = load_yaml("name: Deploy\non: {push: {}}\njobs: {d: {runs-on: x, env: {NOTE: HereLiesAz/workflows/.github/actions/ci-report@main}, steps: [{run: y}]}}\n")
 assert target_ci_reason(mention, None) is None, "a mention of ci-report outside `uses:` is not CI"
+
+# The owner-approved exception: a reviewed source whose profile sets central_ci runs centrally, even though
+# it still calls ci-report (aive's android-ci.yml and rust.yml are the two reviewed sources).
+moved = load_yaml("""
+name: Android CI
+on: {push: {branches: [main]}, pull_request: {}}
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: ./gradlew test
+      - uses: HereLiesAz/workflows/.github/actions/ci-report@main
+""")
+assert target_ci_reason(moved, CI_VALIDATION_WORKFLOW, {"kind": "ci-matrix"}), "central_ci is opt-in per reviewed profile"
+assert target_ci_reason(moved, CI_VALIDATION_WORKFLOW, {"kind": "ci-matrix", "central_ci": True}) is None
+assert target_ci_reason(moved, None, {"central_ci": True}), "central_ci needs the ci-validation binding too"
+for _hash in (
+    "2f7350d3dcefaff348cdf107e321f2320b84af6d737bae3208b286930ce04d0b",
+    "d2cabcbb053ecb592e8d5d21f49420f2c8ffad732ac431de067d9bd481f72544",
+):
+    assert reviewed_override_for_source(_hash) == CI_VALIDATION_WORKFLOW
+    _profile = purpose_profile_for_source(_hash)
+    assert _profile and _profile["kind"] == "ci-matrix" and _profile["central_ci"] is True
+    for _leg in _profile["matrix"]["include"]:
+        assert _leg["name"] and _leg["command"], _leg
+        assert set(_leg) <= {
+            "name", "events", "skip_draft", "os", "timeout_minutes", "working_directory", "java_version", "rust",
+            "rust_toolchain", "rust_components", "rust_targets", "rust_cache_workspaces", "cargo_ndk", "gradle",
+            "github_packages", "cache_path", "cache_key", "cache_path_2", "cache_key_2", "pre_command", "command",
+            "optional_command", "report_path", "retention_days", "failure_issue_title",
+        }, f"unknown ci-matrix leg field in {_leg['name']}"
 
 assert required_secrets("${{ secrets.GOOGLE_SERVICES }} ${{ secrets.GITHUB_TOKEN }} ${{secrets.A}}") == ["A", "GOOGLE_SERVICES"]
 
@@ -52,6 +84,8 @@ for _manifest in sorted(_glob.glob("registry/*/manifest.json")):
     for _path, _entry in _workflows.items():
         if _entry.get("status") != "active" or CI_VALIDATION_WORKFLOW not in _json.dumps(_entry):
             continue
+        if (purpose_profile_for_source(str(_entry.get("source_sha256") or "")) or {}).get("central_ci") is True:
+            continue  # moved to this repository by the owner; see PURPOSE_PROFILES
         _doc = load_yaml(open(_entry["registry_source"]).read())
         assert "pull_request" not in _triggers(_doc.get("on", _doc.get(True))), (
             f"{_manifest} {_path}: pull-request CI is still bound to {CI_VALIDATION_WORKFLOW}; re-sync the repository"

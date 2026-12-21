@@ -1,0 +1,17 @@
+# Keeps Lunch Heir current with Lawnchair. The real work runs in the central
+# HereLiesAz/workflows "Upstream Sync" workflow, bound to this file by central sync; after sync this
+# file is replaced by a hand-off tracker. Daily: merge LawnchairLauncher/lawnchair@16-dev into 16-dev.
+# A clean merge is pushed (the central release workflow then builds and publishes the APK); a
+# conflicting merge opens one issue listing the files and merges nothing.
+name: Upstream Sync
+on:
+  schedule:
+    - cron: '23 5 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  upstream-sync:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "Executed by the central Upstream Sync workflow."

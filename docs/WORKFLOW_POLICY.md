@@ -22,6 +22,8 @@ A new target-repository workflow file is rejected by repository synchronization 
 
 **Exception: CI.** A target repository may add its own CI at any time; declaring it with the `HereLiesAz/workflows/.github/actions/ci-report` action is enough. It is registered `local` with `ci: true`, runs in the target so testing never depends on controller health or capacity, and reports progress to the `ci-status` branch. See [CI runs in its own repository](../README.md#ci-runs-in-its-own-repository).
 
+**Owner-approved exception to the exception: central CI.** A repository's CI can be moved here only by a reviewed binding: the source's Git blob hash goes into `ci-validation.yml`'s `source_hashes` and a `PURPOSE_PROFILES` entry with `"kind": "ci-matrix"` and `"central_ci": true`. Without `central_ci` the rule above still applies and `target_ci_reason` keeps the workflow local. The repository's own scripts stay in the repository (each leg checks it out at the SHA); secrets a leg needs must be in the policy catalog, and the central token reaches the build only when a leg sets `github_packages`. Changing the source changes its hash, so an edit to a centrally bound CI workflow needs a new reviewed hash (and profile) before the sync will bind it.
+
 **Reviewed repository-bound workflows.** The controller can admit a reviewed workflow for a specific repository, path, and Git blob. When the workflow requires the target repository's own Actions environment, such as a GitHub Pages deployment, sync records it as local.
 
 A reusable implementation that must run in the target's own context is kept here and called from such an admitted caller; the reviewed caller text lives in `docs/callers/`. See [Pinned assets and GitHub Pages](PINNED_ASSETS_PAGES.md).

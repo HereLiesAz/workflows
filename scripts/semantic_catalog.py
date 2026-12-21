@@ -255,6 +255,10 @@ SEMANTIC_WORKFLOWS: Final[dict[str, dict[str, object]]] = {
         "generalized": True,
         "source_hashes": {
             "5fe909668facbf1604c5b7b3b84ba42ecff633f5ed2a52a4ba54180d8a0053d0",
+            # HereLiesAz/aive:.github/workflows/android-ci.yml and rust.yml, moved from target CI to this
+            # repository by the owner (profiles below set central_ci).
+            "2f7350d3dcefaff348cdf107e321f2320b84af6d737bae3208b286930ce04d0b",
+            "d2cabcbb053ecb592e8d5d21f49420f2c8ffad732ac431de067d9bd481f72544",
             "52ca995d48319a2c683fa64cd248e8cdab22514d19dd7df731d47adc7db6e3cd",
             "1e1a288d8b11d79b01237145826c5d0dd03a1398dc40685fefbe5ab1e9ec66e7",
             "76ed7e227ffb3569d5c7ff6dc196e029a9be297c6e18413c0dce509f48d0a1ac",
@@ -443,6 +447,18 @@ SEMANTIC_WORKFLOWS: Final[dict[str, dict[str, object]]] = {
             "ca4010a07b5d7174fde62c877348cb59078b105cf81964a57c1463983eed68c4",
         },
     },
+    # Keeps a fork current: merges its public upstream into the fork's branch on the fork's own
+    # schedule, pushes a clean merge (the fork's release workflow builds it) and opens one issue
+    # when the merge conflicts. Purpose profile: upstream repository/branch, base branch, issue text.
+    ".github/workflows/upstream-sync.yml": {
+        "name": "Upstream Sync",
+        "canonical_hash": "59c0443eed0557454ddc81cbc674dca3820846376d6073fd58323c6e1f4c803d",
+        "generalized": True,
+        "source_hashes": {
+            # HereLiesAz/lunchheir:.github/workflows/upstream-sync.yml (profile below).
+            "59c0443eed0557454ddc81cbc674dca3820846376d6073fd58323c6e1f4c803d",
+        },
+    },
 }
 
 # Every Play app on android-release: internal and closed testing go live, open testing goes
@@ -536,6 +552,14 @@ PURPOSE_PROFILES: Final[dict[str, dict[str, object]]] = {
         "languages": ["actions", "java-kotlin", "javascript-typescript"],
         "java_version": "17",
         "build_command": "if [ \"$LANGUAGE\" = java-kotlin ]; then cd apps/storefront-cmp && chmod +x gradlew && AZPHALT_VERSION_FROZEN=1 ./gradlew compileKotlinDesktop :azp:compileKotlin --no-daemon --no-build-cache; fi",
+    },
+    # Lunch Heir (HereLiesAz/lunchheir) tracks Lawnchair: its 16-dev branch gets LawnchairLauncher/lawnchair@16-dev.
+    "59c0443eed0557454ddc81cbc674dca3820846376d6073fd58323c6e1f4c803d": {
+        "upstream_repository": "LawnchairLauncher/lawnchair",
+        "upstream_branch": "16-dev",
+        "base_branch": "16-dev",
+        "issue_label": "upstream-sync",
+        "issue_title": "Upstream sync conflict with Lawnchair",
     },
     # azphalt's SearchA2A promotion (HereLiesAz/azphalt:.github/workflows/promote-searcha2a.yml): the
     # SearchA2A generator proposes publisher-verified agent headers as source under submissions/ for
@@ -1072,6 +1096,96 @@ PURPOSE_PROFILES: Final[dict[str, dict[str, object]]] = {
     },
     # HereLiesAz/sir-match-a-lot desktop (Compose Desktop module :desktopApp): .msi, .dmg (arm64 + x86_64), .deb.
     "954da55c4f56dca0fff3cd1e01e7ca2fc3105be9ae6891e72cf005d7af5987f0": {"serialize": True, "prepare_command": "v() { grep \"^$1=\" version.properties | cut -d= -f2 | tr -d '\\r '; }\nbase=\"$(v versionMajor).$(v versionMinor).$(v versionPatch)\"\nversion=\"$base.${TARGET_RUN_NUMBER:-$GITHUB_RUN_NUMBER}\"\necho \"version=$version\" >> \"$GITHUB_OUTPUT\"\necho \"tag=v$base\" >> \"$GITHUB_OUTPUT\"", "matrix": {"include": [{"os": "ubuntu-latest", "java_version": "21", "gradle": True, "artifact_name": "sirmatchalot-desktop-linux", "prepare": "sudo apt-get update && sudo apt-get install -y fakeroot", "build": "chmod +x gradlew && ./gradlew :desktopApp:packageDeb --no-daemon --stacktrace && mkdir -p dist && for f in desktopApp/build/compose/binaries/main/deb/*.deb; do cp \"$f\" \"dist/SirMatchALot-$RELEASE_VERSION-linux-amd64.deb\"; done", "artifact_path": "dist/*"}, {"os": "macos-latest", "java_version": "21", "gradle": True, "artifact_name": "sirmatchalot-desktop-macos-arm64", "build": "chmod +x gradlew && ./gradlew :desktopApp:packageDmg --no-daemon --stacktrace && mkdir -p dist && for f in desktopApp/build/compose/binaries/main/dmg/*.dmg; do cp \"$f\" \"dist/SirMatchALot-$RELEASE_VERSION-macos-arm64.dmg\"; done", "artifact_path": "dist/*"}, {"os": "macos-15-intel", "java_version": "21", "gradle": True, "artifact_name": "sirmatchalot-desktop-macos-x86_64", "build": "chmod +x gradlew && ./gradlew :desktopApp:packageDmg --no-daemon --stacktrace && mkdir -p dist && for f in desktopApp/build/compose/binaries/main/dmg/*.dmg; do cp \"$f\" \"dist/SirMatchALot-$RELEASE_VERSION-macos-x86_64.dmg\"; done", "artifact_path": "dist/*"}, {"os": "windows-latest", "java_version": "21", "gradle": True, "shell": "pwsh", "artifact_name": "sirmatchalot-desktop-windows", "prepare": "choco install wixtoolset --no-progress -y", "build": "./gradlew.bat :desktopApp:packageMsi --no-daemon --stacktrace; if ($LASTEXITCODE) { exit $LASTEXITCODE }; New-Item -ItemType Directory -Force dist | Out-Null; Get-ChildItem desktopApp/build/compose/binaries/main/msi/*.msi | ForEach-Object { Copy-Item $_.FullName \"dist/SirMatchALot-$env:RELEASE_VERSION-windows-x64.msi\" }", "artifact_path": "dist/*"}]}, "allow_partial": True, "release_when": "always", "tag_mode": "prepare-output", "force_tag": False, "prerelease": False, "release_name_prefix": "Sir Match-a-Lot", "title_template": "Sir Match-a-Lot $VERSION", "body_template": "Sir Match-a-Lot desktop installers built from commit $BUILD_SHA: Windows (.msi), macOS (.dmg for Apple silicon and Intel), Linux (.deb). The builds are unsigned: on macOS right-click the app and choose Open the first time; on Windows choose More info then Run anyway if SmartScreen asks."},
+    # HereLiesAz/aive CI, moved from target CI to this repository by the owner. Hash-bound to the reviewed sources;
+    # `central_ci` is what lets target_ci_reason() release them from the target-CI rule.
+    # android-ci.yml (Android CI): the unit-test and release-lint jobs. Not carried over: the manual android-live-acceptance
+    # emulator job (needs an owner decision, see the pull request).
+    "2f7350d3dcefaff348cdf107e321f2320b84af6d737bae3208b286930ce04d0b": {
+      "kind": "ci-matrix",
+      "central_ci": True,
+      "per_commit": True,
+      "matrix": {
+        "include": [
+          {
+            "name": "unit-tests",
+            "timeout_minutes": 40,
+            "java_version": "21",
+            "rust": True,
+            "gradle": True,
+            "pre_command": "for attempt in 1 2 3; do\n  if sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg; then break; fi\n  [ \"$attempt\" -lt 3 ] || exit 1\n  sleep $((attempt * 10))\ndone",
+            "command": "npm --prefix relay run check\nnpm --prefix relay test\nnpm ci --ignore-scripts --no-audit --no-fund\nnpm run build\nnpm test\nrm -rf ~/.gradle/caches/build-cache/ || true\nchmod +x gradlew\n./gradlew test --continue --build-cache --no-daemon --stacktrace",
+            "optional_command": "# Informational, never gating: the Kotlin parity-oracle tests stay red on purpose until each is superseded (docs/CI.md).\nif ./gradlew :shared:desktopParityOracleTest --no-daemon --build-cache; then outcome=success; else outcome=failure; fi\necho \"Kotlin parity-oracle tests (informational, not gating): $outcome\" >> \"$GITHUB_STEP_SUMMARY\"\ntest \"$outcome\" = success",
+            "report_path": "**/build/reports/tests/\nshared/build/hive-screens/",
+            "retention_days": 14,
+          },
+          {
+            "name": "build-and-release",
+            "events": ["push", "workflow_dispatch"],
+            "timeout_minutes": 40,
+            "java_version": "21",
+            "rust": True,
+            "rust_targets": "aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android",
+            "cargo_ndk": True,
+            "gradle": True,
+            "command": "chmod +x gradlew\n./gradlew :androidApp:lintVitalPlayRelease :androidApp:lintVitalGithubRelease --build-cache --no-daemon",
+            "failure_issue_title": "Release Lint Failure",
+          },
+        ],
+      },
+    },
+    # rust.yml (Rust workspace): rust, android-check, android-ffi and windows-check.
+    "d2cabcbb053ecb592e8d5d21f49420f2c8ffad732ac431de067d9bd481f72544": {
+      "kind": "ci-matrix",
+      "central_ci": True,
+      "per_commit": True,
+      "matrix": {
+        "include": [
+          {
+            "name": "rust",
+            "timeout_minutes": 45,
+            "working_directory": "rust",
+            "rust": True,
+            "rust_components": "rustfmt, clippy",
+            "rust_cache_workspaces": "rust",
+            "cache_path": "~/.aive/models/memory",
+            "cache_key": "minilm-memory-layer-epoch8-8b348793dcee8201c4519cd846944b460c47aa85cadb5d434bb84bb088e11273",
+            "cache_path_2": "~/.aive/specialists/summary_synthesizer",
+            "cache_key_2": "specialist-06-fp16-epoch8-a2e42c5320462b38f719aef430902ff5d55ff0a4393fca48c2fcde757b7e76ca",
+            "command": "cargo fmt --check\ncargo clippy --workspace --all-targets -- -D warnings\ncargo test --workspace\ncargo clippy -p aive-memory --all-targets --features minilm -- -D warnings\ncargo test -p aive-memory --features minilm\ncargo clippy -p aive-memory --all-targets --features specialists -- -D warnings\ncargo test -p aive-memory --features specialists\ncargo test --release -p aive-core --test mesh_bench -- --ignored --nocapture\ncargo test --release -p aive-core --test graph_bench -- --ignored --nocapture\n../scripts/generate-ffi-bindings.sh --check\n! cargo tree --workspace -e normal --all-features | grep -E \"(^|[^a-z])(openssl|openssl-sys|native-tls) v[0-9]\"",
+            "optional_command": "# Optional: a failed download or runtime does not fail the build.\nsha=8b348793dcee8201c4519cd846944b460c47aa85cadb5d434bb84bb088e11273\ndir=~/.aive/models/memory/memory-layer-epoch8/associationlinker\nif [ \"$(cat $dir/.installed-sha256 2>/dev/null)\" != \"$sha\" ]; then\n  curl -fsSL -o \"$RUNNER_TEMP/minilm.tar.gz\" https://github.com/HereLiesAz/aive/releases/download/memory-layer-epoch8/haive-specialist_08_association_linker-onnx-epoch8.tar.gz\n  echo \"$sha  $RUNNER_TEMP/minilm.tar.gz\" | sha256sum -c -\n  mkdir -p \"$dir\" && tar -xzf \"$RUNNER_TEMP/minilm.tar.gz\" -C \"$dir\"\n  echo \"$sha\" > \"$dir/.installed-sha256\"\nfi\n# ort 2.0.0-rc.15 needs ONNX Runtime >= 1.31; the wheel carries the official shared library.\npip download onnxruntime==1.32.0 --no-deps -d \"$RUNNER_TEMP/ort\" -q\nunzip -q -o \"$RUNNER_TEMP\"/ort/*.whl 'onnxruntime/capi/libonnxruntime.so*' -d \"$RUNNER_TEMP/ort/x\"\nexport ORT_DYLIB_PATH=$(ls \"$RUNNER_TEMP\"/ort/x/onnxruntime/capi/libonnxruntime.so.*)\ncargo test -p aive-memory --features minilm --test minilm_install -- --nocapture\nsha=a2e42c5320462b38f719aef430902ff5d55ff0a4393fca48c2fcde757b7e76ca\ndir=~/.aive/specialists/summary_synthesizer\nif [ \"$(cat $dir/.installed-sha256 2>/dev/null)\" != \"$sha\" ]; then\n  curl -fsSL -o \"$RUNNER_TEMP/specialist.tar.gz\" https://github.com/HereLiesAz/aive/releases/download/memory-layer-epoch8/haive-specialist_06_summary_synthesizer-fp16-epoch8.tar.gz\n  echo \"$sha  $RUNNER_TEMP/specialist.tar.gz\" | sha256sum -c -\n  mkdir -p \"$dir\" && tar -xzf \"$RUNNER_TEMP/specialist.tar.gz\" -C \"$dir\"\n  echo \"$sha\" > \"$dir/.installed-sha256\"\nfi\nAIVE_SPECIALIST_DIR=\"$dir\" cargo test -p aive-memory --features specialists --test specialist_run -- --nocapture\nAIVE_SPECIALIST_DIR=\"$dir\" cargo test -p aive-memory --features specialists --test epoch8_run -- --nocapture\nAIVE_SPECIALIST_DIR=\"$dir\" cargo test -p aive-ffi the_real_summary_synthesizer -- --nocapture",
+          },
+          {
+            "name": "android-check",
+            "timeout_minutes": 45,
+            "working_directory": "rust",
+            "rust": True,
+            "rust_targets": "aarch64-linux-android",
+            "rust_cache_workspaces": "rust",
+            "cargo_ndk": True,
+            "command": "cargo ndk -t arm64-v8a check -p aive-core -p aive-ascii -p aive-cli -p aive-rules -p aive-runtime -p aive-ffi",
+          },
+          {
+            "name": "android-ffi",
+            "timeout_minutes": 45,
+            "working_directory": "rust",
+            "rust": True,
+            "rust_targets": "aarch64-linux-android,x86_64-linux-android",
+            "rust_cache_workspaces": "rust",
+            "cargo_ndk": True,
+            "command": "export RUSTFLAGS=\"-C link-arg=-Wl,-z,max-page-size=16384\"\ncargo ndk -t arm64-v8a -t x86_64 -o \"$RUNNER_TEMP/jniLibs\" build --release --locked -p aive-ffi\nfor lib in \"$RUNNER_TEMP\"/jniLibs/*/libaive_ffi.so; do\n  test -f \"$lib\"\n  for align in $(readelf -lW \"$lib\" | awk '/LOAD/ {print $NF}' | sort -u); do\n    test $((align)) -ge 16384 || { echo \"::error::$lib has a LOAD segment aligned to $align\"; exit 1; }\n  done\ndone",
+          },
+          {
+            "name": "windows-check",
+            "os": "windows-latest",
+            "timeout_minutes": 45,
+            "working_directory": "rust",
+            "rust": True,
+            "rust_cache_workspaces": "rust",
+            "command": "cargo check --workspace --all-targets",
+          },
+        ],
+      },
+    },
 }
 
 GENERAL_CURATED_NAMES: Final[dict[str, str]] = {

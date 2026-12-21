@@ -4,7 +4,7 @@
     "id": 1031039591,
     "full_name": "HereLiesAz/aive"
   },
-  "updated_at": "2026-12-21T05:28:03.985Z",
+  "updated_at": "2026-12-21T05:28:05.613Z",
   "workflows": {
     ".github/workflows/bitcos-engine.yml": {
       "name": "BITCOS Engine",
@@ -4054,6 +4054,28 @@
       "name": "Rust workspace",
       "runs": [
         {
+          "run_id": 50735410804,
+          "jobs": {
+            "android-ffi": {
+              "run_attempt": 1,
+              "status": "queued",
+              "conclusion": null,
+              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50735410804/job/156558483186",
+              "started_at": "2026-12-21T05:27:57Z",
+              "completed_at": null,
+              "steps_completed": 0,
+              "steps_total": 0,
+              "current_step": null
+            }
+          },
+          "reports": {},
+          "created_at": "2026-12-21T05:28:05.613Z",
+          "sha": "72fa5235aecd00c25850ffdb7023ecdd3bc1110a",
+          "branch": "claude/fix-ci-compile",
+          "status": "queued",
+          "updated_at": "2026-12-21T05:28:05.613Z"
+        },
+        {
           "run_id": 50732805732,
           "jobs": {
             "android-check": {
@@ -5376,65 +5398,6 @@
           "conclusion": "success",
           "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50727284407",
           "started_at": "2026-12-21T04:19:47Z"
-        },
-        {
-          "run_id": 50726557302,
-          "jobs": {
-            "android-check": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "success",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50726557302/job/156530630325",
-              "started_at": "2026-12-21T04:17:48Z",
-              "completed_at": "2026-12-21T04:19:05Z",
-              "steps_completed": 10,
-              "steps_total": 10,
-              "current_step": null
-            },
-            "windows-check": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "cancelled",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50726557302/job/156530630630",
-              "started_at": "2026-12-21T04:19:06Z",
-              "completed_at": "2026-12-21T04:20:28Z",
-              "steps_completed": 4,
-              "steps_total": 8,
-              "current_step": "Run cargo check --workspace --all-targets"
-            },
-            "android-ffi": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "cancelled",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50726557302/job/156530630628",
-              "started_at": "2026-12-21T04:13:51Z",
-              "completed_at": "2026-12-21T04:20:28Z",
-              "steps_completed": 0,
-              "steps_total": 0,
-              "current_step": null
-            }
-          },
-          "reports": {
-            "android-check": {
-              "status": "success",
-              "summary": "",
-              "data": null,
-              "run_attempt": "1",
-              "reported_at": "2026-12-21T04:18:56.859Z"
-            }
-          },
-          "created_at": "2026-12-21T04:14:05.476Z",
-          "source_updated_at": "2026-12-21T04:20:28Z",
-          "run_number": 277,
-          "run_attempt": 1,
-          "event": "push",
-          "branch": "main",
-          "sha": "17d07fc0e138a2c9017219943d19c91ecc2d036b",
-          "status": "completed",
-          "conclusion": "cancelled",
-          "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50726557302",
-          "started_at": "2026-12-21T04:13:51Z",
-          "updated_at": "2026-12-21T04:20:52.949Z"
         }
       ]
     }

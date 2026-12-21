@@ -4,7 +4,7 @@
     "id": 1031039591,
     "full_name": "HereLiesAz/aive"
   },
-  "updated_at": "2026-12-21T04:13:43.201Z",
+  "updated_at": "2026-12-21T04:13:45.802Z",
   "workflows": {
     ".github/workflows/bitcos-engine.yml": {
       "name": "BITCOS Engine",
@@ -1587,6 +1587,24 @@
           "updated_at": "2026-12-21T04:06:59Z"
         },
         {
+          "run_id": 50725636253,
+          "jobs": {},
+          "reports": {
+            "unit-tests": {
+              "status": "failure",
+              "summary": "Kotlin parity-oracle tests (informational, not gating): failure",
+              "data": null,
+              "run_attempt": "1",
+              "reported_at": "2026-12-21T04:13:45.802Z"
+            }
+          },
+          "created_at": "2026-12-21T04:13:45.802Z",
+          "sha": "c490f28baaf08bb82cee0125b4b6fa5f6d276e87",
+          "event": "push",
+          "branch": "main",
+          "updated_at": "2026-12-21T04:13:45.802Z"
+        },
+        {
           "run_id": 50725598303,
           "jobs": {},
           "reports": {},
@@ -1878,39 +1896,6 @@
           "conclusion": "failure",
           "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50725251665",
           "started_at": "2026-12-21T04:02:49Z"
-        },
-        {
-          "run_id": 50725239548,
-          "jobs": {
-            "unit-tests": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "failure",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50725239548/job/156526440804",
-              "started_at": "2026-12-21T04:02:50Z",
-              "completed_at": "2026-12-21T04:10:43Z",
-              "steps_completed": 20,
-              "steps_total": 20,
-              "current_step": null
-            },
-            "build-and-release": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "skipped",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50725239548/job/156529427359",
-              "started_at": "2026-12-21T04:10:43Z",
-              "completed_at": "2026-12-21T04:10:43Z",
-              "steps_completed": 0,
-              "steps_total": 0,
-              "current_step": null
-            }
-          },
-          "reports": {},
-          "created_at": "2026-12-21T04:11:03.432Z",
-          "sha": "f47dfe7ffefb8d58236013923c8a0c0b99130bbf",
-          "branch": "claude/ci-fix-win-autocrlf",
-          "status": "in_progress",
-          "updated_at": "2026-12-21T04:11:11.215Z"
         }
       ]
     },

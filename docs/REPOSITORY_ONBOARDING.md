@@ -36,6 +36,7 @@ Project-local scripts and composite actions remain in the project. A central exe
 - **active / repository** — centrally executed but still has repository-specific behavior that has not yet converged on a generalized implementation.
 - **library** — pure `workflow_call` source retained while centralized callers still need expansion.
 - **local / ci** — target CI (`ci: true`). Runs in the target repository by design and reports progress centrally; never centralized. See [CI runs in its own repository](../README.md#ci-runs-in-its-own-repository).
+- **active / ci-matrix** — a repository's CI the owner moved here (profile `central_ci`): bound to `ci-validation.yml`, replaced by a tracker like any central workflow, and reported through commit statuses and Check Runs instead of `ci-status`. See [Policy](WORKFLOW_POLICY.md#admission-rules).
 - **local** — not yet safe to centralize. The blocker is explicit and must be fixed; this is a migration state, not the desired endpoint.
 - **blocked/disabled** — intentionally prevented from executing.
 - **retired** — deliberately removed for good. The sync never re-registers it and deletes its file from the target repository whenever one appears (a tracker restored while the entry was still active, a hand-made copy). Use it instead of `obsolete`, which only records that a file went missing and is revived if one comes back.

@@ -91,7 +91,7 @@ permissions:
 # left a cancelled status on the commit. A newer push still cancels the older push run, and a newer
 # pull_request update the older one. The repository ID keeps renamed or same-named repositories apart.
 concurrency:
-  group: ci-validation-${{ inputs.target_repository_id }}-${{ fromJSON(inputs.purpose_profile_json).kind == 'kaggle' && inputs.target_sha || inputs.target_ref_name || inputs.target_sha }}-${{ inputs.source_workflow_path }}-${{ inputs.target_event_name }}
+  group: ci-validation-${{ inputs.target_repository_id }}-${{ (fromJSON(inputs.purpose_profile_json).kind == 'kaggle' || fromJSON(inputs.purpose_profile_json).per_commit == true) && inputs.target_sha || inputs.target_ref_name || inputs.target_sha }}-${{ inputs.source_workflow_path }}-${{ inputs.target_event_name }}
   cancel-in-progress: false
 
 jobs:
@@ -768,6 +768,211 @@ jobs:
           retention-days: ${{ fromJSON(inputs.purpose_profile_json).retention_days || 30 }}
           if-no-files-found: warn
 
+  # kind "ci-matrix": a repository's CI as independent jobs ("legs"), each a profile entry, so a
+  # multi-job CI workflow (Rust + Gradle + Windows ...) runs here without a bespoke executor.
+  # The repository's own scripts stay in the repository: every leg checks the target out at the exact SHA.
+  # Leg fields (all optional except name and command): events (default all), skip_draft (default true),
+  # os, timeout_minutes, working_directory, java_version, rust, rust_toolchain, rust_components,
+  # rust_targets, rust_cache_workspaces, cargo_ndk, gradle, github_packages (hand the central token to
+  # the build as GITHUB_TOKEN; off by default), cache_path/cache_key (+ _2), pre_command, command,
+  # optional_command (never fails the leg), report_path, retention_days, failure_issue_title.
+  plan_ci_matrix:
+    needs: central_check_start
+    if: ${{ fromJSON(inputs.purpose_profile_json).kind == 'ci-matrix' && (inputs.target_event_name != 'pull_request' || fromJSON(inputs.target_event_json).pull_request.head.repo.fork != true) }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      count: ${{ steps.plan.outputs.count }}
+    steps:
+      - name: Select the legs that apply to this event
+        id: plan
+        env:
+          PURPOSE_PROFILE_JSON: ${{ inputs.purpose_profile_json }}
+          TARGET_EVENT_NAME: ${{ inputs.target_event_name }}
+          TARGET_EVENT_JSON: ${{ inputs.target_event_json }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          draft="$(jq -r --arg event "$TARGET_EVENT_NAME" '($event == "pull_request") and (.pull_request.draft == true)' <<<"$TARGET_EVENT_JSON")"
+          matrix="$(jq -c --arg event "$TARGET_EVENT_NAME" --argjson draft "$draft" '
+            def leg: {
+              name: (.name // error("a ci-matrix leg needs a name")),
+              slug: ((.name // "") | gsub("[^A-Za-z0-9._-]+"; "-")),
+              os: (.os // "ubuntu-latest"),
+              timeout_minutes: (.timeout_minutes // 45),
+              working_directory: (.working_directory // "."),
+              java_version: (.java_version // ""),
+              rust: (.rust // false),
+              rust_toolchain: (.rust_toolchain // "stable"),
+              rust_components: (.rust_components // ""),
+              rust_targets: (.rust_targets // ""),
+              rust_cache_workspaces: (.rust_cache_workspaces // ""),
+              cargo_ndk: (.cargo_ndk // false),
+              gradle: (.gradle // false),
+              github_packages: (.github_packages // false),
+              cache_path: (.cache_path // ""),
+              cache_key: (.cache_key // ""),
+              cache_path_2: (.cache_path_2 // ""),
+              cache_key_2: (.cache_key_2 // ""),
+              pre_command: (.pre_command // ""),
+              command: (.command // error("a ci-matrix leg needs a command")),
+              optional_command: (.optional_command // ""),
+              report_path: (.report_path // ""),
+              retention_days: (.retention_days // 7),
+              failure_issue_title: (.failure_issue_title // "")
+            };
+            {include: [ (.matrix.include // [])[]
+              | select(((.events // []) | length == 0) or ((.events // []) | index($event) != null))
+              | select(($draft | not) or ((.skip_draft // true) | not))
+              | leg ]}' <<<"$PURPOSE_PROFILE_JSON")"
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+          echo "count=$(jq '.include | length' <<<"$matrix")" >> "$GITHUB_OUTPUT"
+
+  validate_ci_matrix:
+    needs: plan_ci_matrix
+    if: ${{ needs.plan_ci_matrix.outputs.count != '0' }}
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan_ci_matrix.outputs.matrix) }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: ${{ matrix.timeout_minutes }}
+    permissions:
+      contents: read
+    env:
+      TARGET_EVENT_NAME: ${{ inputs.target_event_name }}
+      TARGET_REF_NAME: ${{ inputs.target_ref_name }}
+    steps:
+      - name: Check out target
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ inputs.target_repository }}
+          ref: ${{ inputs.target_sha }}
+          token: ${{ secrets.GH_TOKEN }}
+          persist-credentials: false
+
+      - name: Set up Java
+        if: ${{ matrix.java_version != '' }}
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java_version }}
+
+      # A failed toolchain download is retried once, as the repository's own CI did.
+      - name: Install Rust
+        id: rust_first
+        if: ${{ matrix.rust }}
+        continue-on-error: true
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
+        with:
+          toolchain: ${{ matrix.rust_toolchain }}
+          components: ${{ matrix.rust_components }}
+          targets: ${{ matrix.rust_targets }}
+      - name: Install Rust (retry after a failed download)
+        if: ${{ matrix.rust && steps.rust_first.outcome == 'failure' }}
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
+        with:
+          toolchain: ${{ matrix.rust_toolchain }}
+          components: ${{ matrix.rust_components }}
+          targets: ${{ matrix.rust_targets }}
+
+      - name: Cache Rust build
+        if: ${{ matrix.rust && matrix.rust_cache_workspaces != '' }}
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: ${{ matrix.rust_cache_workspaces }}
+
+      - name: Install cargo-ndk
+        id: ndk_first
+        if: ${{ matrix.cargo_ndk }}
+        continue-on-error: true
+        uses: taiki-e/install-action@8ec25d6ca4de8cb6c8261af8377a9b9bab4fa112 # v2.91.5
+        with:
+          tool: cargo-ndk
+      - name: Install cargo-ndk (retry after a failed download)
+        if: ${{ matrix.cargo_ndk && steps.ndk_first.outcome == 'failure' }}
+        uses: taiki-e/install-action@8ec25d6ca4de8cb6c8261af8377a9b9bab4fa112 # v2.91.5
+        with:
+          tool: cargo-ndk
+
+      - name: Set up Gradle
+        if: ${{ matrix.gradle }}
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-read-only: false
+          dependency-graph: disabled
+
+      - name: Restore cache
+        if: ${{ matrix.cache_path != '' && matrix.cache_key != '' }}
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ matrix.cache_path }}
+          key: ${{ matrix.cache_key }}
+      - name: Restore second cache
+        if: ${{ matrix.cache_path_2 != '' && matrix.cache_key_2 != '' }}
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ matrix.cache_path_2 }}
+          key: ${{ matrix.cache_key_2 }}
+
+      - name: Prepare
+        if: ${{ matrix.pre_command != '' }}
+        env:
+          LEG_COMMAND: ${{ matrix.pre_command }}
+          GITHUB_ACTOR: ${{ inputs.target_actor }}
+        shell: bash
+        working-directory: ${{ matrix.working_directory }}
+        run: bash -eo pipefail -c "$LEG_COMMAND"
+
+      - name: Validate
+        id: validate
+        env:
+          LEG_COMMAND: ${{ matrix.command }}
+          GITHUB_ACTOR: ${{ inputs.target_actor }}
+          GITHUB_TOKEN: ${{ matrix.github_packages && secrets.GH_TOKEN || '' }}
+        shell: bash
+        working-directory: ${{ matrix.working_directory }}
+        run: bash -eo pipefail -c "$LEG_COMMAND"
+
+      # Informational or best-effort checks: they run and report here, and never fail the leg.
+      - name: Optional checks
+        if: ${{ matrix.optional_command != '' && !cancelled() }}
+        continue-on-error: true
+        env:
+          LEG_COMMAND: ${{ matrix.optional_command }}
+          GITHUB_ACTOR: ${{ inputs.target_actor }}
+        shell: bash
+        working-directory: ${{ matrix.working_directory }}
+        run: bash -eo pipefail -c "$LEG_COMMAND"
+
+      - name: Upload reports
+        if: ${{ always() && matrix.report_path != '' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ci-reports-${{ inputs.target_repository_name }}-${{ matrix.slug }}-${{ github.run_id }}
+          path: ${{ matrix.report_path }}
+          retention-days: ${{ matrix.retention_days }}
+          if-no-files-found: ignore
+
+      # A failed default-branch push opens one issue in the target, as its own CI did.
+      - name: Open a failure issue in the target
+        if: ${{ failure() && matrix.failure_issue_title != '' && inputs.target_event_name == 'push' && inputs.target_ref == format('refs/heads/{0}', fromJSON(inputs.target_event_json).repository.default_branch) }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GH_TOKEN }}
+          TARGET_REPOSITORY: ${{ inputs.target_repository }}
+          ISSUE_TITLE: ${{ matrix.failure_issue_title }} on ${{ inputs.target_ref }}
+          LEG_NAME: ${{ matrix.name }}
+          DETAILS_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          TARGET_SHA: ${{ inputs.target_sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          body="$(printf 'The %s check failed at %s.\n\nRun: %s\n' "$LEG_NAME" "$TARGET_SHA" "$DETAILS_URL")"
+          gh api --method POST "repos/${TARGET_REPOSITORY}/issues" -f title="$ISSUE_TITLE" -f body="$body" -f "labels[]=bug" >/dev/null
+
   central_check_finish:
     # A workflow cancellation must terminate immediately. Running an `always()` cleanup job
     # after cancellation can leave the run queued for a runner, which keeps its concurrency
@@ -782,6 +987,8 @@ jobs:
       - validate_flutter
       - validate_docker
       - validate_kaggle
+      - plan_ci_matrix
+      - validate_ci_matrix
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -801,11 +1008,17 @@ jobs:
         run: |
           set -euo pipefail
           async_remote="$(jq -r '.kind == "kaggle"' <<<"$PURPOSE_PROFILE_JSON")"
+          matrix_kind="$(jq -r '.kind == "ci-matrix"' <<<"$PURPOSE_PROFILE_JSON")"
+          plan_count="$(jq -r '.plan_ci_matrix.outputs.count // ""' <<<"$NEEDS_JSON")"
           # Skipped jobs are neither failed nor cancelled; success needs a validation job that ran.
           validated="$(jq -r '[to_entries[] | select(.key | startswith("validate_")) | select(.value.result == "success")] | length > 0' <<<"$NEEDS_JSON")"
           if [[ "$FAILED" == "true" ]]; then
             state="failure"
             description="CI validation failed before remote execution completed."
+          elif [[ "$matrix_kind" == "true" && "$plan_count" == "0" ]]; then
+            # ci-matrix legs are filtered by event; a draft pull request legitimately selects none.
+            state="success"
+            description="No CI job applies to this event (for example a draft pull request)."
           elif [[ "$validated" != "true" ]]; then
             state="error"
             description="No validation ran for this event (fork pull request or unmatched profile)."

@@ -306,8 +306,14 @@ def target_ci_reason(doc: dict[str, Any], override: str | None, profile: dict[st
     CI runs in its own repository so central capacity can never block or delay it; the
     controller only records its progress (worker/src/ci-status.js). A workflow is CI when it
     calls the ci-report action, or when the catalog would bind it to ci-validation.yml,
-    whatever its triggers: CI is never central.
+    whatever its triggers: CI is never central, except a source whose reviewed purpose profile
+    sets `central_ci` (see PURPOSE_PROFILES), which the owner moved to this repository.
     """
+    if override == CI_VALIDATION_WORKFLOW and (profile or {}).get("central_ci") is True:
+        # An owner-approved exception, bound by reviewed source hash and purpose profile: this CI
+        # runs in HereLiesAz/workflows (ci-validation.yml, kind "ci-matrix"), not in the target.
+        # The source may still call ci-report; that is why this check comes first.
+        return None
     # Only a step's `uses:` declares the action; a mention elsewhere (env, run text) does not.
     jobs = doc.get("jobs") or {}
     step_uses = [

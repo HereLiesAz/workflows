@@ -268,6 +268,8 @@ gh workflow run research-corpus-acquisition.yml --repo HereLiesAz/workflows \
 
 `.github/workflows/reviewed-source-promotion.yml` runs a repository's reviewed source generator on that repository's own schedule and opens one pull request with the generated files from a single automation branch. It never merges, publishes or signs; the target's own review and package pipeline stay the gate. The generator lives in a public HereLiesAz repository named by the purpose profile and is fetched as data without a token, and the target and generator code run in steps that hold no token (the central `GH_TOKEN` is read only by the checkout, which does not persist it, the open-pull-request lookup, and the final push). A source is bound to it through `scripts/semantic_catalog.py` (`SEMANTIC_WORKFLOWS` plus a `PURPOSE_PROFILES` entry); the sync then writes the registry source and manifest entry. The profile keys are listed in the workflow header.
 
+`.github/workflows/upstream-sync.yml` keeps a fork current on the fork's own schedule: it merges the profile's public upstream branch into the fork's branch with a real merge commit, pushes a clean merge (the fork's own release workflow then builds it) and, when the merge conflicts, opens or updates one issue listing the conflicted files and changes nothing. The fork's `.github/workflows` is always kept as the fork has it; upstream workflow files are never merged in.
+
 ## Repository-local scripts and actions
 
 Project-specific `scripts/` and local composite actions stay in their target repositories. Central jobs that need them check out the originating repository at the originating SHA, keeping those dependencies version-locked to the target commit.

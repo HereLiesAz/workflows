@@ -443,6 +443,18 @@ SEMANTIC_WORKFLOWS: Final[dict[str, dict[str, object]]] = {
             "ca4010a07b5d7174fde62c877348cb59078b105cf81964a57c1463983eed68c4",
         },
     },
+    # Keeps a fork current: merges its public upstream into the fork's branch on the fork's own
+    # schedule, pushes a clean merge (the fork's release workflow builds it) and opens one issue
+    # when the merge conflicts. Purpose profile: upstream repository/branch, base branch, issue text.
+    ".github/workflows/upstream-sync.yml": {
+        "name": "Upstream Sync",
+        "canonical_hash": "59c0443eed0557454ddc81cbc674dca3820846376d6073fd58323c6e1f4c803d",
+        "generalized": True,
+        "source_hashes": {
+            # HereLiesAz/lunchheir:.github/workflows/upstream-sync.yml (profile below).
+            "59c0443eed0557454ddc81cbc674dca3820846376d6073fd58323c6e1f4c803d",
+        },
+    },
 }
 
 # Every Play app on android-release: internal and closed testing go live, open testing goes
@@ -536,6 +548,14 @@ PURPOSE_PROFILES: Final[dict[str, dict[str, object]]] = {
         "languages": ["actions", "java-kotlin", "javascript-typescript"],
         "java_version": "17",
         "build_command": "if [ \"$LANGUAGE\" = java-kotlin ]; then cd apps/storefront-cmp && chmod +x gradlew && AZPHALT_VERSION_FROZEN=1 ./gradlew compileKotlinDesktop :azp:compileKotlin --no-daemon --no-build-cache; fi",
+    },
+    # Lunch Heir (HereLiesAz/lunchheir) tracks Lawnchair: its 16-dev branch gets LawnchairLauncher/lawnchair@16-dev.
+    "59c0443eed0557454ddc81cbc674dca3820846376d6073fd58323c6e1f4c803d": {
+        "upstream_repository": "LawnchairLauncher/lawnchair",
+        "upstream_branch": "16-dev",
+        "base_branch": "16-dev",
+        "issue_label": "upstream-sync",
+        "issue_title": "Upstream sync conflict with Lawnchair",
     },
     # azphalt's SearchA2A promotion (HereLiesAz/azphalt:.github/workflows/promote-searcha2a.yml): the
     # SearchA2A generator proposes publisher-verified agent headers as source under submissions/ for

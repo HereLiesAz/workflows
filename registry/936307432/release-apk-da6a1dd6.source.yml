@@ -1,6 +1,9 @@
 name: Compile and Release APK
 
 on:
+  push:
+    branches: [main]
+    paths-ignore: [version.properties]
   workflow_dispatch:
 
 # Least-privilege default token; jobs needing more declare their own permissions block.

@@ -4,7 +4,7 @@
     "id": 1031039591,
     "full_name": "HereLiesAz/aive"
   },
-  "updated_at": "2026-12-21T05:10:10.449Z",
+  "updated_at": "2026-12-21T05:10:11.682Z",
   "workflows": {
     ".github/workflows/bitcos-engine.yml": {
       "name": "BITCOS Engine",
@@ -702,6 +702,28 @@
     ".github/workflows/multiplatform.yml": {
       "name": "Build and Deploy",
       "runs": [
+        {
+          "run_id": 50733143419,
+          "jobs": {
+            "Resolve four-part version": {
+              "run_attempt": 1,
+              "status": "queued",
+              "conclusion": null,
+              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50733143419/job/156551446897",
+              "started_at": "2026-12-21T05:10:11Z",
+              "completed_at": null,
+              "steps_completed": 0,
+              "steps_total": 0,
+              "current_step": null
+            }
+          },
+          "reports": {},
+          "created_at": "2026-12-21T05:10:11.682Z",
+          "sha": "53c9f3d268df533b08bf3f6b4b2ef94d7fd78f0d",
+          "branch": "claude/fix-slotted-kdoc",
+          "status": "queued",
+          "updated_at": "2026-12-21T05:10:11.682Z"
+        },
         {
           "run_id": 50733024088,
           "jobs": {
@@ -1721,46 +1743,6 @@
           "branch": "main",
           "status": "queued",
           "updated_at": "2026-12-21T04:49:45.013Z"
-        },
-        {
-          "run_id": 50730741153,
-          "jobs": {
-            "build": {
-              "run_attempt": 1,
-              "status": "queued",
-              "conclusion": null,
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50730741153/job/156543803958",
-              "started_at": "2026-12-21T04:49:17Z",
-              "completed_at": null,
-              "steps_completed": 0,
-              "steps_total": 0,
-              "current_step": null
-            },
-            "Resolve four-part version": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "cancelled",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50730741153/job/156543804363",
-              "started_at": "2026-12-21T04:49:17Z",
-              "completed_at": "2026-12-21T04:50:12Z",
-              "steps_completed": 0,
-              "steps_total": 0,
-              "current_step": null
-            }
-          },
-          "reports": {},
-          "created_at": "2026-12-21T04:49:17.591Z",
-          "source_updated_at": "2026-12-21T04:50:13Z",
-          "run_number": 4342,
-          "run_attempt": 1,
-          "event": "pull_request",
-          "branch": "claude/runloop-switch-i",
-          "sha": "4a876db4e1b95ce347f13de78208fbc685a50a33",
-          "status": "in_progress",
-          "conclusion": null,
-          "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50730741153",
-          "started_at": "2026-12-21T04:49:16Z",
-          "updated_at": "2026-12-21T04:50:40.793Z"
         }
       ]
     },

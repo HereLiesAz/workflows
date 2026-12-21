@@ -4,7 +4,7 @@
     "id": 1031039591,
     "full_name": "HereLiesAz/aive"
   },
-  "updated_at": "2026-12-21T00:02:00.173Z",
+  "updated_at": "2026-12-21T00:02:01.964Z",
   "workflows": {
     ".github/workflows/bitcos-engine.yml": {
       "name": "BITCOS Engine",
@@ -662,6 +662,28 @@
     ".github/workflows/multiplatform.yml": {
       "name": "Build and Deploy",
       "runs": [
+        {
+          "run_id": 50698144013,
+          "jobs": {
+            "Claude connector tests (Node)": {
+              "run_attempt": 1,
+              "status": "queued",
+              "conclusion": null,
+              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50698144013/job/156440604393",
+              "started_at": "2026-12-21T00:01:59Z",
+              "completed_at": null,
+              "steps_completed": 0,
+              "steps_total": 0,
+              "current_step": null
+            }
+          },
+          "reports": {},
+          "created_at": "2026-12-21T00:02:01.964Z",
+          "sha": "7ad8a5eb32845ec473aadfe91b3d94900d22a52d",
+          "branch": "claude/fix-rust-ci",
+          "status": "queued",
+          "updated_at": "2026-12-21T00:02:01.964Z"
+        },
         {
           "run_id": 50697452978,
           "jobs": {
@@ -1477,46 +1499,6 @@
           "conclusion": "cancelled",
           "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50694292036",
           "started_at": "2026-12-20T23:23:14Z"
-        },
-        {
-          "run_id": 50694286291,
-          "jobs": {
-            "build": {
-              "run_attempt": 1,
-              "status": "queued",
-              "conclusion": null,
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50694286291/job/156428374372",
-              "started_at": "2026-12-20T23:23:11Z",
-              "completed_at": null,
-              "steps_completed": 0,
-              "steps_total": 0,
-              "current_step": null
-            },
-            "Resolve four-part version": {
-              "run_attempt": 1,
-              "status": "queued",
-              "conclusion": null,
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50694286291/job/156428374617",
-              "started_at": "2026-12-20T23:23:11Z",
-              "completed_at": null,
-              "steps_completed": 0,
-              "steps_total": 0,
-              "current_step": null
-            }
-          },
-          "reports": {},
-          "created_at": "2026-12-20T23:23:11.753Z",
-          "source_updated_at": "2026-12-20T23:23:10Z",
-          "run_number": 4204,
-          "run_attempt": 1,
-          "event": "pull_request",
-          "branch": "claude/lrv-dispatch-only",
-          "sha": "7611df308ea28b427215ce1922e9855ea34691d3",
-          "status": "queued",
-          "conclusion": null,
-          "html_url": "https://github.com/HereLiesAz/aive/actions/runs/50694286291",
-          "started_at": "2026-12-20T23:23:10Z",
-          "updated_at": "2026-12-20T23:23:21.214Z"
         }
       ]
     },

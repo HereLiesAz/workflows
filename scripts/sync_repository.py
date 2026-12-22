@@ -1281,9 +1281,10 @@ def sync_repository(gh, repository: str, worker_url: str, dry_run: bool, reposit
     _enforce_new_workflow_submission_policy(gh, repository, before_manifest, repository_id)
 
     # Stage target-repository writes in memory. The legacy synchronizer uses the
-    # Contents API per file, which turns one synchronization into many pushes and
-    # therefore many redundant Actions runs. Central-repository writes still flow
-    # through immediately; only this target/default-branch pair is batched.
+    # Contents API per file, which turns one synchronization into many pushes.
+    # Central catalog/registry writes are staged by IdempotentGitHub and published
+    # together after reconciliation, so each repository sync emits at most one
+    # central push plus one target-repository push.
     original_put_file = gh.put_file
     staged_target_files: dict[str, tuple[str | None, str]] = {}
 
@@ -1313,8 +1314,8 @@ def sync_repository(gh, repository: str, worker_url: str, dry_run: bool, reposit
             full_name.casefold() == core.CENTRAL_REPOSITORY.casefold()
             and path == core.manifest_path(repository_id)
         ):
-            # Store the manifest already repository-scoped: finalize_manifest re-reads it from
-            # the Contents API, which can still serve the previous revision right after a write.
+            # Store the manifest already repository-scoped; finalize_manifest reads the
+            # staged version from the same in-memory central batch.
             content = scope_manifest_text(content, repository)
         original_put_file(full_name, path, content, message, branch=branch)
 

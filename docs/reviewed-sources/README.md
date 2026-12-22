@@ -18,6 +18,8 @@ Changing a file here changes its hash: update the catalog in the same pull reque
 
 Builds each directory in the profile's `package_dirs` (dependencies first) with `python -m build`, checks it with `twine check`, and uploads with `--skip-existing` so a retry is safe. Upload uses PyPI trusted publishing only: the run's OIDC identity is exchanged for a short-lived upload token, so no long-lived PyPI token exists. On pypi.org, each project needs a trusted publisher naming this repository, the workflow file `python-package-publish.yml`, and the environment named after the target repository (for `HereLiesAz/otherwise`: `otherwise`). For a project that does not exist yet, register a pending publisher.
 
+The workflow discovers the OIDC audience from the configured index's `/_/oidc/audience` endpoint before requesting an identity token. For PyPI this is `pypi`, not `pypi.org`; a missing audience or rejected exchange fails before any distribution is uploaded.
+
 ## Rifling Android GitHub Release
 
 Manual release trigger only. The existing central Android GitHub Release executor allocates the version, builds :app:assembleRelease with JDK 21 and Android SDK 37, injects signing arguments and publishes the APK using the shared patch-grouped release contract. The target-named central environment must provide KEYSTORE_RAW, KEYSTORE_PASSWORD, KEY_ALIAS and KEY_PASSWORD. Signing credential presence and a successful release have not yet been verified. Install the exact reviewed source in the target only after catalog admission, then run the normal repository sync dry run and real sync.

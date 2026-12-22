@@ -28,6 +28,8 @@ Concurrent Contents API commits retain the original blob precondition during ret
 
 Repository registration isolates per-target lookup, OIDC, webhook and manifest-stamp failures. Each failed target remains a failed aggregate result; independent later targets still run. Dry-run does not acquire a registration OIDC token or call the registration endpoint.
 
+Archived targets are read-only: registration and full or documentation-only synchronization skip them, retaining any existing manifest and publishing no target commits. A later unarchive makes the repository eligible for ordinary synchronization again.
+
 An API failure during multi-workflow routing is recorded against the affected dispatch. Independent eligible workflows still dispatch. Direct routing quarantines failed or ambiguous intents durably and continues; the compatibility gateway reports a failed aggregate result. Ambiguous POST failures are not automatically replayed; inspect the original run before any manual retry. Registry and workflow-binding validation remain mandatory.
 
 ## Live progress subscriptions

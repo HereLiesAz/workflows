@@ -261,9 +261,14 @@ jobs:
           set -euo pipefail
           # Exchange this run's OIDC identity for a short-lived PyPI upload token (PyPI trusted publishing).
           # PyPI must list the central controller repository, this workflow file and the environment named after the target repository.
-          oidc="$(curl --fail-with-body -sS -H "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=${PYPI_HOST}" | jq -r '.value')"
-          token="$(curl --fail-with-body -sS -X POST -H 'Content-Type: application/json' -d "$(jq -n --arg t "$oidc" '{token:$t}')" "https://${PYPI_HOST}/_/oidc/mint-token" | jq -r '.token')"
-          test -n "$token" && [ "$token" != null ] || { echo "::error::PyPI refused the trusted-publishing exchange; check the trusted publisher entry." >&2; exit 1; }
+          # The audience is specific to the index, not its DNS hostname (pypi.org advertises pypi).
+          audience="$(curl --fail -sS "https://${PYPI_HOST}/_/oidc/audience" | jq -er '.audience | select(type == "string" and length > 0)')"
+          oidc="$(curl --fail -sS -H "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" --get --data-urlencode "audience=${audience}" "$ACTIONS_ID_TOKEN_REQUEST_URL" | jq -er '.value | select(type == "string" and length > 0)')"
+          echo "::add-mask::$oidc"
+          if ! token="$(curl --fail -sS -X POST -H 'Content-Type: application/json' -d "$(jq -n --arg t "$oidc" '{token:$t}')" "https://${PYPI_HOST}/_/oidc/mint-token" | jq -er '.token | select(type == "string" and length > 0)')"; then
+            echo "::error::PyPI refused the trusted-publishing exchange; check the trusted publisher entry for this workflow and environment." >&2
+            exit 1
+          fi
           echo "::add-mask::$token"
           # Upload in package_dirs order; --skip-existing makes a retry idempotent.
           while IFS= read -r dir; do

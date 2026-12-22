@@ -1258,10 +1258,19 @@ def sync_repository(gh, repository: str, worker_url: str, dry_run: bool):
         raise RuntimeError(
             f"Refusing to sync {repository}: private repositories are excluded from central sync."
         )
+    owner = repo_info.get("owner") or {}
+    if str(owner.get("id")) != str(core.OWNER_ID) or str(owner.get("login", "")).casefold() != core.OWNER_LOGIN.casefold():
+        raise RuntimeError(f"Refusing to sync {repository}: repository is not owned by {core.OWNER_LOGIN}")
     repository_id = int(repo_info["id"])
     # SearchA2A dispatches and executes its own workflows; never centralize it.
     if repository_id == 1452456930:
         raise RuntimeError("SearchA2A (repository 1452456930) manages its own Actions")
+    if repository.casefold() == core.CENTRAL_REPOSITORY.casefold():
+        raise RuntimeError("Refusing to centralize the central workflows repository itself")
+    # Archived targets are intentionally read-only; do not stage target writes,
+    # mutate their central manifest, or report a permissions failure for them.
+    if repo_info.get("archived"):
+        return {"repository": repository, "repository_id": repository_id, "status": "archived", "changed": False, "paths": []}
     default_branch = str(repo_info["default_branch"])
     before_manifest = copy.deepcopy(core.load_manifest(gh, repository_id))
     _enforce_new_workflow_submission_policy(gh, repository, before_manifest, repository_id)

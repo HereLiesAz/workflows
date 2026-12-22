@@ -136,7 +136,7 @@ jobs:
             echo "::group::Registering ${repository}"
 
             # An unavailable target must not abort the rest of the account-wide registration.
-            if ! repository_id="$(gh api "repos/${repository}" --jq '.id')" || [[ ! "$repository_id" =~ ^[0-9]+$ ]]; then
+            if ! repository_info="$(gh api "repos/${repository}")" || ! jq -e '.private == false and .owner.id == 103241502 and (.owner.login | ascii_downcase) == "hereliesaz" and (.archived | type) == "boolean"' <<<"$repository_info" >/dev/null || ! repository_id="$(jq -er '.id | numbers' <<<"$repository_info")" || [[ ! "$repository_id" =~ ^[0-9]+$ ]]; then
               echo "::error::Could not resolve public repository ${repository}"
               failures+=("$repository")
               echo "- ❌ ${repository}: repository unavailable" >> "$GITHUB_STEP_SUMMARY"
@@ -146,6 +146,11 @@ jobs:
             # SearchA2A owns its workflows. Check the stable ID too, including after a rename.
             if [[ "$repository_id" == "1452456930" ]]; then
               echo "Skipping self-managed Actions repository ${repository}"
+              echo "::endgroup::"
+              continue
+            fi
+            if [[ "$(jq -r '.archived' <<<"$repository_info")" == true ]]; then
+              echo "- Archived (read-only): ${repository}" >> "$GITHUB_STEP_SUMMARY"
               echo "::endgroup::"
               continue
             fi
@@ -198,6 +203,11 @@ jobs:
 
             if python scripts/retry_repository_sync.py "${sync_args[@]}" --json-output "$out"; then
               [[ -f "$out" ]] && cat "$out"
+              if [[ -f "$out" && "$(jq -r '.status // empty' "$out")" == archived ]]; then
+                echo "- Archived (read-only): ${repository}" >> "$GITHUB_STEP_SUMMARY"
+                echo "::endgroup::"
+                continue
+              fi
 
               # The sync script does not set worker_url_configured; stamp it now.
               #

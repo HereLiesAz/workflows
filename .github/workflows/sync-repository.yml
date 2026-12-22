@@ -62,8 +62,17 @@ jobs:
             if git push --force-with-lease="$ref:" origin "$GITHUB_SHA:$ref"; then
               exit 0
             fi
-            if remote="$(git ls-remote origin "$ref")" && [[ -n "$remote" ]]; then
-              [[ "${remote%%      - name: Install centralizer dependency
+            remote_sha="$(git ls-remote origin "$ref" | awk 'NR == 1 {print $1}')"
+            if [[ -n "$remote_sha" ]]; then
+              [[ "$remote_sha" == "$GITHUB_SHA" ]] && exit 0
+              echo "::error::Repository sync branch already points at a different commit"
+              exit 1
+            fi
+            (( attempt < 4 )) && sleep "$((2 ** attempt))"
+          done
+          exit 1
+
+      - name: Install centralizer dependency
         run: python -m pip install --disable-pip-version-check 'ruamel.yaml==0.18.15'
 
       # The controller itself also runs Actions, but is excluded from normal

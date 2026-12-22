@@ -16,7 +16,7 @@ permissions:
 
 concurrency:
   group: workflow-sync-all-repositories
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 env:
   WORKER_URL: https://workflows.hereliesaz.workers.dev

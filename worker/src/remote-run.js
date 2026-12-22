@@ -34,11 +34,9 @@ export async function verifyRemoteRunToken(secret, token, now = Math.floor(Date.
 }
 
 /**
- * Single-use enforcement. `store` is an optional Workers KV namespace (binding REMOTE_RUN_JTI).
- * The Worker has no storage binding today, so without one this is a no-op and the short TTL is the
- * only bound; with one, the first callback consumes the token's jti and later ones are refused.
- * KV is eventually consistent, so this narrows replay rather than making it atomic.
- * Returns true when the token may be used.
+ * Legacy KV-compatible single-use helper. Production uses the serialized REMOTE_RUN_REGISTRY
+ * Durable Object, which exposes atomic claimJti/markJtiUsed methods. The no-store path remains
+ * only for isolated unit tests and older local harnesses.
  */
 function jtiKey(claims) {
   const jti = String(claims?.jti || "");
@@ -84,13 +82,10 @@ export async function consumeRemoteRunJti(store, claims, now = Math.floor(Date.n
 }
 
 /**
- * Latest-run records, in the same optional REMOTE_RUN_JTI namespace. One key per target
- * repository + check SHA + workflow (the commit status the run finalizes), holding the newest
- * central run (run id, then attempt) that was issued a callback token for it, that token's jti and
- * expiry, and whether it is still pending. A callback whose token is not the recorded one is from a
- * superseded run and is refused; the hourly sweep fails records still pending after their token
- * expired. Without the binding none of this happens. KV is eventually consistent, so two starts or
- * a start and a callback within about a minute of each other can still race.
+ * Latest-run records in REMOTE_RUN_REGISTRY. One key per target repository + check SHA + workflow
+ * (the commit status the run finalizes), holding the newest central run (run id, then attempt) that
+ * was issued a callback token for it, that token's jti and expiry, and whether it is still pending.
+ * The production Durable Object serializes starts, callbacks, and expiry transitions.
  */
 export const REMOTE_RUN_RECORD_PREFIX = "remote-run-latest:";
 // A record outlives its token so a late callback from an older run still finds the newer record,

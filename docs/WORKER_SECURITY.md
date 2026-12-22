@@ -23,8 +23,9 @@ taken from the caller's verified OIDC token, plus the issued token's `jti` and e
 serializes this comparison with writes. A callback whose token is not the recorded one, from a run
 that is not newer, is refused with `409` before finalizer dispatch, so a late result from an older
 run cannot overwrite the newer run's status. A start for a run older than the recorded one is
-refused with `409` too. The record lives two days past its token's expiry, so a late callback still
-finds it.
+refused with `409` too. A newer start is also deferred with `409` while the previous callback holds
+an active finalization lease, preventing the old finalizer from racing a new run. The record lives
+two days past its token's expiry, so a late callback still finds it.
 
 ### Runs that never report
 

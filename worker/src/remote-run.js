@@ -52,10 +52,23 @@ export async function remoteRunJtiIsFresh(store, claims) {
   return key !== null && !(await store.get(key));
 }
 
+/** Atomically reserve a callback token while its finalizer is dispatched. */
+export async function claimRemoteRunJti(store, claims, now = Math.floor(Date.now() / 1000), leaseSeconds = 600) {
+  if (!store) return true;
+  if (typeof store.claimJti === "function") return store.claimJti(claims, now, leaseSeconds);
+  return remoteRunJtiIsFresh(store, claims);
+}
+
+/** Release a reservation only when validation or finalizer dispatch failed before acceptance. */
+export async function releaseRemoteRunJtiClaim(store, claims) {
+  if (typeof store?.releaseJtiClaim === "function") return store.releaseJtiClaim(claims);
+}
+
 /** Records the jti as used. Call it only once the callback was accepted and the finalizer dispatched. */
 export async function markRemoteRunJtiUsed(store, claims, now = Math.floor(Date.now() / 1000)) {
   const key = store ? jtiKey(claims) : null;
   if (!key) return;
+  if (typeof store.markJtiUsed === "function") return store.markJtiUsed(claims, now);
   const ttl = Math.max(60, Math.trunc(Number(claims.exp) - now) + 60);
   await store.put(key, "1", { expirationTtl: ttl });
 }
@@ -141,9 +154,7 @@ export async function recordRemoteRunStart(store, claims, now = Math.floor(Date.
   if (!store) return null;
   const key = remoteRunRecordKey(claims);
   if (!key) return null;
-  const existing = await readRecord(store, key);
-  if (existing && compareRemoteRuns(existing, claims) > 0) return existing;
-  await writeRecord(store, key, {
+  const record = {
     state: "pending",
     jti: claims.jti,
     exp: claims.exp,
@@ -156,7 +167,13 @@ export async function recordRemoteRunStart(store, claims, now = Math.floor(Date.
     provider: claims.provider,
     run_ref: claims.run_ref,
     details_url: claims.details_url,
-  }, now);
+  };
+  if (typeof store.recordRemoteRunStart === "function") {
+    return store.recordRemoteRunStart(key, claims, record, now);
+  }
+  const existing = await readRecord(store, key);
+  if (existing && compareRemoteRuns(existing, claims) > 0) return existing;
+  await writeRecord(store, key, record, now);
   return null;
 }
 
@@ -178,6 +195,9 @@ export async function markRemoteRunReported(store, claims, now = Math.floor(Date
   if (!store) return;
   const key = remoteRunRecordKey(claims);
   if (!key) return;
+  if (typeof store.markRemoteRunReported === "function") {
+    return store.markRemoteRunReported(key, claims, now);
+  }
   const record = await readRecord(store, key);
   if (!record || record.jti !== claims.jti) return;
   await writeRecord(store, key, { ...record, state: "reported" }, now);
@@ -209,9 +229,13 @@ export async function sweepExpiredRemoteRuns(store, finalize, now = Math.floor(D
       // The finalizer awaited the network: a rerun may have recorded a newer pending run under this
       // key meanwhile (or the callback reported this one late). Writing the stale copy back would
       // erase that, so only expire the record that is still the one that was finalized.
-      const current = await readRecord(store, name);
-      if (current && current.jti === record.jti && current.state === "pending") {
-        await writeRecord(store, name, { ...current, state: "expired" }, now);
+      if (typeof store.markExpiredIfCurrent === "function") {
+        await store.markExpiredIfCurrent(name, record, now);
+      } else {
+        const current = await readRecord(store, name);
+        if (current && current.jti === record.jti && current.state === "pending") {
+          await writeRecord(store, name, { ...current, state: "expired" }, now);
+        }
       }
       finalized.push(record);
     }

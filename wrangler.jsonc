@@ -8,7 +8,8 @@
     "bindings": [
       { "name": "GATEWAY_QUEUE", "class_name": "RepositoryGatewayQueue" },
       { "name": "WORKFLOW_PROGRESS_INBOX", "class_name": "WorkflowProgressInbox" },
-      { "name": "WORKFLOW_PROGRESS", "class_name": "WorkflowProgressStream" }
+      { "name": "WORKFLOW_PROGRESS", "class_name": "WorkflowProgressStream" },
+      { "name": "REMOTE_RUN_REGISTRY", "class_name": "RemoteRunRegistry" }
     ]
   },
   // Every deploy, including Workers Builds from git, compiles the direct-dispatch catalog
@@ -20,10 +21,11 @@
   },
   "migrations": [
     { "tag": "gateway-queue-v1", "new_sqlite_classes": ["RepositoryGatewayQueue"] },
-    { "tag": "workflow-progress-v1", "new_sqlite_classes": ["WorkflowProgressInbox", "WorkflowProgressStream"] }
+    { "tag": "workflow-progress-v1", "new_sqlite_classes": ["WorkflowProgressInbox", "WorkflowProgressStream"] },
+    { "tag": "remote-run-registry-v1", "new_sqlite_classes": ["RemoteRunRegistry"] }
   ],
   // Hourly: fail remote runs still pending after their callback token expired (docs/WORKER_SECURITY.md).
-  // The sweep needs the REMOTE_RUN_JTI KV binding and does nothing without it.
+  // The sweep and callback replay protection use the REMOTE_RUN_REGISTRY Durable Object binding.
   "triggers": {
     "crons": ["17 * * * *"]
   },

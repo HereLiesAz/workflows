@@ -1251,6 +1251,12 @@ def repair_workflow_readmes(gh, repository: str, worker_url: str, dry_run: bool 
 
 
 def sync_repository(gh, repository: str, worker_url: str, dry_run: bool, repository_id: int | None = None):
+    # A retry always replans from the latest remote state; never carry staged changes
+    # or read snapshots over from a failed attempt.
+    if hasattr(gh, "_central_pending"):
+        gh._central_pending = {}
+    if hasattr(gh, "_central_original_contents"):
+        gh._central_original_contents = {}
     # Repository mode is mandatory. The legacy core is retained only as a compiler
     # engine; it is never allowed to publish shared_variant families.
     try:
@@ -1323,7 +1329,6 @@ def sync_repository(gh, repository: str, worker_url: str, dry_run: bool, reposit
         original_put_file(full_name, path, content, message, branch=branch)
 
     gh.put_file = stage_target_file
-    gh._central_pending = {}
     try:
         version_contract = _ensure_version_contract(
             gh,

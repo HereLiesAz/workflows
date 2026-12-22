@@ -81,6 +81,7 @@ jobs:
             MAJOR=$(grep '^versionMajor=' version.properties | cut -d'=' -f2 | tr -d '\r ')
             MINOR=$(grep '^versionMinor=' version.properties | cut -d'=' -f2 | tr -d '\r ')
             PATCH=$(grep '^versionPatch=' version.properties | cut -d'=' -f2 | tr -d '\r ')
+            BUILD=$(grep '^versionBuild=' version.properties | cut -d'=' -f2 | tr -d '\r ')
             MINOR_LAST=$(grep '^versionMinorLast=' version.properties | cut -d'=' -f2 | tr -d '\r ')
             [[ "$MAJOR" == "0" || -z "$MAJOR" ]] && MAJOR=1
             # Mirror app/build.gradle.kts's own reset rule, which this script otherwise has
@@ -90,8 +91,16 @@ jobs:
             if [[ "$MINOR" != "$MINOR_LAST" ]]; then
               PATCH=0
             fi
-            V="${MAJOR}.${MINOR:-0}.${PATCH:-0}"
+            V="${MAJOR}.${MINOR:-0}.${PATCH:-0}.${BUILD:-0}"
           fi
+          # Normalize documented three-part tag/manual versions to Gradle's four-part contract.
+          if [[ "$V" =~ ^[1-9][0-9]*\.[0-9]+\.[0-9]+$ ]]; then
+            V="${V}.0"
+          fi
+          [[ "$V" =~ ^[1-9][0-9]*\.[0-9]+\.[0-9]+\.[0-9]+$ ]] || {
+            echo "::error::Desktop package version must be MAJOR.MINOR.PATCH.BUILD with a non-zero major."
+            exit 1
+          }
           echo "version=$V" >> "$GITHUB_OUTPUT"
           echo "Installer version: $V"
 

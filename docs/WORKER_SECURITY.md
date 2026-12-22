@@ -37,7 +37,8 @@ ten minutes after its token expired, dispatches `remote-run-result.yml` with
 release is published). A record is marked `reported` when its callback is accepted and `expired`
 once the sweep has failed it, so neither is touched again; a dispatch that fails leaves it pending
 for the next hour. The registry's expiry and state updates are serialized with concurrent callbacks
-and newer starts.
+and newer starts. The hourly sweep also removes expired single-use token keys so the registry does
+not accumulate one record per callback indefinitely.
 
 The processing lease is ten minutes. If a Worker instance stops while a callback is in flight, a
 retry is refused during that lease and may be attempted again after it expires. The GitHub dispatch

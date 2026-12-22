@@ -1098,13 +1098,35 @@ def _proxy_original_source(gh: GitHub, manifest_entry: dict[str, Any] | None) ->
         return None
 
 
-def sync_repository(gh: GitHub, full_name: str, worker_url: str, dry_run: bool = False) -> dict[str, Any]:
-    repo = gh.repo(full_name)
+def sync_repository(gh: GitHub, full_name: str, worker_url: str, dry_run: bool = False, repository_id: int | None = None) -> dict[str, Any]:
+    def retire(status: str, reason: str) -> dict[str, Any]:
+        if repository_id is None:
+            raise RuntimeError(f"Cannot mark {full_name} {status}: no registry repository ID was supplied")
+        manifest = load_manifest(gh, repository_id)
+        retired = []
+        for path, entry in manifest.setdefault("workflows", {}).items():
+            if isinstance(entry, dict) and entry.get("status") == "active":
+                entry["status"] = status
+                entry["reason"] = reason
+                entry["updated_at"] = now_iso()
+                retired.append(path)
+        manifest["last_sync_at"] = now_iso()
+        manifest["repository"] = manifest.get("repository") or {"id": repository_id, "full_name": full_name}
+        if not dry_run:
+            gh.put_file(CENTRAL_REPOSITORY, manifest_path(repository_id), json.dumps(manifest, indent=2, sort_keys=True) + "\\n", f"Mark {full_name} workflows {status}", branch="main")
+        return {"repository": full_name, "repository_id": repository_id, "status": status, "reason": reason, "retired_workflows": retired, "manifest": manifest_path(repository_id)}
+
+    try:
+        repo = gh.repo(full_name)
+    except ApiError as exc:
+        if "-> 404:" in str(exc):
+            return retire("deleted", "repository no longer exists or is inaccessible (GitHub API 404)")
+        raise
     owner = repo["owner"]
     if int(owner["id"]) != OWNER_ID or owner["login"].lower() != OWNER_LOGIN.lower():
         raise RuntimeError(f"Refusing {full_name}: repository is not owned by {OWNER_LOGIN} ({OWNER_ID})")
     if repo.get("private"):
-        raise RuntimeError(f"Refusing {full_name}: private repositories are excluded from central sync")
+        return retire("private", "repository is private and excluded from public central sync")
     if repo["full_name"].lower() == CENTRAL_REPOSITORY.lower():
         raise RuntimeError("Refusing to centralize the central workflows repository itself")
 

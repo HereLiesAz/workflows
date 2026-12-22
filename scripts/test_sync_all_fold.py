@@ -50,6 +50,13 @@ class FoldTest(unittest.TestCase):
             files = {f.name: f.read_text() for f in root.iterdir() if f.is_file()}
             return result, files
 
+
+    def test_shard_branches_start_from_main_not_the_dispatch_ref(self):
+        source = WORKFLOW.read_text(encoding="utf-8")
+        self.assertIn('base_sha="$(git rev-parse origin/main)"', source)
+        self.assertIn('origin "$base_sha:$ref"', source)
+        self.assertNotIn('$GITHUB_SHA:$ref', source)
+
     def test_two_shards_deleting_the_same_path_fold_cleanly(self):
         delete = lambda root: (root / "shared.txt").unlink()
         result, files = self.run_fold([delete, delete])

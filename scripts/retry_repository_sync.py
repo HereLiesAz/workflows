@@ -58,6 +58,7 @@ class IdempotentGitHub(core.GitHub):
         super().__init__(token)
         self.central_sync_branch = os.environ.get("CENTRAL_SYNC_BRANCH", "").strip()
         self._sync_preconditions: dict[tuple[str, str | None], str | None] = {}
+        self._central_pending: dict[tuple[str, str], dict[str, str | None]] = {}
 
     def _central_ref(self, full_name: str, ref: str | None) -> str | None:
         if (
@@ -72,12 +73,16 @@ class IdempotentGitHub(core.GitHub):
         return super().contents(full_name, path, ref=self._central_ref(full_name, ref))
 
     def get_file(self, full_name: str, path: str, ref: str | None = None):
+        effective_ref = self._central_ref(full_name, ref) or "main"
+        pending = self._central_pending.get((path, effective_ref)) if full_name.casefold() == core.CENTRAL_REPOSITORY.casefold() else None
+        if pending is not None:
+            return str(pending["content"]), str(pending.get("expected_sha") or "")
         # These are read-modify-write documents. Record the actual input revision
         # (including a missing file), not a new SHA looked up after constructing a payload.
         tracked = (full_name.casefold() == core.CENTRAL_REPOSITORY.casefold()
                    and (path == "worker/src/event-consumers.js"
                         or (path.startswith("registry/") and path.endswith("/manifest.json"))))
-        key = (path, self._central_ref(full_name, ref) or "main")
+        key = (path, effective_ref)
         try:
             result = super().get_file(full_name, path, ref=ref)
         except core.ApiError as exc:
@@ -103,6 +108,14 @@ class IdempotentGitHub(core.GitHub):
     def put_file(self, full_name: str, path: str, content: str, message: str, branch: str | None = None) -> None:
         branch = self._central_ref(full_name, branch)
         quoted = urllib.parse.quote(path, safe="/")
+        is_central = full_name.casefold() == core.CENTRAL_REPOSITORY.casefold()
+        key = (path, branch or "main")
+        if is_central and key in self._central_pending:
+            pending = self._central_pending[key]
+            if pending["content"] != content:
+                pending["content"] = content
+                pending["message"] = message
+            return
         existing_sha = None
         try:
             item = self.contents(full_name, path, ref=branch)
@@ -120,11 +133,17 @@ class IdempotentGitHub(core.GitHub):
             if "-> 404:" not in str(exc):
                 raise
 
-        key = (path, branch or "main")
-        if (full_name.casefold() == core.CENTRAL_REPOSITORY.casefold()
-                and key in self._sync_preconditions
+        if (is_central and key in self._sync_preconditions
                 and self._sync_preconditions[key] != existing_sha):
             raise ConcurrentSyncWrite(f"PUT /repos/{full_name}/contents/{quoted} -> 409: changed after reconciliation read")
+
+        if is_central:
+            self._central_pending[key] = {
+                "content": content,
+                "message": message,
+                "expected_sha": existing_sha,
+            }
+            return
 
         body: dict[str, object] = {
             "message": message,
@@ -169,6 +188,73 @@ class IdempotentGitHub(core.GitHub):
                     raise
                 if attempt == 3:
                     raise
+
+    def flush_central_batch(self) -> None:
+        """Publish all staged central catalog/registry files in one atomic commit."""
+        if not self._central_pending:
+            return
+        pending = self._central_pending
+        branches = {branch for _, branch in pending}
+        if len(branches) != 1:
+            self._central_pending = {}
+            raise RuntimeError(f"Central sync batch spans multiple refs: {sorted(branches)}")
+        branch = next(iter(branches))
+        quoted_branch = urllib.parse.quote(branch, safe="")
+        base_path = f"/repos/{core.CENTRAL_REPOSITORY}"
+        try:
+            ref = self.json("GET", f"{base_path}/git/ref/heads/{quoted_branch}")
+            base_sha = str(ref["object"]["sha"])
+            base_commit = self.json("GET", f"{base_path}/git/commits/{base_sha}")
+            base_tree = str(base_commit["tree"]["sha"])
+
+            tree_entries = []
+            for (path, expected_branch), item in sorted(pending.items()):
+                # Recheck each file's original blob precondition immediately before
+                # constructing the tree. A concurrent writer must cause a replan.
+                try:
+                    current = self.contents(core.CENTRAL_REPOSITORY, path, ref=branch)
+                    current_sha = current.get("sha") if isinstance(current, dict) else None
+                except core.ApiError as exc:
+                    if "-> 404:" not in str(exc):
+                        raise
+                    current_sha = None
+                if current_sha != item["expected_sha"]:
+                    raise ConcurrentSyncWrite(
+                        f"Central catalog batch conflict for {path}: expected "
+                        f"{item['expected_sha'] or 'missing'}, found {current_sha or 'missing'}"
+                    )
+                blob = self.json("POST", f"{base_path}/git/blobs", {
+                    "content": item["content"],
+                    "encoding": "utf-8",
+                })
+                tree_entries.append({
+                    "path": path,
+                    "mode": "100644",
+                    "type": "blob",
+                    "sha": blob["sha"],
+                })
+
+            tree = self.json("POST", f"{base_path}/git/trees", {
+                "base_tree": base_tree,
+                "tree": tree_entries,
+            })
+            commit = self.json("POST", f"{base_path}/git/commits", {
+                "message": f"Sync workflow catalog for {branch}",
+                "tree": tree["sha"],
+                "parents": [base_sha],
+            })
+            try:
+                self.json("PATCH", f"{base_path}/git/refs/heads/{quoted_branch}", {
+                    "sha": commit["sha"],
+                    "force": False,
+                })
+            except core.ApiError as exc:
+                raise ConcurrentSyncWrite(
+                    f"Central catalog ref {branch} advanced while the batch was being committed"
+                ) from exc
+        finally:
+            # A failed batch is replanned from fresh reads by retry_repository_sync.
+            self._central_pending = {}
 
     def upsert_variable(self, full_name: str, name: str, value: str) -> None:
         quoted = urllib.parse.quote(name, safe="")

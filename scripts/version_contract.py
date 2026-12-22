@@ -56,13 +56,26 @@ class Version:
 
 
 def run(*args: str, check: bool = True, cwd: Path | None = None) -> str:
-    proc = subprocess.run(
-        args,
-        cwd=str(cwd) if cwd else None,
-        text=True,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-    )
+    # GitHub's API occasionally returns transient 5xx responses. Retrying these
+    # prevents a brief service interruption from failing version-contract runs.
+    attempts = 4
+    for attempt in range(attempts):
+        proc = subprocess.run(
+            args,
+            cwd=str(cwd) if cwd else None,
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+        )
+        output = f"{proc.stdout}{proc.stderr}"
+        transient = proc.returncode != 0 and re.search(
+            r"HTTP (?:502|503|504)|Bad Gateway|Service Unavailable|Gateway Timeout",
+            output,
+            re.IGNORECASE,
+        )
+        if not check or proc.returncode == 0 or not transient or attempt == attempts - 1:
+            break
+        time.sleep(2 ** attempt)
     if check and proc.returncode != 0:
         raise RuntimeError(
             f"command failed ({proc.returncode}): {' '.join(args)}\n{proc.stdout}{proc.stderr}"

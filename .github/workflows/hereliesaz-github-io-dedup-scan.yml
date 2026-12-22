@@ -197,7 +197,7 @@ jobs:
       contents: read
     environment: hereliesaz.github.io
   central_check_finish:
-    if: ${{ always() }}
+    if: ${{ always() && needs.central_check_start.result == 'success' }}
     needs:
       - central_check_start
       - smoke

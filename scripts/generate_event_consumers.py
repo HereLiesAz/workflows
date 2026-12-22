@@ -222,7 +222,7 @@ def build_consumer_map(root: Path = ROOT, *, routing: bool = False, direct: bool
         raw_manifest = manifest_file.read_text(encoding="utf-8")
         # Older retirement writes accidentally appended the two literal characters \\ and n.
         # Accept that exact legacy suffix so one retired repository cannot break the whole map.
-        if raw_manifest.endswith("\\\\n"):
+        if raw_manifest.endswith("\\n"):
             raw_manifest = raw_manifest[:-2]
         manifest = json.loads(raw_manifest)
         if not isinstance(manifest, dict) or not (manifest.get("repository") or {}).get("id"):

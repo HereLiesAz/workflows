@@ -166,10 +166,10 @@ export class RemoteRunRegistry extends DurableObject {
   list(options) { return this.registry.list(options); }
   delete(key) { return this.registry.delete(key); }
   claimJti(claims, now, leaseSeconds) { return this.registry.claimJti(claims, now, leaseSeconds); }
-  releaseJtiClaim(claims) { return this.registry.releaseJtiClaim(claims); }
-  markJtiUsed(claims, now) { return this.registry.markJtiUsed(claims, now); }
+  releaseJtiClaim(claims, claimId) { return this.registry.releaseJtiClaim(claims, claimId); }
+  markJtiUsed(claims, now, claimId) { return this.registry.markJtiUsed(claims, now, claimId); }
   recordRemoteRunStart(key, claims, record, now) { return this.registry.recordRemoteRunStart(key, claims, record, now); }
-  markRemoteRunReported(key, claims, now) { return this.registry.markRemoteRunReported(key, claims, now); }
+  markRemoteRunReported(key, claims, now, claimId) { return this.registry.markRemoteRunReported(key, claims, now, claimId); }
   markExpiredIfCurrent(key, record, now) { return this.registry.markExpiredIfCurrent(key, record, now); }
 }
 const CAPACITY_REGISTRY = "capacity-registry";
@@ -1059,7 +1059,8 @@ async function receiveRemoteRunCallback(request, env) {
   // Reserve the token atomically before any finalizer dispatch. Validation failures and a
   // rejected dispatch release the short lease so a corrected retry can still succeed.
   const store = remoteRunStore(env);
-  if (!(await claimRemoteRunJti(store, claims))) {
+  const claimId = await claimRemoteRunJti(store, claims);
+  if (!claimId) {
     throw new HttpError(409, "Remote-run callback token is already used or being processed");
   }
   let state;
@@ -1078,7 +1079,7 @@ async function receiveRemoteRunCallback(request, env) {
       : `${claims.provider} remote run ${claims.run_ref} failed.`;
     description = sanitizeStatusDescription(body.description, fallback);
   } catch (error) {
-    await releaseRemoteRunJtiClaim(store, claims);
+    await releaseRemoteRunJtiClaim(store, claims, claimId);
     if (error instanceof HttpError) throw error;
     throw new HttpError(400, error instanceof Error ? error.message : "Invalid remote-run callback body");
   }
@@ -1088,8 +1089,9 @@ async function receiveRemoteRunCallback(request, env) {
     await dispatchRemoteRunResult(env, claims, state, description);
     finalizerDispatched = true;
     // The Durable Object marks the latest-run record and JTI used in one serialized write.
-    await markRemoteRunReported(store, claims);
-    await markRemoteRunJtiUsed(store, claims);
+    const reported = await markRemoteRunReported(store, claims, undefined, claimId);
+    if (reported === false) throw new HttpError(409, "Remote-run callback lost its active registry claim");
+    await markRemoteRunJtiUsed(store, claims, undefined, claimId);
   } catch (error) {
     // Do not release a token after an accepted finalizer dispatch: its claim lease prevents
     // concurrent replays while the durable reported-state write is retried/recovers.

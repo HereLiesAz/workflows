@@ -1,7 +1,7 @@
 # Generated for HereLiesAz/MCPserved:.github/workflows/merged-build.yml.
 # Edit the registered source or synchronizer, not this compiled workflow.
 # Generated shared catalog workflow. Do not edit by hand.
-# catalog-source: shared/bb2872c8288aab807ed31eb23d888091eaa0a2ded08b5fe5d043b3527094f56f
+# catalog-source: shared/c90383944d81395fb93fcfd636afc31679de0729ab6d613ac4fbbada84dd453b
 name: MCPserved · Merged Build & Release
 on:
   workflow_dispatch:
@@ -102,7 +102,7 @@ env:
   TARGET_WORKFLOW_NAME: ${{ inputs.target_workflow_name }}
 concurrency:
   group: ${{ inputs.target_workflow_name }}-${{ inputs.target_ref }}-MCPserved
-  cancel-in-progress: false
+  cancel-in-progress: ${{ inputs.target_event_name == 'pull_request' }}
 jobs:
   central_check_start:
     runs-on: ubuntu-latest

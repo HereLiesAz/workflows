@@ -1,7 +1,7 @@
 # Generated for HereLiesAz/azphalt:.github/workflows/ci.yml.
 # Edit the registered source or synchronizer, not this compiled workflow.
 # Generated shared catalog workflow. Do not edit by hand.
-# catalog-source: shared/75ae3fa59c1585f37d6b183fb8ed9a7a89b6bb252818c7616791cc2770f4b989
+# catalog-source: shared/d482f43a879d7d11ccc70d644b22322d8895f3297ca40c326fcaf6f8140ff397
 name: azphalt · CI
 on:
   workflow_dispatch:
@@ -100,6 +100,9 @@ env:
   TARGET_RUN_ATTEMPT: ${{ inputs.target_run_attempt }}
   TARGET_WORKFLOW_REF: ${{ inputs.target_workflow_ref }}
   TARGET_WORKFLOW_NAME: ${{ inputs.target_workflow_name }}
+concurrency:
+  group: ${{ inputs.target_workflow_name }}-${{ inputs.target_event_name == 'pull_request' && inputs.target_ref || inputs.target_sha }}-azphalt
+  cancel-in-progress: ${{ inputs.target_event_name == 'pull_request' }}
 jobs:
   central_check_start:
     runs-on: ubuntu-latest

@@ -9,12 +9,6 @@ export const EVENT_CONSUMERS = {
       "push"
     ]
   },
-  "570087405": {
-    "repository": "HereLiesAz/H-Crypt",
-    "events": [
-      "push"
-    ]
-  },
   "570087564": {
     "repository": "HereLiesAz/SPYBOMB",
     "events": [
@@ -63,18 +57,6 @@ export const EVENT_CONSUMERS = {
       "push"
     ]
   },
-  "762698695": {
-    "repository": "HereLiesAz/ViolentMag",
-    "events": [
-      "push"
-    ]
-  },
-  "772819251": {
-    "repository": "HereLiesAz/SocialMediaHackingToolkit",
-    "events": [
-      "push"
-    ]
-  },
   "812177790": {
     "repository": "HereLiesAz/userrecon",
     "events": [
@@ -83,12 +65,6 @@ export const EVENT_CONSUMERS = {
   },
   "815583491": {
     "repository": "HereLiesAz/SmsBackdoor",
-    "events": [
-      "push"
-    ]
-  },
-  "936266753": {
-    "repository": "HereLiesAz/DjMixer",
     "events": [
       "push"
     ]
@@ -125,42 +101,6 @@ export const EVENT_CONSUMERS = {
       "workflow_dispatch"
     ]
   },
-  "1003091098": {
-    "repository": "HereLiesAz/SemanticCollapse",
-    "events": [
-      "push"
-    ]
-  },
-  "1003114206": {
-    "repository": "HereLiesAz/QuantumKerning",
-    "events": [
-      "push"
-    ]
-  },
-  "1003120303": {
-    "repository": "HereLiesAz/NarrativeIsomorphism",
-    "events": [
-      "push"
-    ]
-  },
-  "1003128947": {
-    "repository": "HereLiesAz/HolographicStrings",
-    "events": [
-      "push"
-    ]
-  },
-  "1003173709": {
-    "repository": "HereLiesAz/VectorialTessellation",
-    "events": [
-      "push"
-    ]
-  },
-  "1003965136": {
-    "repository": "HereLiesAz/HyperGeometricIsomorphis",
-    "events": [
-      "push"
-    ]
-  },
   "1005781629": {
     "repository": "HereLiesAz/pwncatharsis",
     "events": [
@@ -175,12 +115,6 @@ export const EVENT_CONSUMERS = {
   },
   "1014535943": {
     "repository": "HereLiesAz/barterchain",
-    "events": [
-      "push"
-    ]
-  },
-  "1021051092": {
-    "repository": "HereLiesAz/OrtusArts",
     "events": [
       "push"
     ]
@@ -200,34 +134,9 @@ export const EVENT_CONSUMERS = {
   "1031039591": {
     "repository": "HereLiesAz/aive",
     "events": [
+      "pull_request",
       "push",
       "workflow_dispatch"
-    ],
-    "ci": [
-      {
-        "path": ".github/workflows/android-ci.yml",
-        "name": "Android CI"
-      },
-      {
-        "path": ".github/workflows/bitcos-engine.yml",
-        "name": "BITCOS Engine"
-      },
-      {
-        "path": ".github/workflows/dependency-submission.yml",
-        "name": "Dependency Submission"
-      },
-      {
-        "path": ".github/workflows/multiplatform.yml",
-        "name": "Build and Deploy"
-      },
-      {
-        "path": ".github/workflows/rust.yml",
-        "name": "Rust workspace"
-      },
-      {
-        "path": ".github/workflows/termux-proot-watch.yml",
-        "name": "Termux proot watch"
-      }
     ]
   },
   "1033739213": {
@@ -251,12 +160,6 @@ export const EVENT_CONSUMERS = {
   },
   "1035536798": {
     "repository": "HereLiesAz/ReverseLookupAPI",
-    "events": [
-      "push"
-    ]
-  },
-  "1035786921": {
-    "repository": "HereLiesAz/HashDroid",
     "events": [
       "push"
     ]
@@ -318,12 +221,6 @@ export const EVENT_CONSUMERS = {
       }
     ]
   },
-  "1058883325": {
-    "repository": "HereLiesAz/HandJob",
-    "events": [
-      "push"
-    ]
-  },
   "1065113129": {
     "repository": "HereLiesAz/Click",
     "events": [
@@ -364,12 +261,6 @@ export const EVENT_CONSUMERS = {
   },
   "1119317976": {
     "repository": "HereLiesAz/IDEaz-buildtools",
-    "events": [
-      "push"
-    ]
-  },
-  "1120768553": {
-    "repository": "HereLiesAz/IDEaz-flutter-test",
     "events": [
       "push"
     ]
@@ -454,12 +345,6 @@ export const EVENT_CONSUMERS = {
     "events": [
       "push",
       "workflow_dispatch"
-    ]
-  },
-  "1183680299": {
-    "repository": "HereLiesAz/ApathyBasedRendering",
-    "events": [
-      "push"
     ]
   },
   "1187493919": {
@@ -551,12 +436,6 @@ export const EVENT_CONSUMERS = {
   },
   "1252622022": {
     "repository": "HereLiesAz/testpwa",
-    "events": [
-      "push"
-    ]
-  },
-  "1257885100": {
-    "repository": "HereLiesAz/Sail",
     "events": [
       "push"
     ]

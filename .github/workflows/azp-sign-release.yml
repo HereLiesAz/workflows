@@ -90,6 +90,19 @@ jobs:
   central_check_start:
     runs-on: ubuntu-latest
     steps:
+      - name: Enforce fixed privileged repository identity
+        env:
+          GH_TOKEN: ${{ secrets.GH_TOKEN }}
+          TARGET_REPOSITORY: ${{ inputs.target_repository }}
+          TARGET_REPOSITORY_ID: ${{ inputs.target_repository_id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "${TARGET_REPOSITORY,,}" == "hereliesaz/azphalt-timecode" ]] || { echo "::error::This privileged environment is restricted to HereLiesAz/azphalt-timecode" >&2; exit 1; }
+          [[ "$TARGET_REPOSITORY_ID" == "1302010632" ]] || { echo "::error::Target repository ID mismatch" >&2; exit 1; }
+          repo_json="$(gh api "repos/${TARGET_REPOSITORY}")"
+          [[ "$(jq -r '.full_name | ascii_downcase' <<<"$repo_json")" == "hereliesaz/azphalt-timecode" ]] || { echo "::error::Actual repository identity mismatch" >&2; exit 1; }
+          [[ "$(jq -r '.id' <<<"$repo_json")" == "1302010632" ]] || { echo "::error::Actual repository ID mismatch" >&2; exit 1; }
       - name: Validate immutable target identity
         env:
           GH_TOKEN: ${{ secrets.GH_TOKEN }}
@@ -182,7 +195,7 @@ jobs:
     # Shared store signing identity, not a target-repository credential.
     environment: azphalt
   central_check_finish:
-    if: ${{ always() }}
+    if: ${{ always() && needs.central_check_start.result == 'success' }}
     needs:
       - central_check_start
       - sign

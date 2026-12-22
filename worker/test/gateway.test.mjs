@@ -43,6 +43,20 @@ function remoteRunRegistry() {
   const store = new RemoteRunRegistryStore(storage);
   return { binding: { getByName: () => store }, storage };
 }
+
+function fakeKv() {
+  const data = new Map();
+  return {
+    data,
+    async get(key) { return data.get(key)?.value ?? data.get(key) ?? null; },
+    async put(key, value, options = {}) { data.set(key, { value, metadata: options.metadata }); },
+    async delete(key) { data.delete(key); },
+    async list({ prefix = "" } = {}) {
+      const keys = [...data.keys()].filter((k) => k.startsWith(prefix)).sort().map((name) => ({ name, metadata: data.get(name)?.metadata }));
+      return { keys, list_complete: true };
+    },
+  };
+}
 const ORIGIN = "https://gateway.test";
 
 function webhookSecret(token = ENV.DISPATCH_TOKEN) {

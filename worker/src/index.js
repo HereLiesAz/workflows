@@ -6,7 +6,7 @@ import { claimOnce, releaseOnce } from "./once.js";
 import { receiveTestReport } from "./test-report.js";
 import { EVENT_CONSUMERS } from "./event-consumers.js";
 import { pushDropReason, pushFilesKnown, pushWithFiles, quietBranchDropReason, routingDropReason, webhookDropReason } from "./event-filter.js";
-import { createRemoteRunToken, markRemoteRunJtiUsed, markRemoteRunReported, recordRemoteRunStart, remoteRunJtiIsFresh, remoteRunSupersededBy, newRemoteRunJti, normalizeRemoteRunState, sanitizeStatusDescription, sweepExpiredRemoteRuns, verifyRemoteRunToken, REMOTE_RUN_EXPIRED_DESCRIPTION } from "./remote-run.js";
+import { claimRemoteRunJti, createRemoteRunToken, markRemoteRunJtiUsed, markRemoteRunReported, recordRemoteRunStart, releaseRemoteRunJtiClaim, remoteRunSupersededBy, newRemoteRunJti, normalizeRemoteRunState, sanitizeStatusDescription, sweepExpiredRemoteRuns, verifyRemoteRunToken, REMOTE_RUN_EXPIRED_DESCRIPTION } from "./remote-run.js";
 import { receiveWebDeploy } from "./web-deploy.js";
 import { boundCentralIdentity, cancelOlderDuplicates, duplicateIdentity } from "./smart-cancel.js";
 import { PRIMARY_POOL, SECONDARY_POOL, poolForName, isSecondary, verifiedSecondary, chooseExecutor, placeAction, verifyExecutor, archiveDirectory, runKey, eligibleWorkflow, bindingMatchesRun } from "./execution-pools.js";
@@ -1053,32 +1053,32 @@ async function receiveRemoteRunCallback(request, env) {
   }
   if (claims.kind !== "remote-compute") throw new HttpError(400, "Unsupported remote-run kind");
   if (!claims.provider || !claims.run_ref) throw new HttpError(400, "Remote-run token is missing provider identity");
-  // Checked now, recorded only after the finalizer was dispatched: a malformed first request or a
-  // transient GitHub failure must not burn the only token the runner has, so its retry can succeed.
+  // Reserve the token atomically before any finalizer dispatch. Validation failures and a
+  // rejected dispatch release the short lease so a corrected retry can still succeed.
   const store = remoteRunStore(env);
   if (!(await claimRemoteRunJti(store, claims))) {
     throw new HttpError(409, "Remote-run callback token is already used or being processed");
   }
-  // A rerun or retry for the same status replaced this run: its late result must not overwrite the
-  // newer run's status (or cancel the newer finalizer through the shared concurrency group).
-  const newer = await remoteRunSupersededBy(store, claims);
-  if (newer) {
-    await releaseRemoteRunJtiClaim(store, claims);
-    throw new HttpError(409, `Remote run was superseded by central run ${newer.central_run_id} attempt ${newer.run_attempt}`);
-  }
-
-  const body = await readJsonBody(request);
   let state;
+  let description;
   try {
+    // A rerun or retry for the same status replaced this run: its late result must not overwrite the
+    // newer run's status (or cancel the newer finalizer through the shared concurrency group).
+    const newer = await remoteRunSupersededBy(store, claims);
+    if (newer) {
+      throw new HttpError(409, `Remote run was superseded by central run ${newer.central_run_id} attempt ${newer.run_attempt}`);
+    }
+    const body = await readJsonBody(request);
     state = normalizeRemoteRunState(body.state);
+    const fallback = state === "success"
+      ? `${claims.provider} remote run ${claims.run_ref} completed.`
+      : `${claims.provider} remote run ${claims.run_ref} failed.`;
+    description = sanitizeStatusDescription(body.description, fallback);
   } catch (error) {
-    throw new HttpError(400, error instanceof Error ? error.message : "Invalid remote-run state");
+    await releaseRemoteRunJtiClaim(store, claims);
+    if (error instanceof HttpError) throw error;
+    throw new HttpError(400, error instanceof Error ? error.message : "Invalid remote-run callback body");
   }
-
-  const fallback = state === "success"
-    ? `${claims.provider} remote run ${claims.run_ref} completed.`
-    : `${claims.provider} remote run ${claims.run_ref} failed.`;
-  const description = sanitizeStatusDescription(body.description, fallback);
 
   let finalizerDispatched = false;
   try {

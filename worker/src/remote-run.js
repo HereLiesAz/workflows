@@ -215,6 +215,7 @@ export async function sweepExpiredRemoteRuns(store, finalize, now = Math.floor(D
       const record = await readRecord(store, name);
       if (!record || record.state !== "pending") continue;
       if (!(Number(record.exp) + REMOTE_RUN_SWEEP_GRACE_SECONDS < now)) continue;
+      if (typeof store.isJtiProcessing === "function" && await store.isJtiProcessing(record, now)) continue;
       try {
         await finalize(record);
       } catch (error) {

@@ -111,32 +111,37 @@ export class RemoteRunRegistryStore {
       const current = await this.readEntry(key, now * 1000);
       if (current?.value === "1") return false;
       if (current?.value === "processing" && Number(current.claimUntil) > now) return false;
+      const claimId = crypto.randomUUID();
       await this.storage.put(key, {
         value: "processing",
+        claimId,
         claimUntil: now + Math.max(60, Math.trunc(leaseSeconds)),
         expiresAt: (exp + 60) * 1000,
         metadata: { state: "processing", exp },
       });
-      return true;
+      return claimId;
     });
   }
 
-  releaseJtiClaim(claims) {
+  releaseJtiClaim(claims, claimId) {
     return this.serial(async () => {
       const key = jtiKey(claims);
-      if (!key) return false;
+      if (!key || !claimId) return false;
       const current = await this.readEntry(key);
-      if (current?.value !== "processing") return false;
+      if (current?.value !== "processing" || current.claimId !== claimId) return false;
       await this.storage.delete(key);
       return true;
     });
   }
 
-  markJtiUsed(claims, now = Math.floor(Date.now() / 1000)) {
+  markJtiUsed(claims, now = Math.floor(Date.now() / 1000), claimId) {
     return this.serial(async () => {
       const key = jtiKey(claims);
       const exp = Number(claims?.exp);
       if (!key || !Number.isFinite(exp)) return false;
+      const current = await this.readEntry(key, now * 1000);
+      if (claimId && current?.value === "processing" && current.claimId !== claimId) return false;
+      if (claimId && current?.value !== "processing" && current?.value !== "1") return false;
       await this.storage.put(key, {
         value: "1",
         expiresAt: Math.max(now + 60, exp + 60) * 1000,
@@ -161,11 +166,14 @@ export class RemoteRunRegistryStore {
     });
   }
 
-  markRemoteRunReported(key, claims, now = Math.floor(Date.now() / 1000)) {
+  markRemoteRunReported(key, claims, now = Math.floor(Date.now() / 1000), claimId) {
     return this.serial(async () => {
       const entry = await this.readEntry(key, now * 1000);
       const record = parseRecord(entry?.value);
       if (!record || record.jti !== claims.jti) return false;
+      const usedKey = jtiKey(claims);
+      const currentJti = usedKey ? await this.readEntry(usedKey, now * 1000) : null;
+      if (claimId && (currentJti?.value !== "processing" || currentJti.claimId !== claimId)) return false;
       const updated = { ...record, state: "reported" };
       const ttl = Math.max(60, Math.trunc(Number(updated.exp) - now) + REMOTE_RUN_RECORD_GRACE_SECONDS);
       await this.storage.put(key, {
@@ -173,7 +181,6 @@ export class RemoteRunRegistryStore {
         expiresAt: (now + ttl) * 1000,
         metadata: { state: updated.state, exp: updated.exp },
       });
-      const usedKey = jtiKey(claims);
       if (usedKey) {
         await this.storage.put(usedKey, {
           value: "1",

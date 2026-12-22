@@ -509,7 +509,19 @@ jobs:
         uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
         with:
           accept-android-sdk-licenses: true
-          packages: ${{ fromJSON(inputs.purpose_profile_json).android_packages || 'platform-tools' }}
+
+      # setup-android's packages input normalizes dotted platform IDs (for example,
+      # platforms;android-37.0) to the major API only. Install the profile's exact package
+      # IDs directly so minor API platforms remain addressable by Gradle.
+      - name: Install profile Android SDK packages
+        if: ${{ fromJSON(inputs.purpose_profile_json).setup_android == true }}
+        env:
+          ANDROID_PACKAGES: ${{ fromJSON(inputs.purpose_profile_json).android_packages || 'platform-tools' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          read -r -a packages <<< "$ANDROID_PACKAGES"
+          sdkmanager "${packages[@]}"
 
       # Read straight from the profile, not $GITHUB_ENV: the command is multi-line, and a
       # plain KEY=value line in $GITHUB_ENV keeps only its first line.

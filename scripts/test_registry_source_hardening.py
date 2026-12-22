@@ -144,6 +144,27 @@ class AzphaltRegistrySync(unittest.TestCase):
         self.assertNotRegex(self.text, r"git diff[^\n]*\|\s*grep[^\n]*no lockfile field changes")
 
 
+class AndroidGitHubReleaseSdkLicenses(unittest.TestCase):
+    """The generalized Android APK publisher must never wait for SDK license input."""
+
+    def test_compiled_executor_explicitly_accepts_licenses_silently(self):
+        from ruamel.yaml import YAML
+
+        doc = YAML(typ="safe").load(read(".github/workflows/android-github-release.yml"))
+        setup_steps = [
+            step
+            for job in doc["jobs"].values()
+            if isinstance(job, dict)
+            for step in job.get("steps", [])
+            if isinstance(step, dict)
+            and str(step.get("uses", "")).startswith("android-actions/setup-android@")
+        ]
+        self.assertTrue(setup_steps, "central Android GitHub Release must set up the SDK")
+        for step in setup_steps:
+            self.assertIs(step["with"]["accept-android-sdk-licenses"], True)
+            self.assertIs(step["with"]["log-accepted-android-sdk-licenses"], False)
+
+
 class ManifestHashes(unittest.TestCase):
     """An edited source must carry its new hash in the manifest and in the semantic catalog."""
 

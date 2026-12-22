@@ -114,11 +114,15 @@ class IdempotentGitHub(core.GitHub):
                 # A file created only in this batch can be dropped without publishing it.
                 del self._central_pending[key]
             else:
+                original_content = (
+                    pending.get("original_content") if pending is not None
+                    else self._central_original_contents.get(key)
+                )
                 self._central_pending[key] = {
                     "content": None,
                     "message": body.get("message", "Remove obsolete catalog file"),
                     "expected_sha": expected_sha,
-                    "original_content": self._central_original_contents.get(key),
+                    "original_content": original_content,
                     "delete": True,
                 }
             return None

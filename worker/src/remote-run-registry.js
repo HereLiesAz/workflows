@@ -123,6 +123,15 @@ export class RemoteRunRegistryStore {
     });
   }
 
+  isJtiProcessing(claims, now = Math.floor(Date.now() / 1000)) {
+    return this.serial(async () => {
+      const key = jtiKey(claims);
+      if (!key) return false;
+      const current = await this.readEntry(key, now * 1000);
+      return current?.value === "processing" && Number(current.claimUntil) > now;
+    });
+  }
+
   releaseJtiClaim(claims, claimId) {
     return this.serial(async () => {
       const key = jtiKey(claims);

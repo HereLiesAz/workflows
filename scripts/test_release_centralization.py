@@ -1112,3 +1112,50 @@ with _avtmp.TemporaryDirectory() as _av_dir:
     assert _av_resolve("", "template")[0] != 0
     assert _av_resolve("", "normalized")[0] == 0
 print("Aive central release (GitHub APK and desktop installers) contract ok")
+
+# Execute the real PyPI publisher against a fake index and OIDC issuer. The index's
+# independently specified audience must be used, not the host; uploads follow a successful mint.
+_pypi_doc = load_yaml(Path(".github/workflows/python-package-publish.yml").read_text(encoding="utf-8"))
+_pypi_step = next(s for s in _pypi_doc["jobs"]["publish"]["steps"] if s.get("name") == "Publish with trusted publishing")
+with _avtmp.TemporaryDirectory() as _pypi_tmp:
+    _pypi_root = Path(_pypi_tmp)
+    _pypi_bin = _pypi_root / "bin"
+    _pypi_bin.mkdir()
+    (_pypi_bin / "curl").write_text('''#!/bin/bash
+set -eu
+case "$*" in
+  *"https://$PYPI_HOST/_/oidc/audience")
+    if [[ "$FAIL_STAGE" == audience ]]; then echo '{}'; else printf '{"audience":"%s"}\\n' "$EXPECTED_AUDIENCE"; fi ;;
+  *"$ACTIONS_ID_TOKEN_REQUEST_URL")
+    [[ " $* " == *" audience=$EXPECTED_AUDIENCE "* ]] || exit 91
+    echo '{"value":"fixture-oidc"}' ;;
+  *"https://$PYPI_HOST/_/oidc/mint-token")
+    [[ "$*" == *fixture-oidc* ]] || exit 92
+    if [[ "$FAIL_STAGE" == mint ]]; then exit 22; fi
+    echo '{"token":"fixture-upload"}' ;;
+  *) exit 93 ;;
+esac
+''')
+    (_pypi_bin / "python").write_text('''#!/bin/bash
+set -eu
+[[ "$TWINE_PASSWORD" == fixture-upload && "$TWINE_USERNAME" == __token__ ]] || exit 94
+printf '%s\\n' "$*" >> "$TRACE"
+''')
+    for _pypi_stub in _pypi_bin.iterdir():
+        _pypi_stub.chmod(0o755)
+    _pypi_trace = _pypi_root / "trace"
+    for _pypi_host, _pypi_audience, _pypi_fail in (("pypi.org", "pypi", ""), ("test.pypi.org", "testpypi", ""), ("pypi.org", "pypi", "audience"), ("pypi.org", "pypi", "mint")):
+        _pypi_trace.write_text("")
+        _pypi_env = dict(_avos.environ, PATH=str(_pypi_bin) + ":" + _avos.environ["PATH"],
+                         PYPI_HOST=_pypi_host, EXPECTED_AUDIENCE=_pypi_audience, FAIL_STAGE=_pypi_fail,
+                         PYPI_INDEX_URL="https://upload.example.invalid/legacy/", RUNNER_TEMP=_pypi_tmp,
+                         PROFILE_JSON='{"package_dirs":["data","engine"]}', TRACE=str(_pypi_trace),
+                         ACTIONS_ID_TOKEN_REQUEST_TOKEN="fixture-request", ACTIONS_ID_TOKEN_REQUEST_URL="https://issuer.example.invalid/token?api-version=2")
+        _pypi_result = _avsub.run(["bash", "-c", _pypi_step["run"]], env=_pypi_env, capture_output=True, text=True)
+        _pypi_uploads = _pypi_trace.read_text().splitlines()
+        if _pypi_fail:
+            assert _pypi_result.returncode != 0 and not _pypi_uploads, _pypi_result
+        else:
+            assert _pypi_result.returncode == 0, _pypi_result.stderr
+            assert len(_pypi_uploads) == 2 and "/dist/data/" in _pypi_uploads[0] and "/dist/engine/" in _pypi_uploads[1], _pypi_uploads
+print("PyPI trusted-publishing audience and fail-closed contract ok")

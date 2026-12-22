@@ -75,7 +75,9 @@ jobs:
             if [[ -n "${registered_ids[$repository]:-}" ]]; then
               continue
             fi
-            record="${repository}"$'\t\tnew'
+            # Bash read collapses adjacent whitespace IFS separators. Keep an explicit
+            # placeholder until registration returns the real repository ID.
+            record="${repository}"$'\t0\tnew'
             repositories="$(jq -c --arg value "$record" '. + [$value]' <<<"$repositories")"
             new_count=$((new_count + 1))
           done < <(jq -r '.repositories[]' <<<"$scraped")
@@ -186,6 +188,24 @@ jobs:
             echo "::group::Sync ${repository}"
 
             if [[ "$registration_state" == "new" ]]; then
+              if ! repository_info="$(gh api "repos/${repository}")" || ! jq -e '.private == false and .owner.id == 103241502 and (.owner.login | ascii_downcase) == "hereliesaz" and (.archived | type) == "boolean"' <<<"$repository_info" >/dev/null || ! repository_id="$(jq -er '.id | numbers' <<<"$repository_info")" || [[ ! "$repository_id" =~ ^[0-9]+$ ]]; then
+                record_failure "$repository" "repository unavailable"
+                echo "::endgroup::"
+                continue
+              fi
+              # Self-managed Actions remain excluded after a repository rename.
+              if [[ "$repository_id" == "1452456930" ]]; then
+                echo "- Self-managed Actions: ${repository}" >> "$GITHUB_STEP_SUMMARY"
+                jq -nc --arg repo "$repository" '{repository:$repo,status:"success",detail:"self-managed"}' >> "$REPORT_FILE"
+                echo "::endgroup::"
+                continue
+              fi
+              if [[ "$(jq -r '.archived' <<<"$repository_info")" == true ]]; then
+                echo "- Archived (read-only): ${repository}" >> "$GITHUB_STEP_SUMMARY"
+                jq -nc --arg repo "$repository" '{repository:$repo,status:"success",detail:"archived"}' >> "$REPORT_FILE"
+                echo "::endgroup::"
+                continue
+              fi
               if ! oidc_response="$(curl --fail-with-body --silent --show-error --connect-timeout 10 --max-time 60 \
                 -H "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" \
                 "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=hereliesaz-workflows")"; then
@@ -203,7 +223,7 @@ jobs:
                 continue
               fi
 
-              payload="$(jq -nc --arg repository "$repository" '{repository:$repository}')"
+              payload="$(jq -nc --arg repository "$repository" --arg repository_id "$repository_id" '{repository:$repository,repository_id:$repository_id}')"
               if ! registration_response="$(curl --fail-with-body --silent --show-error --connect-timeout 10 --max-time 60 \
                 -X POST "${WORKER_URL%/}/register" \
                 -H "Authorization: Bearer $oidc_token" \
@@ -215,9 +235,9 @@ jobs:
                 continue
               fi
 
-              repository_id="$(jq -r '.repository_id // empty' <<<"$registration_response")"
-              if [[ -z "$repository_id" ]]; then
-                echo "::error::Webhook registration did not return repository ID for ${repository}"
+              registered_id="$(jq -r '.repository_id // empty' <<<"$registration_response")"
+              if [[ "$registered_id" != "$repository_id" ]]; then
+                echo "::error::Webhook registration did not return the expected repository ID for ${repository}"
                 record_failure "$repository" "webhook registration response"
                 echo "::endgroup::"
                 continue
@@ -233,8 +253,11 @@ jobs:
               --worker-url "$WORKER_URL" \
               --json-output "$out" "${mode[@]}"; then
               cat "$out"
-              if [[ "$READMES_ONLY" == true && "$(jq -r '.status // empty' "$out")" == archived ]]; then
+              if [[ "$(jq -r '.status // empty' "$out")" == archived ]]; then
                 echo "- Archived (read-only): ${repository}" >> "$GITHUB_STEP_SUMMARY"
+                jq -nc --arg repo "$repository" '{repository:$repo,status:"success",detail:"archived"}' >> "$REPORT_FILE"
+                echo "::endgroup::"
+                continue
               fi
               echo "- ✅ ${repository}" >> "$GITHUB_STEP_SUMMARY"
               jq -nc --arg repo "$repository" --arg status "success" \

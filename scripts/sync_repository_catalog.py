@@ -1129,7 +1129,7 @@ def sync_repository(gh: GitHub, full_name: str, worker_url: str, dry_run: bool =
         manifest["repository_status"] = status
         manifest["repository"] = manifest.get("repository") or {"id": repository_id, "full_name": full_name}
         if not dry_run:
-            gh.put_file(CENTRAL_REPOSITORY, manifest_path(repository_id), json.dumps(manifest, indent=2, sort_keys=True) + "\\n", f"Mark {full_name} workflows {status}", branch="main")
+            gh.put_file(CENTRAL_REPOSITORY, manifest_path(repository_id), json.dumps(manifest, indent=2, sort_keys=True) + "\n", f"Mark {full_name} workflows {status}", branch="main")
         return {"repository": full_name, "repository_id": repository_id, "status": status, "reason": reason, "retired_workflows": retired, "manifest": manifest_path(repository_id)}
 
     try:

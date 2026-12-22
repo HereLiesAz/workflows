@@ -1257,10 +1257,10 @@ def sync_repository(gh, repository: str, worker_url: str, dry_run: bool, reposit
         repo_info = gh.repo(repository)
     except core.ApiError as exc:
         if "-> 404:" in str(exc):
-            return core.sync_repository(gh, repository, worker_url, dry_run, repository_id=repository_id)
+            return _base_sync_repository(gh, repository, worker_url, dry_run, repository_id=repository_id)
         raise
     if repo_info.get("private"):
-        return core.sync_repository(gh, repository, worker_url, dry_run, repository_id=repository_id)
+        return _base_sync_repository(gh, repository, worker_url, dry_run, repository_id=repository_id)
     owner = repo_info.get("owner") or {}
     if str(owner.get("id")) != str(core.OWNER_ID) or str(owner.get("login", "")).casefold() != core.OWNER_LOGIN.casefold():
         raise RuntimeError(f"Refusing to sync {repository}: repository is not owned by {core.OWNER_LOGIN}")

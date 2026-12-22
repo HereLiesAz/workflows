@@ -838,7 +838,7 @@ jobs:
       target: ${{ fromJSON(inputs.purpose_profile_json).smoke_test_target || 'google_apis' }}
 
   central_check_finish:
-    if: ${{ always() && github.event_name == 'workflow_dispatch' }}
+    if: ${{ always() && github.event_name == 'workflow_dispatch' && needs.central_check_start.result == 'success' }}
     needs:
       - central_check_start
       - version_contract

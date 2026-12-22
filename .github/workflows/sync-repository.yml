@@ -524,10 +524,16 @@ jobs:
         run: |
           set -euo pipefail
           ref="refs/heads/$CENTRAL_SYNC_BRANCH"
-          if ! git ls-remote --exit-code --heads origin "$ref" >/dev/null 2>&1; then
-            echo "No central sync branch was created."
-            echo "folded=true" >> "$GITHUB_OUTPUT"
-            exit 0
+          if remote_ref="$(git ls-remote --exit-code --heads origin "$ref")"; then
+            :
+          else
+            status=$?
+            if [[ "$status" -eq 2 ]]; then
+              echo "No central sync branch was created."
+              echo "folded=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            exit "$status"
           fi
 
           git config user.name "github-actions[bot]"

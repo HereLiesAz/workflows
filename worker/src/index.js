@@ -1024,7 +1024,10 @@ async function dispatchRemoteRunResult(env, run, state, description) {
 // Hourly (the cron in wrangler.jsonc): a remote run whose kernel died never calls back, so its
 // commit status would stay pending forever. Fail every run still pending after its token expired.
 function remoteRunStore(env) {
-  return env.REMOTE_RUN_REGISTRY?.getByName("remote-run-registry") || env.REMOTE_RUN_JTI;
+  if (!env.REMOTE_RUN_REGISTRY) {
+    throw new HttpError(503, "Remote-run callback registry is unavailable");
+  }
+  return env.REMOTE_RUN_REGISTRY.getByName("remote-run-registry");
 }
 
 async function sweepRemoteRuns(env, now = Math.floor(Date.now() / 1000)) {

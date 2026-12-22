@@ -1095,7 +1095,7 @@ async function receiveRemoteRunCallback(request, env) {
   } catch (error) {
     // Do not release a token after an accepted finalizer dispatch: its claim lease prevents
     // concurrent replays while the durable reported-state write is retried/recovers.
-    if (!finalizerDispatched) await releaseRemoteRunJtiClaim(store, claims);
+    if (!finalizerDispatched) await releaseRemoteRunJtiClaim(store, claims, claimId);
     throw error;
   }
 

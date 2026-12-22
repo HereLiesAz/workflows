@@ -58,15 +58,15 @@ export async function claimRemoteRunJti(store, claims, now = Math.floor(Date.now
 }
 
 /** Release a reservation only when validation or finalizer dispatch failed before acceptance. */
-export async function releaseRemoteRunJtiClaim(store, claims) {
-  if (typeof store?.releaseJtiClaim === "function") return store.releaseJtiClaim(claims);
+export async function releaseRemoteRunJtiClaim(store, claims, claimId) {
+  if (typeof store?.releaseJtiClaim === "function") return store.releaseJtiClaim(claims, claimId);
 }
 
 /** Records the jti as used. Call it only once the callback was accepted and the finalizer dispatched. */
-export async function markRemoteRunJtiUsed(store, claims, now = Math.floor(Date.now() / 1000)) {
+export async function markRemoteRunJtiUsed(store, claims, now = Math.floor(Date.now() / 1000), claimId) {
   const key = store ? jtiKey(claims) : null;
   if (!key) return;
-  if (typeof store.markJtiUsed === "function") return store.markJtiUsed(claims, now);
+  if (typeof store.markJtiUsed === "function") return store.markJtiUsed(claims, now, claimId);
   const ttl = Math.max(60, Math.trunc(Number(claims.exp) - now) + 60);
   await store.put(key, "1", { expirationTtl: ttl });
 }
@@ -186,12 +186,12 @@ export async function remoteRunSupersededBy(store, claims) {
 }
 
 /** Marks the token's record reported, so the sweep leaves it alone. Only for the recorded token. */
-export async function markRemoteRunReported(store, claims, now = Math.floor(Date.now() / 1000)) {
+export async function markRemoteRunReported(store, claims, now = Math.floor(Date.now() / 1000), claimId) {
   if (!store) return;
   const key = remoteRunRecordKey(claims);
   if (!key) return;
   if (typeof store.markRemoteRunReported === "function") {
-    return store.markRemoteRunReported(key, claims, now);
+    return store.markRemoteRunReported(key, claims, now, claimId);
   }
   const record = await readRecord(store, key);
   if (!record || record.jti !== claims.jti) return;

@@ -166,6 +166,7 @@ export class RemoteRunRegistry extends DurableObject {
   list(options) { return this.registry.list(options); }
   delete(key) { return this.registry.delete(key); }
   claimJti(claims, now, leaseSeconds) { return this.registry.claimJti(claims, now, leaseSeconds); }
+  isJtiProcessing(claims, now) { return this.registry.isJtiProcessing(claims, now); }
   releaseJtiClaim(claims, claimId) { return this.registry.releaseJtiClaim(claims, claimId); }
   markJtiUsed(claims, now, claimId) { return this.registry.markJtiUsed(claims, now, claimId); }
   recordRemoteRunStart(key, claims, record, now) { return this.registry.recordRemoteRunStart(key, claims, record, now); }

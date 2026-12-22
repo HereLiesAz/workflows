@@ -341,7 +341,13 @@ def main() -> int:
             if args.readmes_only:
                 result = operation(gh, args.repository, args.worker_url, args.dry_run)
             else:
+                # Every retry starts from a fresh remote snapshot. Publish the staged
+                # central batch only after the entire target reconciliation succeeds.
+                gh._central_pending = {}
+                gh._central_original_contents = {}
                 result = operation(gh, args.repository, args.worker_url, args.dry_run, repository_id=args.repository_id)
+                if not args.dry_run:
+                    gh.flush_central_batch()
             break
         except core.ApiError as exc:
             cause = exc.__cause__

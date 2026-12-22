@@ -115,6 +115,20 @@ test("hourly cleanup removes expired JTI keys but keeps live reservations", asyn
   assert.equal(await store.get("remote-run-jti:live-token-123456789"), "processing");
 });
 
+test("expiry sweep leaves an actively claimed callback pending", async () => {
+  const store = new RemoteRunRegistryStore(new MemoryStorage());
+  const key = "remote-run-latest:HereLiesAz/example:" + RUN.target_check_sha + ":" + RUN.source_workflow_path;
+  await store.recordRemoteRunStart(key, RUN, { state: "pending", ...RUN }, 1_000);
+  const claimId = await store.claimJti(RUN, 1_000, 600);
+  assert.ok(claimId);
+  assert.equal(await store.isJtiProcessing(RUN, 1_000), true);
+  assert.equal(await store.markExpiredIfCurrent(key, RUN, 1_700), false);
+  await store.releaseJtiClaim(RUN, claimId);
+  assert.equal(await store.isJtiProcessing(RUN, 1_700), false);
+  assert.equal(await store.markExpiredIfCurrent(key, RUN, 1_700), true);
+  assert.equal(JSON.parse(await store.get(key)).state, "expired");
+});
+
 test("expiry marking never overwrites a newer pending run", async () => {
   const store = new RemoteRunRegistryStore(new MemoryStorage());
   const key = "remote-run-latest:HereLiesAz/example:" + RUN.target_check_sha + ":" + RUN.source_workflow_path;

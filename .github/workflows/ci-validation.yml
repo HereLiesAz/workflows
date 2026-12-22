@@ -996,7 +996,7 @@ jobs:
     # after cancellation can leave the run queued for a runner, which keeps its concurrency
     # slot and target workflow status alive indefinitely. A newer run will supersede the
     # pending status for the same source workflow.
-    if: ${{ always() && !cancelled() }}
+    if: ${{ always() && !cancelled() && needs.central_check_start.result == 'success' }}
     needs:
       - central_check_start
       - validate_python

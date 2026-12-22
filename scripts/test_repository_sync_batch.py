@@ -29,8 +29,19 @@ def test_multiple_central_files_publish_as_one_git_commit():
 
     with patch.object(gh, "contents", side_effect=contents):
         gh.put_file(core.CENTRAL_REPOSITORY, "registry/1/manifest.json", "manifest\n", "manifest", branch="main")
-        gh.put_file(core.CENTRAL_REPOSITORY, "registry/1/workflow.source.yml", "workflow\n", "source", branch="main")
+        gh._central_original_contents[("registry/1/obsolete.yml", "main")] = "obsolete\n"
+        gh.json(
+            "DELETE",
+            f"/repos/{core.CENTRAL_REPOSITORY}/contents/registry/1/obsolete.yml",
+            {"message": "remove obsolete workflow", "sha": "blob-old", "branch": "main"},
+        )
         assert gh.get_file(core.CENTRAL_REPOSITORY, "registry/1/manifest.json")[0] == "manifest\n"
+        try:
+            gh.get_file(core.CENTRAL_REPOSITORY, "registry/1/obsolete.yml")
+        except core.ApiError as exc:
+            assert "-> 404:" in str(exc)
+        else:
+            raise AssertionError("staged deletion should read as missing")
         assert len(gh._central_pending) == 2
 
     calls = []
@@ -45,6 +56,7 @@ def test_multiple_central_files_publish_as_one_git_commit():
             return {"sha": f"blob-{len([c for c in calls if c[1].endswith('/git/blobs')])}"}
         if method == "POST" and path.endswith("/git/trees"):
             staged_contents.update({item["path"]: item["sha"] for item in body["tree"]})
+            assert any(item["path"] == "registry/1/obsolete.yml" and item["sha"] is None for item in body["tree"])
             return {"sha": "new-tree"}
         if method == "POST" and path.endswith("/git/commits"):
             assert body["parents"] == ["base-commit"]
@@ -59,8 +71,9 @@ def test_multiple_central_files_publish_as_one_git_commit():
 
     assert set(staged_contents) == {
         "registry/1/manifest.json",
-        "registry/1/workflow.source.yml",
+        "registry/1/obsolete.yml",
     }
+    assert staged_contents["registry/1/obsolete.yml"] is None
     assert len([call for call in calls if call[0] == "POST" and call[1].endswith("/git/commits")]) == 1
     assert len([call for call in calls if call[0] == "PATCH" and call[1].endswith("/git/refs/heads/main")]) == 1
     assert not gh._central_pending

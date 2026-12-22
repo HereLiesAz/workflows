@@ -104,7 +104,7 @@ class IdempotentGitHub(core.GitHub):
             file_path = urllib.parse.unquote(path[len(contents_prefix):])
             branch = self._central_ref(core.CENTRAL_REPOSITORY, body.get("branch")) or "main"
             key = (file_path, branch)
-            expected_sha = body.get("sha")
+            expected_sha = body.get("sha") or None
             if key in self._sync_preconditions and self._sync_preconditions[key] != expected_sha:
                 raise ConcurrentSyncWrite(
                     f"DELETE /repos/{core.CENTRAL_REPOSITORY}/contents/{file_path} -> 409: changed after reconciliation read"

@@ -112,11 +112,14 @@ class IdempotentGitHub(core.GitHub):
         key = (path, branch or "main")
         if is_central and key in self._central_pending:
             pending = self._central_pending[key]
-            if pending["content"] != content:
+            if content == pending["original_content"]:
+                del self._central_pending[key]
+            elif pending["content"] != content:
                 pending["content"] = content
                 pending["message"] = message
             return
         existing_sha = None
+        existing_content = None
         try:
             item = self.contents(full_name, path, ref=branch)
             if isinstance(item, dict):
@@ -124,10 +127,10 @@ class IdempotentGitHub(core.GitHub):
                 encoded = item.get("content")
                 if item.get("encoding") == "base64" and isinstance(encoded, str):
                     try:
-                        existing = base64.b64decode(encoded).decode()
+                        existing_content = base64.b64decode(encoded).decode()
                     except Exception:
-                        existing = None
-                    if existing == content:
+                        existing_content = None
+                    if existing_content == content:
                         return
         except core.ApiError as exc:
             if "-> 404:" not in str(exc):
@@ -142,6 +145,7 @@ class IdempotentGitHub(core.GitHub):
                 "content": content,
                 "message": message,
                 "expected_sha": existing_sha,
+                "original_content": existing_content,
             }
             return
 
@@ -208,7 +212,7 @@ class IdempotentGitHub(core.GitHub):
             base_tree = str(base_commit["tree"]["sha"])
 
             tree_entries = []
-            for (path, expected_branch), item in sorted(pending.items()):
+            for (path, _expected_branch), item in sorted(pending.items()):
                 # Recheck each file's original blob precondition immediately before
                 # constructing the tree. A concurrent writer must cause a replan.
                 try:

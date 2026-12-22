@@ -51,7 +51,7 @@ class RacingGitHub(retry.IdempotentGitHub):
         self.central_sync_branch = ""
         self.after = after
         self.reads = 0
-        self.writes = []
+        self.calls = []
 
     def contents(self, full_name, path, ref=None):
         self.reads += 1
@@ -59,41 +59,54 @@ class RacingGitHub(retry.IdempotentGitHub):
         return {"type": "file", "sha": sha, "encoding": "base64", "content": base64.b64encode(value.encode()).decode()}
 
     def json(self, method, path, body=None):
-        self.writes.append(dict(body))
-        if len(self.writes) == 1:
-            try:
-                raise urllib.error.HTTPError("https://api.github.com" + path, 409, "Conflict", {}, None)
-            except urllib.error.HTTPError as cause:
-                raise core.ApiError("PUT https://api.github.com" + path + " -> 409: Conflict") from cause
+        self.calls.append((method, path, body))
+        if method == "GET" and path.endswith("/git/ref/heads/main"):
+            return {"object": {"sha": "base"}}
+        if method == "GET" and path.endswith("/git/commits/base"):
+            return {"tree": {"sha": "tree"}}
+        if method == "POST" and path.endswith("/git/blobs"):
+            return {"sha": "new-blob"}
+        if method == "POST" and path.endswith("/git/trees"):
+            return {"sha": "new-tree"}
+        if method == "POST" and path.endswith("/git/commits"):
+            return {"sha": "new-commit"}
+        if method == "PATCH" and path.endswith("/git/refs/heads/main"):
+            return {"object": {"sha": "new-commit"}}
+        raise AssertionError(f"unexpected GitHub API call: {method} {path}")
 
 
-with patch.object(retry.time, "sleep"):
-    for after, expected_writes in [(("old", "old content"), 2), (("new", "desired"), 1)]:
-        gh = RacingGitHub(after)
-        gh.put_file("HereLiesAz/workflows", "a.yml", "desired", "test", branch="main")
-        assert len(gh.writes) == expected_writes
-        assert all(body["sha"] == "old" for body in gh.writes)
+# A batch publishes when the original blob is still current.
+gh = RacingGitHub(("old", "old content"))
+gh.put_file("HereLiesAz/workflows", "a.yml", "desired", "test", branch="main")
+assert len(gh._central_pending) == 1
+gh.flush_central_batch()
+assert len([call for call in gh.calls if call[0] == "POST" and call[1].endswith("/git/blobs")]) == 1
+assert len([call for call in gh.calls if call[0] == "PATCH"]) == 1
 
-    # The race can occur before put_file begins. Its preliminary GET must
-    # not silently replace the SHA of the document used to generate the payload.
-    gh = RacingGitHub(("new", "concurrent registry update"))
-    repo = "HereLiesAz/workflows"
-    path = "registry/123/manifest.json"
-    assert gh.get_file(repo, path, ref="main") == ("old content", "old")
-    try:
-        gh.put_file(repo, path, "desired", "test", branch="main")
-    except retry.ConcurrentSyncWrite:
-        assert not gh.writes
-    else:
-        raise AssertionError("read-modify-write lost a concurrent update")
+# If the blob changes after staging, the batch aborts before creating any blobs.
+gh = RacingGitHub(("new", "desired"))
+gh.put_file("HereLiesAz/workflows", "a.yml", "desired", "test", branch="main")
+try:
+    gh.flush_central_batch()
+except retry.ConcurrentSyncWrite:
+    assert not [call for call in gh.calls if call[0] in {"POST", "PATCH"}]
+else:
+    raise AssertionError("central batch overwrote a concurrent change")
 
-    gh = RacingGitHub(("new", "someone else's content"))
-    try:
-        gh.put_file("HereLiesAz/workflows", "a.yml", "desired", "test", branch="main")
-    except core.ApiError as exc:
-        assert isinstance(exc, retry.ConcurrentSyncWrite)
-        assert len(gh.writes) == 1, "a new blob must trigger a replan, not a stale overwrite"
-    else:
-        raise AssertionError("concurrent change was overwritten")
+# A retry sees the desired content already present and becomes a no-op.
+gh.put_file("HereLiesAz/workflows", "a.yml", "desired", "test", branch="main")
+assert not gh._central_pending
+
+# A race between the reconciliation read and staging is rejected immediately.
+gh = RacingGitHub(("new", "someone else's content"))
+repo = "HereLiesAz/workflows"
+path = "registry/123/manifest.json"
+assert gh.get_file(repo, path, ref="main") == ("old content", "old")
+try:
+    gh.put_file(repo, path, "desired", "test", branch="main")
+except retry.ConcurrentSyncWrite:
+    assert not gh._central_pending
+else:
+    raise AssertionError("read-modify-write lost a concurrent update")
 
 print("ok")

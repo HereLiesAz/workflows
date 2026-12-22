@@ -40,10 +40,12 @@ test("concurrent callback claims are serialized and only one wins", async () => 
 
 test("a failed callback can release its lease, while a completed callback is single-use", async () => {
   const store = new RemoteRunRegistryStore(new MemoryStorage());
-  assert.equal(await store.claimJti(RUN, 1_000, 600), true);
-  assert.equal(await store.releaseJtiClaim(RUN), true);
-  assert.equal(await store.claimJti(RUN, 1_000, 600), true);
-  assert.equal(await store.markJtiUsed(RUN, 1_000), true);
+  const firstClaim = await store.claimJti(RUN, 1_000, 600);
+  assert.ok(firstClaim);
+  assert.equal(await store.releaseJtiClaim(RUN, firstClaim), true);
+  const secondClaim = await store.claimJti(RUN, 1_000, 600);
+  assert.ok(secondClaim);
+  assert.equal(await store.markJtiUsed(RUN, 1_000, secondClaim), true);
   assert.equal(await store.claimJti(RUN, 1_000, 600), false);
 });
 
@@ -64,8 +66,9 @@ test("reported state and token consumption are one serialized write", async () =
   const store = new RemoteRunRegistryStore(new MemoryStorage());
   const key = "remote-run-latest:HereLiesAz/example:" + RUN.target_check_sha + ":" + RUN.source_workflow_path;
   await store.recordRemoteRunStart(key, RUN, { state: "pending", ...RUN }, 1_000);
-  assert.equal(await store.claimJti(RUN, 1_000, 600), true);
-  assert.equal(await store.markRemoteRunReported(key, RUN, 1_000), true);
+  const claimId = await store.claimJti(RUN, 1_000, 600);
+  assert.ok(claimId);
+  assert.equal(await store.markRemoteRunReported(key, RUN, 1_000, claimId), true);
   assert.equal(JSON.parse(await store.get(key)).state, "reported");
   assert.equal(await store.get("remote-run-jti:" + RUN.jti), "1");
   assert.equal(await store.claimJti(RUN, 1_000, 600), false);

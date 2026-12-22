@@ -76,8 +76,9 @@ export async function markRemoteRunJtiUsed(store, claims, now = Math.floor(Date.
  * Returns true when the token may be used.
  */
 export async function consumeRemoteRunJti(store, claims, now = Math.floor(Date.now() / 1000)) {
-  if (!(await remoteRunJtiIsFresh(store, claims))) return false;
-  await markRemoteRunJtiUsed(store, claims, now);
+  const claimId = await claimRemoteRunJti(store, claims, now);
+  if (!claimId) return false;
+  await markRemoteRunJtiUsed(store, claims, now, claimId);
   return true;
 }
 

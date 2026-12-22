@@ -211,7 +211,7 @@ def _version_contract_job() -> dict:
             {
                 "name": "Advance canonical version",
                 "id": "version",
-                "uses": "HereLiesAz/workflows/.github/actions/version-contract@main",
+                "uses": "HereLiesAz/workflows/.github/actions/version-contract@8d84df79b40aa5fb756add3a30d2053faf06381f",
                 "with": {
                     "target_repository": "${{ inputs.target_repository }}",
                     "target_sha": "${{ inputs.target_sha }}",
@@ -374,6 +374,26 @@ def compile_central(source_text: str, target: dict, source_path: str, check_name
     if not start_steps:
         raise ValueError("compiled workflow is missing target identity validation")
     start["steps"] = [
+        {
+            "name": "Validate target repository and environment binding",
+            "env": {
+                "GH_TOKEN": "${{ secrets.GH_TOKEN }}",
+                "TARGET_REPOSITORY": "${{ inputs.target_repository }}",
+                "TARGET_REPOSITORY_ID": "${{ inputs.target_repository_id }}",
+                "TARGET_REPOSITORY_NAME": "${{ inputs.target_repository_name }}",
+            },
+            "shell": "bash",
+            "run": """set -euo pipefail
+repo_json="$(gh api "repos/${TARGET_REPOSITORY}")"
+actual_full_name="$(jq -r '.full_name' <<<"$repo_json")"
+actual_repo_name="$(jq -r '.name' <<<"$repo_json")"
+actual_repo_id="$(jq -r '.id' <<<"$repo_json")"
+[[ "${actual_full_name,,}" == "${TARGET_REPOSITORY,,}" ]] || { echo "::error::Repository full-name mismatch" >&2; exit 1; }
+[[ "$actual_repo_id" == "$TARGET_REPOSITORY_ID" ]] || { echo "::error::Repository ID mismatch" >&2; exit 1; }
+if [[ -n "${TARGET_REPOSITORY_NAME:-}" ]]; then
+  [[ "${actual_repo_name,,}" == "${TARGET_REPOSITORY_NAME,,}" ]] || { echo "::error::Repository/environment name mismatch" >&2; exit 1; }
+fi""",
+        },
         start_steps[0],
         {
             "name": "Set target status pending",
@@ -391,6 +411,7 @@ fi''',
         },
     ]
 
+    finish["if"] = "${{ always() && needs.central_check_start.result == 'success' }}"
     finish["steps"] = [
         {
             "name": "Complete target status",
@@ -808,7 +829,7 @@ REPOSITORY_REVIEWED_WORKFLOW_BLOBS = {
     # commit and the Pages deploy both belong to the target's own token and environment. The
     # reviewed text is docs/callers/infinite-prompts-pages.yml (scripts/test_pinned_assets_pages.py).
     "hereliesaz/infinite-prompts": {
-        ".github/workflows/pages.yml": "925051fb45e28eaedce73c30a29beac3b15bb513",
+        ".github/workflows/pages.yml": "101de92576a0572f804d81cbc491db714bb776fa",
     },
     # Calls the caller-local pinned-asset-vendor.yml alone: commits the Azrienoch font release pinned in
     # fonts/azrienoch.pin.json (tag and SHA-256 per asset) under vendor/azrienoch, so the vendored font is

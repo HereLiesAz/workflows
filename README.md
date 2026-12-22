@@ -115,7 +115,7 @@ permissions:
 steps:
   # ... build and test ...
   - if: always()
-    uses: HereLiesAz/workflows/.github/actions/ci-report@main
+    uses: HereLiesAz/workflows/.github/actions/ci-report@cf53843a41468e943eaee3cc49a6508766f94353
     with:
       summary: 128 passed, 0 failed
       data: '{"passed": 128, "failed": 0}'

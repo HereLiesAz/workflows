@@ -4,7 +4,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from sync_repository import TRACKER_MARKER, _build_target_run_tracker, build_proxy, compile_central, load_yaml
+from sync_repository import TRACKER_MARKER, _build_target_run_tracker, _version_contract_job, build_proxy, compile_central, load_yaml
 from shared_workflow_library import semantic_family_slug
 
 def expression(body: str) -> str:
@@ -38,7 +38,17 @@ compiled = compile_central(
     '.github/workflows/release.yml',
     'release',
 )
+_version_action = _version_contract_job()["steps"][-1]["uses"]
+assert _version_action == "HereLiesAz/workflows/.github/actions/version-contract@8d84df79b40aa5fb756add3a30d2053faf06381f", _version_action
+
 doc = load_yaml(compiled)
+start_job = doc["jobs"]["central_check_start"]
+assert start_job["steps"][0]["name"] == "Validate target repository and environment binding"
+assert start_job["steps"][0]["env"]["TARGET_REPOSITORY_NAME"] == expression("inputs.target_repository_name")
+assert "actual_repo_name" in start_job["steps"][0]["run"]
+assert "Repository/environment name mismatch" in start_job["steps"][0]["run"]
+finish_job = doc["jobs"]["central_check_finish"]
+assert finish_job["if"] == expression("always() && needs.central_check_start.result == 'success'")
 release = doc['jobs']['release']
 assert release['permissions']['contents'] == 'write', release.get('permissions')
 
@@ -1159,3 +1169,19 @@ printf '%s\\n' "$*" >> "$TRACE"
             assert _pypi_result.returncode == 0, _pypi_result.stderr
             assert len(_pypi_uploads) == 2 and "/dist/data/" in _pypi_uploads[0] and "/dist/engine/" in _pypi_uploads[1], _pypi_uploads
 print("PyPI trusted-publishing audience and fail-closed contract ok")
+
+
+# Every external action in the central workflow collection must be immutable.
+_pin_problems = []
+for _workflow_path in sorted(Path(".github/workflows").glob("*.yml")):
+    for _line_number, _line in enumerate(_workflow_path.read_text(encoding="utf-8").splitlines(), 1):
+        _match = re.match(r"\\s*uses:\\s*([^\\s#]+)", _line)
+        if not _match:
+            continue
+        _reference = _match.group(1)
+        if _reference.startswith("./"):
+            continue
+        if "@" not in _reference or not re.fullmatch(r".+@[0-9a-f]{40}", _reference):
+            _pin_problems.append(f"{_workflow_path}:{_line_number}: external action is not pinned to a full commit SHA: {_reference}")
+assert not _pin_problems, "\\n".join(_pin_problems)
+print("Central workflow third-party action pins ok")

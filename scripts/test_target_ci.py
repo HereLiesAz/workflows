@@ -14,7 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: make test
-      - uses: HereLiesAz/workflows/.github/actions/ci-report@main
+      - uses: HereLiesAz/workflows/.github/actions/ci-report@cf53843a41468e943eaee3cc49a6508766f94353
 """)
 assert target_ci_reason(declared, None)
 
@@ -25,7 +25,7 @@ assert target_ci_reason(pr_validation, None) is None, "undeclared CI with no bin
 experiment = load_yaml("name: Experiment\non: {push: {paths: [.run]}, workflow_dispatch: {}}\njobs: {t: {runs-on: x, steps: [{run: y}]}}\n")
 assert target_ci_reason(experiment, CI_VALIDATION_WORKFLOW), "CI runs in its own repository whatever its triggers"
 
-mention = load_yaml("name: Deploy\non: {push: {}}\njobs: {d: {runs-on: x, env: {NOTE: HereLiesAz/workflows/.github/actions/ci-report@main}, steps: [{run: y}]}}\n")
+mention = load_yaml("name: Deploy\non: {push: {}}\njobs: {d: {runs-on: x, env: {NOTE: HereLiesAz/workflows/.github/actions/ci-report@cf53843a41468e943eaee3cc49a6508766f94353}, steps: [{run: y}]}}\n")
 assert target_ci_reason(mention, None) is None, "a mention of ci-report outside `uses:` is not CI"
 
 # The owner-approved exception: a reviewed source whose profile sets central_ci runs centrally, even though
@@ -38,7 +38,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: ./gradlew test
-      - uses: HereLiesAz/workflows/.github/actions/ci-report@main
+      - uses: HereLiesAz/workflows/.github/actions/ci-report@cf53843a41468e943eaee3cc49a6508766f94353
 """)
 assert target_ci_reason(moved, CI_VALIDATION_WORKFLOW, {"kind": "ci-matrix"}), "central_ci is opt-in per reviewed profile"
 assert target_ci_reason(moved, CI_VALIDATION_WORKFLOW, {"kind": "ci-matrix", "central_ci": True}) is None
@@ -121,7 +121,7 @@ class _Gh:
         return self.files[path], "sha"
 
 
-_calls = "name: CI\non: push\njobs:\n  t:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: HereLiesAz/workflows/.github/actions/ci-report@main\n"
+_calls = "name: CI\non: push\njobs:\n  t:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: HereLiesAz/workflows/.github/actions/ci-report@cf53843a41468e943eaee3cc49a6508766f94353\n"
 _new = ".github/workflows/new.yml"
 sync_repository._enforce_new_workflow_submission_policy(_Gh({_new: _calls}), "HereLiesAz/other", {"workflows": {}}, 7)  # admitted as CI
 for _repo, _id in (("HereLiesAz/aive", 1031039591),):

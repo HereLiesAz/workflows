@@ -146,14 +146,14 @@ jobs:
       cancel-in-progress: false
     steps:
       - name: Checkout source (for scripts/)
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
           repository: ${{ inputs.target_repository }}
           ref: ${{ inputs.target_sha }}
           token: ${{ secrets.GH_TOKEN }}
       - name: Checkout art-data
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: art-data
           path: _artdata
@@ -167,7 +167,7 @@ jobs:
           IDS_INPUT: ${{ fromJSON(inputs.target_event_json).inputs.ids }}
         run: "if [ -z \"$IDS_INPUT\" ]; then echo \"::error::ids input is required\"; exit 1; fi\nDIR=\"public/data/theater\"\nIFS=',' read -ra IDS <<< \"$IDS_INPUT\"\nfor ID in \"${IDS[@]}\"; do\n  if [ -z \"$ID\" ]; then continue; fi\n  case \"$ID\" in\n    */*|*..*) echo \"::error::id '$ID' must not contain path separators or '..'\"; exit 1 ;;\n  esac\n  FOUND=0\n  for suffix in painting.webp depth.png theater.json; do\n    f=\"$DIR/$ID.$suffix\"\n    if [ -f \"$f\" ]; then rm -f \"$f\"; FOUND=1; fi\n  done\n  if [ \"$FOUND\" -eq 0 ]; then\n    echo \"::warning::no baked files found for id '$ID' — it may already be removed, or never finished baking. Continuing so the manifest/graph still get rebuilt clean.\"\n  fi\ndone\n"
       - name: Setup Python
-        uses: actions/setup-python@v4
+        uses: actions/setup-python@7f4fc3e22c37d6ff65e88745f38bd3157c663f7c # v4
         with:
           python-version: '3.10'
           cache: pip
@@ -194,7 +194,7 @@ jobs:
       contents: read
     environment: hereliesaz.github.io
   central_check_finish:
-    if: ${{ always() }}
+    if: ${{ always() && needs.central_check_start.result == 'success' }}
     needs:
       - central_check_start
       - remove

@@ -102,6 +102,11 @@ def test_worker_configuration_is_part_of_the_original_sync():
     assert 'git push origin HEAD:main' in workflow_source
 
 
+def test_deleted_local_workflows_are_marked_obsolete():
+    source = (ROOT / "scripts/sync_repository_catalog.py").read_text(encoding="utf-8")
+    assert 'stale_entry.get("status") not in {"active", "local"}' in source
+
+
 if __name__ == "__main__":
     for name, fn in sorted(globals().items()):
         if name.startswith("test_") and callable(fn):

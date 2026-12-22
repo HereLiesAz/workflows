@@ -123,7 +123,7 @@ test("expiry sweep leaves an actively claimed callback pending", async () => {
   const claimId = await store.claimJti(RUN, 1_000, 600);
   assert.ok(claimId);
   assert.equal(await store.isJtiProcessing(RUN, 1_000), true);
-  assert.equal(await store.markExpiredIfCurrent(key, RUN, 1_700), false);
+  assert.equal(await store.markExpiredIfCurrent(key, RUN, 1_500), false);
   await store.releaseJtiClaim(RUN, claimId);
   assert.equal(await store.isJtiProcessing(RUN, 1_700), false);
   assert.equal(await store.markExpiredIfCurrent(key, RUN, 1_700), true);

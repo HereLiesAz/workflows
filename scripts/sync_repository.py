@@ -1250,14 +1250,17 @@ def repair_workflow_readmes(gh, repository: str, worker_url: str, dry_run: bool 
             "root_readmes_before": current_root, **result}
 
 
-def sync_repository(gh, repository: str, worker_url: str, dry_run: bool, repository_id: int | None = None):
+def sync_repository(gh, repository: str, worker_url: str, dry_run: bool, repository_id: int | None = None, publish_central=None):
     # Repository mode is mandatory. The legacy core is retained only as a compiler
     # engine; it is never allowed to publish shared_variant families.
     try:
         repo_info = gh.repo(repository)
     except core.ApiError as exc:
         if "-> 404:" in str(exc):
-            return _base_sync_repository(gh, repository, worker_url, dry_run, repository_id=repository_id)
+            result = _base_sync_repository(gh, repository, worker_url, dry_run, repository_id=repository_id)
+            if not dry_run and publish_central is not None:
+                publish_central()
+            return result
         raise
     if repo_info.get("private"):
         raise RuntimeError(
@@ -1281,9 +1284,10 @@ def sync_repository(gh, repository: str, worker_url: str, dry_run: bool, reposit
     _enforce_new_workflow_submission_policy(gh, repository, before_manifest, repository_id)
 
     # Stage target-repository writes in memory. The legacy synchronizer uses the
-    # Contents API per file, which turns one synchronization into many pushes and
-    # therefore many redundant Actions runs. Central-repository writes still flow
-    # through immediately; only this target/default-branch pair is batched.
+    # Contents API per file, which turns one synchronization into many pushes.
+    # Central catalog/registry writes are staged by IdempotentGitHub and published
+    # together after reconciliation, so each repository sync emits at most one
+    # central push plus one target-repository push.
     original_put_file = gh.put_file
     staged_target_files: dict[str, tuple[str | None, str]] = {}
 
@@ -1313,8 +1317,8 @@ def sync_repository(gh, repository: str, worker_url: str, dry_run: bool, reposit
             full_name.casefold() == core.CENTRAL_REPOSITORY.casefold()
             and path == core.manifest_path(repository_id)
         ):
-            # Store the manifest already repository-scoped: finalize_manifest re-reads it from
-            # the Contents API, which can still serve the previous revision right after a write.
+            # Store the manifest already repository-scoped; finalize_manifest reads the
+            # staged version from the same in-memory central batch.
             content = scope_manifest_text(content, repository)
         original_put_file(full_name, path, content, message, branch=branch)
 
@@ -1328,7 +1332,10 @@ def sync_repository(gh, repository: str, worker_url: str, dry_run: bool, reposit
         )
 
         activate_repository_mode(core, repository)
-        result = _base_sync_repository(gh, repository, "", dry_run)
+        # Pass the configured endpoint through the core synchronizer so it writes
+        # worker_url_configured=true in the same manifest update and provisions the
+        # target Actions variable without a follow-up Contents API commit.
+        result = _base_sync_repository(gh, repository, worker_url, dry_run)
         finalize_manifest(gh, core, int(result["repository_id"]), dry_run=dry_run)
         _stage_trackers(gh, core.load_manifest(gh, repository_id), staged_target_files)
         _stage_retired_removals(core.load_manifest(gh, repository_id), staged_target_files)
@@ -1338,6 +1345,11 @@ def sync_repository(gh, repository: str, worker_url: str, dry_run: bool, reposit
         )
     finally:
         gh.put_file = original_put_file
+
+    # Publish the central registry before target workflow/tracker pushes can emit
+    # events that depend on the newly reconciled bindings.
+    if not dry_run and publish_central is not None:
+        publish_central()
 
     target_batch = {"changed": False, "paths": []}
     if not dry_run:

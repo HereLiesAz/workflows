@@ -24,7 +24,7 @@ def git(cwd, *args):
 
 
 class FoldTest(unittest.TestCase):
-    def run_fold(self, shard_edits):
+    def run_fold(self, shard_edits, main_edit=None):
         with tempfile.TemporaryDirectory() as raw:
             root = Path(raw)
             git(root, "init", "-q", "-b", "main")
@@ -43,12 +43,25 @@ class FoldTest(unittest.TestCase):
                 git(root, "commit", "-qm", f"shard {index}")
                 git(root, "update-ref", f"refs/remotes/origin/s{index}", "HEAD")
                 branches.append(f"s{index}")
+            if main_edit is not None:
+                git(root, "checkout", "-q", "main")
+                main_edit(root)
+                git(root, "add", "-A")
+                git(root, "commit", "-qm", "concurrent main update")
+                git(root, "update-ref", "refs/remotes/origin/main", "HEAD")
             git(root, "checkout", "-q", "-B", "main", "origin/main")
             script = "set -euo pipefail\nbranches=(" + " ".join(branches) + ")\n" + fold_loop()
             result = subprocess.run(["bash", "-c", script], cwd=root, text=True,
                                     stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=dict(os.environ))
             files = {f.name: f.read_text() for f in root.iterdir() if f.is_file()}
             return result, files
+
+
+    def test_shard_branches_start_from_main_not_the_dispatch_ref(self):
+        source = WORKFLOW.read_text(encoding="utf-8")
+        self.assertIn('base_sha="$(git rev-parse origin/main)"', source)
+        self.assertIn('origin "$base_sha:$ref"', source)
+        self.assertNotIn('$GITHUB_SHA:$ref', source)
 
     def test_two_shards_deleting_the_same_path_fold_cleanly(self):
         delete = lambda root: (root / "shared.txt").unlink()
@@ -61,6 +74,22 @@ class FoldTest(unittest.TestCase):
                                    lambda r: (r / "shared.txt").write_text("changed\n")])
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("different final states", result.stdout)
+
+
+    def test_concurrent_main_edit_to_same_path_is_a_conflict(self):
+        shard_edit = lambda root: (root / "shared.txt").write_text("shard change\n")
+        main_edit = lambda root: (root / "shared.txt").write_text("main change\n")
+        result, _ = self.run_fold([shard_edit], main_edit=main_edit)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Concurrent main change conflicts", result.stdout)
+
+    def test_concurrent_main_edit_to_an_unrelated_path_is_preserved(self):
+        shard_edit = lambda root: (root / "shared.txt").write_text("shard change\n")
+        main_edit = lambda root: (root / "other.txt").write_text("main change\n")
+        result, files = self.run_fold([shard_edit], main_edit=main_edit)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(files["shared.txt"], "shard change\n")
+        self.assertEqual(files["other.txt"], "main change\n")
 
     def test_identical_edits_and_distinct_edits_fold(self):
         edit = lambda root: (root / "shared.txt").write_text("same\n")

@@ -263,9 +263,16 @@ jobs:
               --worker-url "$WORKER_URL" \
               --json-output "$out" "${mode[@]}"; then
               cat "$out"
-              if [[ "$(jq -r '.status // empty' "$out")" == archived ]]; then
+              sync_status="$(jq -r '.status // empty' "$out")"
+              if [[ "$sync_status" == archived ]]; then
                 echo "- Archived (read-only): ${repository}" >> "$GITHUB_STEP_SUMMARY"
                 jq -nc --arg repo "$repository" '{repository:$repo,status:"success",detail:"archived"}' >> "$REPORT_FILE"
+                echo "::endgroup::"
+                continue
+              fi
+              if [[ "$sync_status" == deleted || "$sync_status" == private ]]; then
+                echo "- 🗂️ ${repository}: workflows marked ${sync_status}; removed from dispatch" >> "$GITHUB_STEP_SUMMARY"
+                jq -nc --arg repo "$repository" --arg detail "$sync_status" '{repository:$repo,status:"success",detail:$detail}' >> "$REPORT_FILE"
                 echo "::endgroup::"
                 continue
               fi

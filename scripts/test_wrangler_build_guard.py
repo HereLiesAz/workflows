@@ -88,3 +88,10 @@ for job in ("test", "deploy"):
     for step in steps[steps.index(checkout) + 1:]:
         assert "steps.target-token.outputs.token" not in str(step)
 print("worker checkout token isolation ok")
+
+# Remote-run replay protection is a mandatory Durable Object, not an optional KV binding.
+for config_path in (ROOT / "wrangler.jsonc", ROOT / "worker/wrangler.jsonc"):
+    config = config_path.read_text(encoding="utf-8")
+    assert '"name": "REMOTE_RUN_REGISTRY", "class_name": "RemoteRunRegistry"' in config, config_path
+    assert '"tag": "remote-run-registry-v1", "new_sqlite_classes": ["RemoteRunRegistry"]' in config, config_path
+print("durable remote-run registry binding ok")

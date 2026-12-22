@@ -171,6 +171,7 @@ export class RemoteRunRegistry extends DurableObject {
   recordRemoteRunStart(key, claims, record, now) { return this.registry.recordRemoteRunStart(key, claims, record, now); }
   markRemoteRunReported(key, claims, now, claimId) { return this.registry.markRemoteRunReported(key, claims, now, claimId); }
   markExpiredIfCurrent(key, record, now) { return this.registry.markExpiredIfCurrent(key, record, now); }
+  sweepExpiredJtis(nowMs) { return this.registry.sweepExpiredJtis(nowMs); }
 }
 const CAPACITY_REGISTRY = "capacity-registry";
 
@@ -1035,7 +1036,7 @@ function remoteRunStore(env) {
 
 async function sweepRemoteRuns(env, now = Math.floor(Date.now() / 1000)) {
   const store = remoteRunStore(env);
-  if (!store) return [];
+  if (typeof store.sweepExpiredJtis === "function") await store.sweepExpiredJtis(now * 1000);
   return sweepExpiredRemoteRuns(store, (record) => dispatchRemoteRunResult(
     env,
     { ...record, publish_release: false },

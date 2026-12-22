@@ -52,15 +52,24 @@ jobs:
             jq -e '.ok == true and (.repositories | type == "array") and (.repositories | length) > 0' <<<"$scraped" >/dev/null
           fi
           declare -A registered_ids=()
+          declare -A seen_names=()
+          declare -A seen_ids=()
           repositories='[]'
           shopt -s nullglob
           for manifest in registry/*/manifest.json; do
             full_name="$(jq -r '.repository.full_name // empty' "$manifest")"
             repo_id="$(jq -r '.repository.id // empty' "$manifest")"
-            if [[ -z "$full_name" || -z "$repo_id" || "$full_name" == "HereLiesAz/workflows" || "$repo_id" == "1452456930" ]]; then
+            if [[ -z "$full_name" || ! "$repo_id" =~ ^[0-9]+$ || "${full_name,,}" == "hereliesaz/workflows" || "$repo_id" == "1452456930" ]]; then
               continue
             fi
-            registered_ids["$full_name"]="$repo_id"
+            canonical_name="${full_name,,}"
+            if [[ -n "${seen_names[$canonical_name]:-}" || -n "${seen_ids[$repo_id]:-}" ]]; then
+              echo "::warning::Skipping duplicate registry identity: $full_name (ID $repo_id; $manifest)"
+              continue
+            fi
+            seen_names["$canonical_name"]=1
+            seen_ids["$repo_id"]=1
+            registered_ids["$canonical_name"]="$repo_id"
             record="${full_name}"$'\t'"${repo_id}"$'\tregistered'
             repositories="$(jq -c --arg value "$record" '. + [$value]' <<<"$repositories")"
           done
@@ -72,7 +81,7 @@ jobs:
             if [[ "${repository,,}" == "hereliesaz/searcha2a" || "${repository,,}" == "hereliesaz/a2search" ]]; then
               continue
             fi
-            if [[ -n "${registered_ids[$repository]:-}" ]]; then
+            if [[ -n "${registered_ids[${repository,,}]:-}" ]]; then
               continue
             fi
             # Bash read collapses adjacent whitespace IFS separators. Keep an explicit
@@ -250,6 +259,7 @@ jobs:
             if timeout --signal=TERM --kill-after=30s 10m \
               python scripts/retry_repository_sync.py \
               --repository "$repository" \
+              --repository-id "$repository_id" \
               --worker-url "$WORKER_URL" \
               --json-output "$out" "${mode[@]}"; then
               cat "$out"

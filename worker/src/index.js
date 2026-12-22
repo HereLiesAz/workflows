@@ -984,6 +984,9 @@ async function issueRemoteRunCallback(request, env, url) {
   // Recorded before the token exists: a callback from any earlier run for this status is refused
   // from now on, and the sweep fails this one if its token expires with no result.
   const newer = await recordRemoteRunStart(remoteRunStore(env), tokenClaims, now);
+  if (newer?.callback_processing) {
+    throw new HttpError(409, `Central run ${newer.central_run_id} attempt ${newer.run_attempt} is still finalizing this status; retry after it completes`);
+  }
   if (newer) {
     throw new HttpError(409, `A later central run (${newer.central_run_id} attempt ${newer.run_attempt}) already started for this status`);
   }

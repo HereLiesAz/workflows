@@ -93,7 +93,8 @@ def test_worker_configuration_is_part_of_the_original_sync():
     assert "Mark worker_url_configured=true" not in workflow_source
     retry_source = (ROOT / "retry_repository_sync.py").read_text(encoding="utf-8")
     assert "gh.flush_central_batch" in retry_source
-    assert "CENTRAL_SYNC_BRANCH: sync-repository-" in workflow_source
+    assert "sync-repository-{0}-{1}" in workflow_source
+    assert "inputs.dry_run == true && 'main'" in workflow_source
     assert "Fold repository catalog sync into one controller push" in workflow_source
     assert 'git merge --no-ff --no-edit' in workflow_source
     assert 'git push origin HEAD:main' in workflow_source

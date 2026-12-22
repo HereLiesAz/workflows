@@ -1250,14 +1250,17 @@ def repair_workflow_readmes(gh, repository: str, worker_url: str, dry_run: bool 
             "root_readmes_before": current_root, **result}
 
 
-def sync_repository(gh, repository: str, worker_url: str, dry_run: bool):
+def sync_repository(gh, repository: str, worker_url: str, dry_run: bool, repository_id: int | None = None):
     # Repository mode is mandatory. The legacy core is retained only as a compiler
     # engine; it is never allowed to publish shared_variant families.
-    repo_info = gh.repo(repository)
+    try:
+        repo_info = gh.repo(repository)
+    except core.ApiError as exc:
+        if "-> 404:" in str(exc):
+            return core.sync_repository(gh, repository, worker_url, dry_run, repository_id=repository_id)
+        raise
     if repo_info.get("private"):
-        raise RuntimeError(
-            f"Refusing to sync {repository}: private repositories are excluded from central sync."
-        )
+        return core.sync_repository(gh, repository, worker_url, dry_run, repository_id=repository_id)
     owner = repo_info.get("owner") or {}
     if str(owner.get("id")) != str(core.OWNER_ID) or str(owner.get("login", "")).casefold() != core.OWNER_LOGIN.casefold():
         raise RuntimeError(f"Refusing to sync {repository}: repository is not owned by {core.OWNER_LOGIN}")

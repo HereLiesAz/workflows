@@ -1250,7 +1250,7 @@ def repair_workflow_readmes(gh, repository: str, worker_url: str, dry_run: bool 
             "root_readmes_before": current_root, **result}
 
 
-def sync_repository(gh, repository: str, worker_url: str, dry_run: bool, repository_id: int | None = None):
+def sync_repository(gh, repository: str, worker_url: str, dry_run: bool, repository_id: int | None = None, publish_central=None):
     # Repository mode is mandatory. The legacy core is retained only as a compiler
     # engine; it is never allowed to publish shared_variant families.
     try:
@@ -1258,8 +1258,8 @@ def sync_repository(gh, repository: str, worker_url: str, dry_run: bool, reposit
     except core.ApiError as exc:
         if "-> 404:" in str(exc):
             result = _base_sync_repository(gh, repository, worker_url, dry_run, repository_id=repository_id)
-            if not dry_run and hasattr(gh, "flush_central_batch"):
-                gh.flush_central_batch()
+            if not dry_run and publish_central is not None:
+                publish_central()
             return result
         raise
     if repo_info.get("private"):
@@ -1345,6 +1345,11 @@ def sync_repository(gh, repository: str, worker_url: str, dry_run: bool, reposit
         )
     finally:
         gh.put_file = original_put_file
+
+    # Publish the central registry before target workflow/tracker pushes can emit
+    # events that depend on the newly reconciled bindings.
+    if not dry_run and publish_central is not None:
+        publish_central()
 
     target_batch = {"changed": False, "paths": []}
     if not dry_run:

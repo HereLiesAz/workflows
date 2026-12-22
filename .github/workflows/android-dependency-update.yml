@@ -268,7 +268,7 @@ jobs:
           git commit -m "Update vendored dependencies"
           git push -u origin HEAD:dependencies
   central_check_finish:
-    if: ${{ always() }}
+    if: ${{ always() && needs.central_check_start.result == 'success' }}
     needs:
       - central_check_start
       - update_libs

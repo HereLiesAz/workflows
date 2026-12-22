@@ -42,6 +42,7 @@ A new workflow added to `.github/workflows/` in this repository must:
 6. reuse names from `policy/workflow-policy.json` whenever an existing secret satisfies the requirement;
 7. declare every referenced secret as `# required-secret: NAME | purpose`;
 8. add a `policy_secret_preflight` job that reports a missing required secret by **name and purpose** before the actual work begins.
+9. pin every external Action and reusable workflow to a full 40-character commit SHA; a version tag or branch name is not an immutable pin.
 
 Existing workflow paths present when the policy was introduced are listed in `grandfathered_workflows`. They continue to work unchanged; the policy is not a cleanup excuse.
 

@@ -306,6 +306,26 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          has_issues="$(gh api "repos/${TARGET_REPOSITORY}" --jq '.has_issues')"
+          if [[ "$has_issues" != "true" ]]; then
+            if [[ "$OUTCOME" == "conflict" ]]; then
+              {
+                echo "### Upstream sync conflict (issues disabled on \`${TARGET_REPOSITORY}\`)"
+                echo
+                echo "Merging \`${UPSTREAM}\` at \`${UPSTREAM_SHA}\` into this repository conflicts in:"
+                echo
+                sed 's/^/- `/; s/$/`/' conflicts.txt
+                echo
+                echo "Nothing was merged or pushed. Resolve it by merging the upstream branch by hand; the next scheduled run continues from there."
+                echo
+                echo "Run: ${RUN_URL}"
+              } >> "$GITHUB_STEP_SUMMARY"
+              echo "::warning::Issues are disabled on ${TARGET_REPOSITORY}; conflict with ${UPSTREAM}@${UPSTREAM_SHA} recorded in the job summary."
+            else
+              echo "Issues are disabled on ${TARGET_REPOSITORY}; skipping conflict issue update."
+            fi
+            exit 0
+          fi
           gh label create "$LABEL" --repo "$TARGET_REPOSITORY" --color B60205 --description "Upstream merge needs a human" 2>/dev/null || true
           existing="$(gh issue list --repo "$TARGET_REPOSITORY" --label "$LABEL" --state open --json number --jq '.[0].number // empty')"
           if [[ "$OUTCOME" == "conflict" ]]; then

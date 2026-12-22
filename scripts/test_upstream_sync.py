@@ -143,6 +143,41 @@ class MergeStepTests(unittest.TestCase):
         status = subprocess.run(["git", "-C", str(self.target), "status", "--porcelain"], capture_output=True, text=True).stdout
         self.assertEqual(status.strip(), "", "the aborted merge leaves a clean tree")
 
+    def test_conflict_with_disabled_issues_reports_to_summary(self):
+        bin_dir = self.root / "bin"
+        bin_dir.mkdir()
+        log = self.root / "gh.log"
+        fake_gh = bin_dir / "gh"
+        fake_gh.write_text(
+            "#!/usr/bin/env bash\n"
+            f'echo "$*" >> "{log}"\n'
+            'if [[ "$1" == "api" ]]; then echo "false"; exit 0; fi\n'
+            'echo "should not call gh $*" >&2\n'
+            "exit 1\n"
+        )
+        fake_gh.chmod(0o755)
+        summary = self.root / "summary.md"
+        summary.write_text("")
+        (self.work / "conflicts.txt").write_text("src/Foo.kt\n")
+        script = step("Open or update the conflict issue, or close it after a clean sync")["run"]
+        env = {
+            **os.environ,
+            "PATH": f"{bin_dir}:{os.environ['PATH']}",
+            "GITHUB_STEP_SUMMARY": str(summary),
+            "TARGET_REPOSITORY": "o/r",
+            "OUTCOME": "conflict",
+            "UPSTREAM": "u/r",
+            "UPSTREAM_SHA": "deadbeef",
+            "LABEL": "upstream-sync",
+            "TITLE": "Upstream sync conflict",
+            "RUN_URL": "https://example.invalid/run/1",
+        }
+        proc = subprocess.run(["bash", "-c", script], cwd=self.work, env=env, capture_output=True, text=True)
+        self.assertEqual(proc.returncode, 0, proc.stderr + proc.stdout)
+        self.assertIn("::warning::Issues are disabled on o/r", proc.stdout)
+        self.assertIn("src/Foo.kt", summary.read_text())
+        self.assertEqual(log.read_text().splitlines(), ["api repos/o/r --jq .has_issues"])
+
 
 if __name__ == "__main__":
     unittest.main()

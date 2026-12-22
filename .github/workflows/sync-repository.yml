@@ -173,11 +173,41 @@ jobs:
                 echo "::endgroup::"
                 continue
               fi
-              if ! curl --fail-with-body --silent --show-error \
-                -X POST "${WORKER_URL%/}/register" \
-                -H "Authorization: Bearer $oidc_token" \
-                -H "Content-Type: application/json" \
-                --data "$payload"; then
+              reg_body="$(mktemp)"
+              registered="false"
+              for reg_attempt in 1 2 3 4; do
+                reg_code=""
+                curl_status=0
+                reg_code="$(curl --silent --show-error \
+                  -o "$reg_body" -w '%{http_code}' \
+                  -X POST "${WORKER_URL%/}/register" \
+                  -H "Authorization: Bearer $oidc_token" \
+                  -H "Content-Type: application/json" \
+                  --data "$payload")" || curl_status=$?
+                if [[ "$curl_status" -eq 0 && "$reg_code" =~ ^2[0-9][0-9]$ ]]; then
+                  cat "$reg_body"
+                  registered="true"
+                  break
+                fi
+                cat "$reg_body"
+                retryable="false"
+                case "$reg_code" in
+                  429|502|503|504) retryable="true" ;;
+                esac
+                if [[ "$curl_status" -ne 0 ]]; then
+                  case "$curl_status" in
+                    6|7|18|28|35|52|56) retryable="true" ;;
+                  esac
+                fi
+                if [[ "$retryable" != "true" || "$reg_attempt" -eq 4 ]]; then
+                  break
+                fi
+                delay=$((reg_attempt * reg_attempt * 2))
+                echo "::warning::Registration attempt ${reg_attempt} for ${repository} failed (curl=${curl_status}, HTTP=${reg_code:-none}); retrying in ${delay}s"
+                sleep "$delay"
+              done
+              rm -f "$reg_body"
+              if [[ "$registered" != "true" ]]; then
                 echo "::error::Registration failed for ${repository}"
                 failures+=("$repository")
                 echo "- ❌ ${repository}: webhook registration failed" >> "$GITHUB_STEP_SUMMARY"

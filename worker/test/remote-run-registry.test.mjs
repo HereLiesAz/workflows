@@ -49,6 +49,32 @@ test("a failed callback can release its lease, while a completed callback is sin
   assert.equal(await store.claimJti(RUN, 1_000, 600), false);
 });
 
+test("a stale callback lease cannot release a newer callback's reservation", async () => {
+  const store = new RemoteRunRegistryStore(new MemoryStorage());
+  const first = await store.claimJti(RUN, 1_000, 60);
+  const second = await store.claimJti(RUN, 1_061, 600);
+  assert.ok(first);
+  assert.ok(second);
+  assert.notEqual(first, second);
+  assert.equal(await store.releaseJtiClaim(RUN, first), false);
+  assert.equal(await store.claimJti(RUN, 1_061, 600), false);
+  assert.equal(await store.releaseJtiClaim(RUN, second), true);
+});
+
+test("a newer run waits while the previous callback is finalizing", async () => {
+  const store = new RemoteRunRegistryStore(new MemoryStorage());
+  const key = "remote-run-latest:HereLiesAz/example:" + RUN.target_check_sha + ":" + RUN.source_workflow_path;
+  await store.recordRemoteRunStart(key, RUN, { state: "pending", ...RUN }, 1_000);
+  const claimId = await store.claimJti(RUN, 1_000, 600);
+  const newer = { ...RUN, jti: "callback-token-0987654321", central_run_id: "11", run_attempt: 1 };
+  const blocked = await store.recordRemoteRunStart(key, newer, { state: "pending", ...newer }, 1_001);
+  assert.equal(blocked.callback_processing, true);
+  assert.equal(JSON.parse(await store.get(key)).jti, RUN.jti);
+  await store.releaseJtiClaim(RUN, claimId);
+  assert.equal(await store.recordRemoteRunStart(key, newer, { state: "pending", ...newer }, 1_002), null);
+  assert.equal(JSON.parse(await store.get(key)).jti, newer.jti);
+});
+
 test("latest-run start ordering is atomic and refuses an older run", async () => {
   const store = new RemoteRunRegistryStore(new MemoryStorage());
   const key = "remote-run-latest:HereLiesAz/example:" + RUN.target_check_sha + ":" + RUN.source_workflow_path;

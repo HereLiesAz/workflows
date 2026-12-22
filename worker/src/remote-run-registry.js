@@ -156,6 +156,13 @@ export class RemoteRunRegistryStore {
       const existingEntry = await this.readEntry(key, now * 1000);
       const existing = parseRecord(existingEntry?.value);
       if (existing && compareRuns(existing, claims) > 0) return existing;
+      if (existing && existing.jti !== claims.jti) {
+        const previousJtiKey = jtiKey(existing);
+        const previousJti = previousJtiKey ? await this.readEntry(previousJtiKey, now * 1000) : null;
+        if (previousJti?.value === "processing" && Number(previousJti.claimUntil) > now) {
+          return { ...existing, callback_processing: true };
+        }
+      }
       const ttl = Math.max(60, Math.trunc(Number(record.exp) - now) + REMOTE_RUN_RECORD_GRACE_SECONDS);
       await this.storage.put(key, {
         value: JSON.stringify(record),

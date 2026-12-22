@@ -359,7 +359,7 @@ jobs:
             --body "$(jq -r '.pr_body // "Generated source proposed for review. Nothing is merged or published automatically."' <<<"$profile")"
 
   central_check_finish:
-    if: ${{ always() }}
+    if: ${{ always() && needs.central_check_start.result == 'success' }}
     needs:
       - central_check_start
       - propose

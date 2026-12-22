@@ -44,14 +44,17 @@ jobs:
         if: steps.ledger.outputs.present == 'true'
         working-directory: ledger
         run: |
-          python ../controller/scripts/render_ci_status.py .
-          git diff --quiet -- README.md && { echo "Unchanged."; exit 0; }
           git config user.name "github-actions[bot]"
           git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
-          git add README.md
-          git commit -m "ci-status: render dashboard"
-          for attempt in 1 2 3; do
+          # Render the current ledger after every conflicting write, not a rebased stale README.
+          for attempt in 1 2 3 4 5 6; do
+            git fetch --depth=1 origin ci-status
+            git reset --hard FETCH_HEAD
+            python ../controller/scripts/render_ci_status.py .
+            git diff --quiet -- README.md && { echo "Unchanged."; exit 0; }
+            git add README.md
+            git commit -m "ci-status: render dashboard"
             git push origin HEAD:ci-status && exit 0
-            git pull --rebase origin ci-status || { git rebase --abort; git reset --hard origin/ci-status; python ../controller/scripts/render_ci_status.py .; git add README.md; git commit -m "ci-status: render dashboard" || exit 0; }
+            if [ "$attempt" -lt 6 ]; then sleep "$attempt"; fi
           done
           exit 1

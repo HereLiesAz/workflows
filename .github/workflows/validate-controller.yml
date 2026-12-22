@@ -1,19 +1,19 @@
 name: Validate controller
 
 on:
+  # Generated catalog/registry churn is validated on PRs, not on every direct
+  # registration push. This avoids a full controller run for each newly discovered
+  # repository while preserving validation for all proposed catalog changes.
   push:
     branches: [main]
     paths:
       - '.github/workflows/**'
       - 'scripts/**'
       - 'worker/**'
-      - 'registry/**/manifest.json'
-      - 'registry/**/*.source.yml'
       - 'wrangler.jsonc'
       - 'policy/**'
       - 'templates/**'
       - '.github/ISSUE_TEMPLATE/**'
-      - 'release-requests/**'
   pull_request:
     paths:
       - '.github/workflows/**'

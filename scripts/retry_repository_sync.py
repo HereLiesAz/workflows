@@ -186,6 +186,7 @@ class IdempotentGitHub(core.GitHub):
 def main() -> int:
     parser = argparse.ArgumentParser(description="Synchronize one repository while skipping no-op writes.")
     parser.add_argument("--repository", required=True, help="owner/repository")
+    parser.add_argument("--repository-id", type=int, help="Known registry ID for retiring inaccessible repositories")
     parser.add_argument("--worker-url", default=os.environ.get("WORKER_URL", ""))
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--readmes-only", action="store_true", help="Repair only workflow report, agent guidance and landing-page README files")
@@ -202,7 +203,7 @@ def main() -> int:
     # Replan from the current registry and target instead of overwriting a newer blob.
     for attempt in range(4):
         try:
-            result = operation(gh, args.repository, args.worker_url, args.dry_run)
+            result = operation(gh, args.repository, args.worker_url, args.dry_run, repository_id=args.repository_id)
             break
         except core.ApiError as exc:
             cause = exc.__cause__

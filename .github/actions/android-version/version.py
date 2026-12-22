@@ -189,19 +189,74 @@ def play_highest_code(service_account_json: str, package_name: str) -> int:
     raise AssertionError("unreachable")
 
 
-def github(method: str, url: str, token: str, body: dict | None = None) -> dict:
-    request = urllib.request.Request(
-        f"https://api.github.com{url}",
-        method=method,
-        data=json.dumps(body).encode() if body is not None else None,
-        headers={
-            "Authorization": f"Bearer {token}",
-            "Accept": "application/vnd.github+json",
-            "Content-Type": "application/json",
-        },
+def _rate_limit_delay(headers: dict[str, str], attempt: int) -> int:
+    lowered = {k.lower(): v for k, v in headers.items()}
+    retry_after = lowered.get("retry-after")
+    if retry_after:
+        try:
+            return max(1, min(int(retry_after), 60))
+        except ValueError:
+            pass
+    if lowered.get("x-ratelimit-remaining") == "0":
+        reset = lowered.get("x-ratelimit-reset")
+        if reset:
+            try:
+                return max(1, min(int(reset) - int(time.time()) + 1, 60))
+            except ValueError:
+                pass
+    return min(2 ** attempt, 30)
+
+
+def _is_rate_limited(code: int, headers: dict[str, str], detail: str) -> bool:
+    if code == 429:
+        return True
+    if code != 403:
+        return False
+    lowered = {k.lower(): v for k, v in headers.items()}
+    return (
+        lowered.get("retry-after") is not None
+        or lowered.get("x-ratelimit-remaining") == "0"
+        or bool(re.search(r"rate limit|secondary rate", detail, re.IGNORECASE))
     )
-    with urllib.request.urlopen(request, timeout=60) as response:
-        return json.loads(response.read() or b"{}")
+
+
+def github(method: str, url: str, token: str, body: dict | None = None) -> dict:
+    payload = json.dumps(body).encode() if body is not None else None
+    attempts = 4
+    for attempt in range(attempts):
+        request = urllib.request.Request(
+            f"https://api.github.com{url}",
+            method=method,
+            data=payload,
+            headers={
+                "Authorization": f"Bearer {token}",
+                "Accept": "application/vnd.github+json",
+                "Content-Type": "application/json",
+                "User-Agent": "HereLiesAz-workflows-android-version",
+            },
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=60) as response:
+                return json.loads(response.read() or b"{}")
+        except urllib.error.HTTPError as exc:
+            detail = exc.read().decode(errors="replace") if hasattr(exc, "read") else ""
+            headers = dict(exc.headers or {})
+            rate_limited = _is_rate_limited(exc.code, headers, detail)
+            # Only retry GET on 5xx; a PUT that returns 5xx may already have landed.
+            transient_get = method.upper() == "GET" and exc.code in (500, 502, 503, 504)
+            if detail and exc.code != 404:
+                print(
+                    f"GitHub API {method} {url.split('?')[0]} failed ({exc.code}): {detail[:500]}",
+                    file=sys.stderr,
+                )
+            if not (rate_limited or transient_get) or attempt == attempts - 1:
+                raise
+            time.sleep(_rate_limit_delay(headers, attempt) if rate_limited else min(2 ** attempt, 30))
+        except (urllib.error.URLError, TimeoutError):
+            if method.upper() != "GET" or attempt == attempts - 1:
+                raise
+            time.sleep(min(2 ** attempt, 8))
+    raise AssertionError("unreachable")
 
 
 def output(name: str, value: str) -> None:

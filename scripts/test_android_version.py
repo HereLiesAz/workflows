@@ -136,4 +136,64 @@ v.time.sleep = lambda seconds: None
 assert v.play_highest_code("{}", "com.example") == 42, "a replaced edit is re-read on a fresh edit"
 assert fake.inserts == 2
 
+# GitHub API helper sends User-Agent, retries transient reads and rate-limited writes,
+# logs error bodies, and never retries permission failures or 5xx writes.
+import io
+import json as _json
+import urllib.error as _urlerr
+import urllib.request as _urlreq
+
+_orig_urlopen = _urlreq.urlopen
+try:
+    _seen_headers: list[dict[str, str]] = []
+    _responses: list[object] = []
+
+    def _fake_urlopen(req, timeout=60):
+        _seen_headers.append({k.lower(): val for k, val in req.header_items()})
+        item = _responses.pop(0)
+        if isinstance(item, Exception):
+            raise item
+        return item
+
+    class _FakeResp(io.BytesIO):
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+    def _http_err(code: int, body: bytes, headers: dict[str, str] | None = None):
+        return _urlerr.HTTPError("https://api.github.com/repos/o/r", code, f"HTTP {code}", headers or {}, io.BytesIO(body))
+
+    _urlreq.urlopen = _fake_urlopen
+
+    _responses[:] = [
+        _http_err(403, b'{"message":"You have exceeded a secondary rate limit"}', {"Retry-After": "1"}),
+        _http_err(503, b'{"message":"Service Unavailable"}'),
+        _FakeResp(_json.dumps({"sha": "abc"}).encode()),
+    ]
+    assert v.github("GET", "/repos/o/r/contents/version.properties?ref=main", "tok") == {"sha": "abc"}
+    assert _seen_headers[0].get("user-agent") == "HereLiesAz-workflows-android-version"
+
+    _responses[:] = [
+        _http_err(403, b'{"message":"API rate limit exceeded"}', {"X-RateLimit-Remaining": "0", "X-RateLimit-Reset": "1"}),
+        _FakeResp(_json.dumps({"content": {"sha": "def"}}).encode()),
+    ]
+    assert v.github("PUT", "/repos/o/r/contents/version.properties", "tok", {"content": ""}) == {"content": {"sha": "def"}}
+
+    for method, err in [
+        ("GET", _http_err(403, b'{"message":"Resource not accessible by integration"}')),
+        ("PUT", _http_err(503, b'{"message":"Service Unavailable"}')),
+    ]:
+        _responses[:] = [err, _FakeResp(b"{}")]
+        try:
+            v.github(method, "/repos/o/r/contents/version.properties", "tok")
+        except _urlerr.HTTPError as raised:
+            assert raised.code == err.code
+            assert len(_responses) == 1, f"{method} {err.code} must not retry"
+        else:
+            raise AssertionError(f"{method} {err.code} should have raised")
+finally:
+    _urlreq.urlopen = _orig_urlopen
+
 print("android version tests passed")

@@ -43,7 +43,8 @@ jobs:
     timeout-minutes: 30
     env:
       # All targets in this workflow run write to one isolated controller branch.
-      CENTRAL_SYNC_BRANCH: sync-repository-${{ github.run_id }}-${{ github.run_attempt }}
+      # Dry runs read the real main ref and never create or publish a temporary branch.
+      CENTRAL_SYNC_BRANCH: ${{ inputs.dry_run == true && 'main' || format('sync-repository-{0}-{1}', github.run_id, github.run_attempt) }}
     steps:
       - name: Check out central controller
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

@@ -2,42 +2,46 @@
 
 ## Remote-run callback tokens
 
-`/remote-run/start` issues an HMAC token that remote compute (for example Kaggle) presents once to
+`/remote-run/start` issues an HMAC token that remote compute (for example Kaggle) presents to
 `/remote-run/callback` when it finishes. Tokens default to 4 hours and are capped at 8 hours
 (`callback_ttl_seconds` in a purpose profile; larger requests are clamped). Each token carries a
 random `jti`.
 
-The remote-run callback path has no replay-state binding by default; the routing and reporting Durable Objects do not make callback tokens single-use. To enable
-that, an owner must create a Workers KV namespace and bind it as `REMOTE_RUN_JTI` in the Worker's
-configuration; the callback then consumes each `jti` once and answers `409` on replay. KV is
-eventually consistent, so this narrows replay rather than making it atomic. Until it is bound, the
-short TTL is the only bound on replay.
+The `REMOTE_RUN_REGISTRY` Durable Object binding is mandatory in the deployed Wrangler config.
+It serializes callback claims and registry updates, so concurrent presentations of the same token
+cannot both enter finalization. A callback reserves its `jti` with a short processing lease; a
+validation or rejected-dispatch failure releases that lease so a corrected retry can proceed. Once
+the finalizer dispatch succeeds, the latest-run record is marked reported and the `jti` is marked
+used in one serialized storage operation. A used or currently-processing token receives `409`.
 
 ### Superseded runs
 
 A rerun or retry for the same target commit uploads to the same SHA-derived kernel and reports the
-same commit status, while the earlier run's token stays valid until it expires. With `REMOTE_RUN_JTI`
-bound, `/remote-run/start` records the latest run for each status (key
+same commit status. `/remote-run/start` records the latest run for each status (key
 `remote-run-latest:<target repository>:<check SHA>:<workflow path>`): the central run id and attempt,
-taken from the caller's verified OIDC token, plus the issued token's `jti` and expiry. A callback
-whose token is not the recorded one, from a run that is not newer, is refused with `409` before
-anything is dispatched, so a late result from an older run cannot overwrite the newer run's status
-or cancel its finalizer. A start for a run older than the recorded one is refused with `409` too. The
-record lives two days past its token's expiry, so a late callback still finds it.
+taken from the caller's verified OIDC token, plus the issued token's `jti` and expiry. The registry
+serializes this comparison with writes. A callback whose token is not the recorded one, from a run
+that is not newer, is refused with `409` before finalizer dispatch, so a late result from an older
+run cannot overwrite the newer run's status. A start for a run older than the recorded one is
+refused with `409` too. The record lives two days past its token's expiry, so a late callback still
+finds it.
 
 ### Runs that never report
 
 A kernel that is killed (timeout, out of memory), never starts, or exhausts its callback retries
 never calls back, and the commit status would stay pending. The Worker's hourly cron (`17 * * * *`,
 `triggers` in `wrangler.jsonc`) lists the `remote-run-latest:` records and, for each still pending
-ten minutes after its token expired, dispatches `remote-run-result.yml` with `remote_state: failure`
-and the description "No result before the run's token expired." (no release is published). A
-record is marked `reported` when its callback is accepted and `expired` once the sweep has failed
-it, so neither is touched again; a dispatch that fails leaves it pending for the next hour.
+ten minutes after its token expired, dispatches `remote-run-result.yml` with
+`remote_state: failure` and the description "No result before the run's token expired." (no
+release is published). A record is marked `reported` when its callback is accepted and `expired`
+once the sweep has failed it, so neither is touched again; a dispatch that fails leaves it pending
+for the next hour. The registry's expiry and state updates are serialized with concurrent callbacks
+and newer starts.
 
-Both depend on the `REMOTE_RUN_JTI` binding. Without it every callback with a valid token is
-accepted and nothing is swept, as before. KV is eventually consistent, so a start and a callback (or
-two starts) within about a minute of each other can still race.
+The processing lease is ten minutes. If a Worker instance stops while a callback is in flight, a
+retry is refused during that lease and may be attempted again after it expires. The GitHub dispatch
+and local registry write are separate systems, so an ambiguous network failure after GitHub accepts
+a dispatch can still require inspecting the finalizer run before replaying a callback.
 
 ## Webhook de-duplication
 
@@ -46,9 +50,7 @@ key is the SHA-256 of the body, not the `X-GitHub-Delivery` header, which the si
 KV has no compare-and-swap, so this stops replays and floods, not races, and a body is claimed before it
 is dispatched. Independently of this optional KV binding, the per-origin Durable Object atomically records accepted routing envelopes and their signed-body digest for 24 hours. Lifecycle and archive processing also preserve exact run/attempt identity.
 
-The remote-run callback token is single-use when `REMOTE_RUN_JTI` is bound: it is checked first and
-recorded only after the finalizer dispatch succeeded, so a malformed or failed first attempt does not
-burn it.
+The remote-run callback token is reserved atomically by `REMOTE_RUN_REGISTRY`; malformed requests and rejected finalizer dispatches release the lease, while a successful dispatch marks the token used with the reported run record.
 
 ## Error bodies
 

@@ -329,7 +329,7 @@ jobs:
           done < <(jq -r '.release.jitpack[]' <<<"$PROFILE_JSON")
 
   central_check_finish:
-    if: ${{ always() }}
+    if: ${{ always() && needs.central_check_start.result == 'success' }}
     needs: [central_check_start, publish]
     runs-on: ubuntu-latest
     steps:

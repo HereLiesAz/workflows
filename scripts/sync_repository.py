@@ -242,7 +242,9 @@ def compile_central(source_text: str, target: dict, source_path: str, check_name
         for compiled_job in jobs.values():
             if not isinstance(compiled_job, dict):
                 continue
-            for step in compiled_job.get("steps") or []:
+            steps = compiled_job.get("steps") or []
+            hardened_steps = []
+            for step in steps:
                 if (
                     isinstance(step, dict)
                     and str(step.get("uses") or "").startswith("android-actions/setup-android@")
@@ -252,6 +254,15 @@ def compile_central(source_text: str, target: dict, source_path: str, check_name
                         raise ValueError("setup-android has non-mapping with: configuration")
                     with_values["accept-android-sdk-licenses"] = True
                     with_values["log-accepted-android-sdk-licenses"] = False
+                    hardened_steps.append(step)
+                    hardened_steps.append({
+                        "name": "Accept Android SDK licenses non-interactively",
+                        "shell": "bash",
+                        "run": "sdkmanager --licenses < <(yes)",
+                    })
+                else:
+                    hardened_steps.append(step)
+            compiled_job["steps"] = hardened_steps
 
     # Preserve workflow-level permissions on the original jobs. The base
     # centralizer deliberately gives the central workflow a read-only default,

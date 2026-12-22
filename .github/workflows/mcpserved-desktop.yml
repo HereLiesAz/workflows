@@ -227,7 +227,7 @@ jobs:
         run: "# download-artifact unpacks each OS's artifact into its own\n# subdirectory, so a recursive glob would also match those directories\n# and `gh release upload` fails with \"is a directory\". Collect only the\n# regular installer files.\nmapfile -t FILES < <(find artifacts -type f)\nif [ ${#FILES[@]} -eq 0 ]; then\n  echo \"No installers to publish.\"; exit 0\nfi\necho \"Publishing ${#FILES[@]} installers to $TAG\"\nif gh release view \"$TAG\" --repo \"$TARGET_REPOSITORY\" > /dev/null 2>&1; then\n  # The release already exists (the APK job on main, or a prior run) —\n  # add/replace only the desktop installers, leaving the APK untouched.\n  gh release upload \"$TAG\" \"${FILES[@]}\" --repo \"$TARGET_REPOSITORY\" --clobber\nelif [ \"$STANDALONE\" = \"true\" ]; then\n  gh release create \"$TAG\" \"${FILES[@]}\" \\\n    --repo \"$TARGET_REPOSITORY\" \\\n    --title \"MCPserved Desktop $TAG\" \\\n    --notes \"Native desktop installers for Windows, macOS, and Linux.\"\nelse\n  # Main-branch run that raced ahead of the APK release job. Create the\n  # shared prerelease tag; the APK job's `gh release edit`/upload later\n  # coexists (different asset names).\n  gh release create \"$TAG\" \"${FILES[@]}\" \\\n    --repo \"$TARGET_REPOSITORY\" \\\n    --prerelease \\\n    --target \"$TARGET_SHA\" \\\n    --title \"Latest Debug Build ($TAG)\" \\\n    --notes \"Auto-build from commit $TARGET_SHA\"\nfi\n"
     environment: MCPserved
   central_check_finish:
-    if: ${{ always() }}
+    if: ${{ always() && needs.central_check_start.result == 'success' }}
     needs:
       - central_check_start
       - build

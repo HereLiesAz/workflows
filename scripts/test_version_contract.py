@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import version_contract
+from types import SimpleNamespace
+from unittest.mock import call, patch
 from version_contract import (
     Version,
     classify_next,
@@ -204,6 +206,42 @@ def main() -> int:
     expect(sync_repository._ensure_version_contract(NoWrites(), "HereLiesAz/azphalt", "main", False)["status"], "self-versioned")
     # Conveyance keeps `version=` (its Maven version); only its central release writes it.
     expect(sync_repository._ensure_version_contract(NoWrites(), "HereLiesAz/Conveyance", "main", False)["status"], "self-versioned")
+
+    # GitHub API 502/503/504 responses are transient: retry with bounded exponential
+    # backoff, then succeed without changing the version-contract decision.
+    transient = SimpleNamespace(returncode=1, stdout="", stderr="gh: API unavailable (HTTP 503)")
+    success = SimpleNamespace(returncode=0, stdout="main\n", stderr="")
+    with patch.object(version_contract.subprocess, "run", side_effect=[transient, transient, success]) as command, \
+         patch.object(version_contract.time, "sleep") as sleep:
+        expect(version_contract.run("gh", "api", "repos/o/r", "--jq", ".default_branch"), "main")
+        expect(command.call_count, 3)
+        expect(sleep.call_args_list, [call(1), call(2)])
+
+    # Exhaustion raises the original command failure after four attempts.
+    exhausted = SimpleNamespace(returncode=1, stdout="", stderr="HTTP 503 Service Unavailable")
+    with patch.object(version_contract.subprocess, "run", return_value=exhausted) as command, \
+         patch.object(version_contract.time, "sleep") as sleep:
+        try:
+            version_contract.run("gh", "api", "repos/o/r")
+            raise AssertionError("expected RuntimeError after exhausted transient retries")
+        except RuntimeError as exc:
+            assert "HTTP 503" in str(exc), exc
+        expect(command.call_count, 4)
+        expect(sleep.call_args_list, [call(1), call(2), call(4)])
+
+    # Non-transient errors fail immediately; retrying auth/permission errors hides
+    # the real problem and only wastes runner time.
+    denied = SimpleNamespace(returncode=1, stdout="", stderr="HTTP 403 Resource not accessible")
+    with patch.object(version_contract.subprocess, "run", return_value=denied) as command, \
+         patch.object(version_contract.time, "sleep") as sleep:
+        try:
+            version_contract.run("gh", "api", "repos/o/r")
+            raise AssertionError("expected immediate RuntimeError for HTTP 403")
+        except RuntimeError as exc:
+            assert "HTTP 403" in str(exc), exc
+        expect(command.call_count, 1)
+        expect(sleep.call_count, 0)
+
     return 0
 
 

@@ -6,13 +6,13 @@ full history of the last 20 runs is in `repositories/<repository_id>.json`.
 
 | Repository | Workflow | State | Run | Branch | Commit | Updated | Report |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| [HereLiesAz/aive](https://github.com/HereLiesAz/aive) | Android CI | ⏳ queued (0/1 jobs) | [#5189](https://github.com/HereLiesAz/aive/actions/runs/50965464285) | claude/kind-fermat-dt9wdk | `35df3dc` | 2026-12-22T03:42:56.139Z |  |
+| [HereLiesAz/aive](https://github.com/HereLiesAz/aive) | Android CI | ⏹ cancelled | [#5219](https://github.com/HereLiesAz/aive/actions/runs/51021837459) | main | `fb8cd34` | 2026-12-22T10:06:23.306Z | unit-tests: Kotlin parity-oracle tests (informational, not gating): cancelled |
 | [HereLiesAz/aive](https://github.com/HereLiesAz/aive) | BITCOS Engine | ❌ failure | [#141](https://github.com/HereLiesAz/aive/actions/runs/50702539164) | main | `c89122b` | 2026-12-21T00:43:35Z |  |
 | [HereLiesAz/aive](https://github.com/HereLiesAz/aive) | Dependency Submission | ✅ success | [#219](https://github.com/HereLiesAz/aive/actions/runs/50926315609) | main | `fa06d8b` | 2026-12-21T23:36:59Z |  |
-| [HereLiesAz/aive](https://github.com/HereLiesAz/aive) | Build and Deploy | ⏳ queued (2/6 jobs) | #50965490671 | main | `93a0586` | 2026-12-22T03:54:42.781Z |  |
-| [HereLiesAz/aive](https://github.com/HereLiesAz/aive) | Rust workspace | ✅ success | [#362](https://github.com/HereLiesAz/aive/actions/runs/50965490673) | main | `93a0586` | 2026-12-22T03:51:13Z |  |
-| [HereLiesAz/aive](https://github.com/HereLiesAz/aive) | Termux proot watch | ⏳ in_progress (1/1 jobs) | #50965583566 | main | `962fbc9` | 2026-12-22T03:43:42.074Z |  |
-| [HereLiesAz/android-app-template](https://github.com/HereLiesAz/android-app-template) | Android and shared CI | ✅ success | [#13](https://github.com/HereLiesAz/android-app-template/actions/runs/50388134294) | dependabot/github_actions/actions-88c20f99f5 | `aebbc08` | 2026-12-18T21:08:46Z | verify: success |
+| [HereLiesAz/aive](https://github.com/HereLiesAz/aive) | Build and Deploy | ❌ failure | [#4566](https://github.com/HereLiesAz/aive/actions/runs/51021837411) | main | `fb8cd34` | 2026-12-22T10:56:27Z |  |
+| [HereLiesAz/aive](https://github.com/HereLiesAz/aive) | Rust workspace | ✅ success | [#365](https://github.com/HereLiesAz/aive/actions/runs/51009281931) | main | `abc3b0b` | 2026-12-22T08:36:16.427Z |  |
+| [HereLiesAz/aive](https://github.com/HereLiesAz/aive) | Termux proot watch | ⏭ skipped | [#1171](https://github.com/HereLiesAz/aive/actions/runs/51041486470) | main | `15899b2` | 2026-12-22T11:05:58.628Z |  |
+| [HereLiesAz/android-app-template](https://github.com/HereLiesAz/android-app-template) | Android and shared CI | ✅ success | [#14](https://github.com/HereLiesAz/android-app-template/actions/runs/50973227035) | dependabot/github_actions/actions-88c20f99f5 | `a09669d` | 2026-12-22T04:39:14.100Z | verify: success |
 | [HereLiesAz/BarCodeNcrypt](https://github.com/HereLiesAz/BarCodeNcrypt) | CI | ✅ success | [#96](https://github.com/HereLiesAz/BarCodeNcrypt/actions/runs/49271413120) | master | `40ad556` | 2026-12-14T11:08:10Z |  |
 | [HereLiesAz/camera-unroll](https://github.com/HereLiesAz/camera-unroll) | CI | ✅ success | [#21](https://github.com/HereLiesAz/camera-unroll/actions/runs/46346847129) | main | `e428387` | 2026-11-30T03:26:31Z | android: Debug and release (R8) APKs build; unit tests; lint; test: Common unit tests; web and desktop compile |
 | [HereLiesAz/CaptureTheFlag](https://github.com/HereLiesAz/CaptureTheFlag) | CI | ✅ success | [#69](https://github.com/HereLiesAz/CaptureTheFlag/actions/runs/50234687051) | dependabot/gradle/gradle-wrapper-9.9.4 | `c2ed5eb` | 2026-12-18T05:47:33Z | test: Node and shared tests |

@@ -87,11 +87,11 @@ def test_identical_central_write_is_not_staged():
 
 
 def test_worker_configuration_is_part_of_the_original_sync():
-    sync_source = (ROOT / "sync_repository.py").read_text(encoding="utf-8")
-    workflow_source = (ROOT.parent / ".github/workflows/sync-repository.yml").read_text(encoding="utf-8")
+    sync_source = (ROOT / "scripts/sync_repository.py").read_text(encoding="utf-8")
+    workflow_source = (ROOT / ".github/workflows/sync-repository.yml").read_text(encoding="utf-8")
     assert '_base_sync_repository(gh, repository, worker_url, dry_run)' in sync_source
     assert "Mark worker_url_configured=true" not in workflow_source
-    retry_source = (ROOT / "retry_repository_sync.py").read_text(encoding="utf-8")
+    retry_source = (ROOT / "scripts/retry_repository_sync.py").read_text(encoding="utf-8")
     assert "gh.flush_central_batch" in retry_source
     assert "sync-repository-{0}-{1}" in workflow_source
     assert "inputs.dry_run == true && 'main'" in workflow_source

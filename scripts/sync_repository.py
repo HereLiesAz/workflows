@@ -1251,12 +1251,6 @@ def repair_workflow_readmes(gh, repository: str, worker_url: str, dry_run: bool 
 
 
 def sync_repository(gh, repository: str, worker_url: str, dry_run: bool, repository_id: int | None = None):
-    # A retry always replans from the latest remote state; never carry staged changes
-    # or read snapshots over from a failed attempt.
-    if hasattr(gh, "_central_pending"):
-        gh._central_pending = {}
-    if hasattr(gh, "_central_original_contents"):
-        gh._central_original_contents = {}
     # Repository mode is mandatory. The legacy core is retained only as a compiler
     # engine; it is never allowed to publish shared_variant families.
     try:
@@ -1351,11 +1345,6 @@ def sync_repository(gh, repository: str, worker_url: str, dry_run: bool, reposit
         )
     finally:
         gh.put_file = original_put_file
-
-    # The target branch is published separately, but every central registry/source/
-    # shared-workflow mutation from this reconciliation becomes one central commit.
-    if not dry_run and hasattr(gh, "flush_central_batch"):
-        gh.flush_central_batch()
 
     target_batch = {"changed": False, "paths": []}
     if not dry_run:

@@ -94,6 +94,7 @@ test("reported state and token consumption are one serialized write", async () =
   await store.recordRemoteRunStart(key, RUN, { state: "pending", ...RUN }, 1_000);
   const claimId = await store.claimJti(RUN, 1_000, 600);
   assert.ok(claimId);
+  assert.equal(await store.markRemoteRunReported(key, RUN, 1_000, "wrong-lease"), false);
   assert.equal(await store.markRemoteRunReported(key, RUN, 1_000, claimId), true);
   assert.equal(JSON.parse(await store.get(key)).state, "reported");
   assert.equal(await store.get("remote-run-jti:" + RUN.jti), "1");

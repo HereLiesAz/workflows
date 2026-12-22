@@ -222,6 +222,8 @@ def build_consumer_map(root: Path = ROOT, *, routing: bool = False, direct: bool
         manifest = json.loads(manifest_file.read_text(encoding="utf-8"))
         if not isinstance(manifest, dict) or not (manifest.get("repository") or {}).get("id"):
             continue
+        if manifest.get("repository_status") in {"deleted", "private"}:
+            continue
         repository_id, entry = repository_entry(manifest, read_local)
         if repository_id == "1452456930":
             continue  # SearchA2A intentionally has no central webhook consumers.

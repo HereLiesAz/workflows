@@ -4,7 +4,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from sync_repository import TRACKER_MARKER, _build_target_run_tracker, build_proxy, compile_central, load_yaml
+from sync_repository import TRACKER_MARKER, _build_target_run_tracker, _version_contract_job, build_proxy, compile_central, load_yaml
 from shared_workflow_library import semantic_family_slug
 
 def expression(body: str) -> str:
@@ -38,6 +38,9 @@ compiled = compile_central(
     '.github/workflows/release.yml',
     'release',
 )
+_version_action = _version_contract_job()["steps"][-1]["uses"]
+assert _version_action == "HereLiesAz/workflows/.github/actions/version-contract@8d84df79b40aa5fb756add3a30d2053faf06381f", _version_action
+
 doc = load_yaml(compiled)
 start_job = doc["jobs"]["central_check_start"]
 assert start_job["steps"][0]["name"] == "Validate target repository and environment binding"

@@ -1319,6 +1319,7 @@ def sync_repository(gh, repository: str, worker_url: str, dry_run: bool, reposit
         original_put_file(full_name, path, content, message, branch=branch)
 
     gh.put_file = stage_target_file
+    gh._central_pending = {}
     try:
         version_contract = _ensure_version_contract(
             gh,
@@ -1328,7 +1329,10 @@ def sync_repository(gh, repository: str, worker_url: str, dry_run: bool, reposit
         )
 
         activate_repository_mode(core, repository)
-        result = _base_sync_repository(gh, repository, "", dry_run)
+        # Pass the configured endpoint through the core synchronizer so it writes
+        # worker_url_configured=true in the same manifest update and provisions the
+        # target Actions variable without a follow-up Contents API commit.
+        result = _base_sync_repository(gh, repository, worker_url, dry_run)
         finalize_manifest(gh, core, int(result["repository_id"]), dry_run=dry_run)
         _stage_trackers(gh, core.load_manifest(gh, repository_id), staged_target_files)
         _stage_retired_removals(core.load_manifest(gh, repository_id), staged_target_files)
@@ -1338,6 +1342,11 @@ def sync_repository(gh, repository: str, worker_url: str, dry_run: bool, reposit
         )
     finally:
         gh.put_file = original_put_file
+
+    # The target branch is published separately, but every central registry/source/
+    # shared-workflow mutation from this reconciliation becomes one central commit.
+    if not dry_run:
+        gh.flush_central_batch()
 
     target_batch = {"changed": False, "paths": []}
     if not dry_run:

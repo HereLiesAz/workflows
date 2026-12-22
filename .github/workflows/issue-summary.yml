@@ -210,7 +210,7 @@ jobs:
       TARGET_WORKFLOW_NAME: ${{ inputs.target_workflow_name }}
     environment: ${{ inputs.target_repository_name }}
   central_check_finish:
-    if: ${{ always() }}
+    if: ${{ always() && needs.central_check_start.result == 'success' }}
     needs:
       - central_check_start
       - summary

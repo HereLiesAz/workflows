@@ -147,15 +147,22 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          git fetch origin main
+          base_sha="$(git rev-parse origin/main)"
           ref="refs/heads/$CENTRAL_SYNC_BRANCH"
           for attempt in 1 2 3 4; do
-            if git push --force-with-lease="$ref:" origin "$GITHUB_SHA:$ref"; then
+            if git push --force-with-lease="$ref:" origin "$base_sha:$ref"; then
               exit 0
             fi
             if remote="$(git ls-remote origin "$ref")" && [[ -n "$remote" ]]; then
-              [[ "${remote%%$'\t'*}" == "$GITHUB_SHA" ]] && exit 0
+              remote_sha="${remote%%$'\\t'*}"
+              [[ "$remote_sha" == "$base_sha" ]] && exit 0
               echo "::error::Sync shard branch already points at a different commit"
               exit 1
+            fi
+            (( attempt < 4 )) && sleep "$((2 ** attempt))"
+          done
+          exit 1
             fi
             (( attempt < 4 )) && sleep "$((2 ** attempt))"
           done

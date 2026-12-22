@@ -56,7 +56,11 @@ checked = 0
 for manifest_file in sorted((ROOT / "registry").glob("*/manifest.json")):
     manifest = json.loads(manifest_file.read_text(encoding="utf-8"))
     repository_id = str((manifest.get("repository") or {}).get("id") or "")
-    if not repository_id or repository_id == "1452456930":
+    if (
+        not repository_id
+        or repository_id == "1452456930"
+        or manifest.get("repository_status") in {"deleted", "private"}
+    ):
         continue
     forwarded = set(consumers[repository_id]["events"])
     assert "push" in forwarded, repository_id  # setup-change re-sync needs every push

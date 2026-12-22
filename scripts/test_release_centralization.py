@@ -39,6 +39,13 @@ compiled = compile_central(
     'release',
 )
 doc = load_yaml(compiled)
+start_job = doc["jobs"]["central_check_start"]
+assert start_job["steps"][0]["name"] == "Validate target repository and environment binding"
+assert start_job["steps"][0]["env"]["TARGET_REPOSITORY_NAME"] == expression("inputs.target_repository_name")
+assert "actual_repo_name" in start_job["steps"][0]["run"]
+assert "Repository/environment name mismatch" in start_job["steps"][0]["run"]
+finish_job = doc["jobs"]["central_check_finish"]
+assert finish_job["if"] == expression("always() && needs.central_check_start.result == 'success'")
 release = doc['jobs']['release']
 assert release['permissions']['contents'] == 'write', release.get('permissions')
 

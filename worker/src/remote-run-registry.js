@@ -237,6 +237,9 @@ export class RemoteRunRegistryStore {
       const entry = await this.readEntry(key, now * 1000);
       const current = parseRecord(entry?.value);
       if (!current || current.jti !== finalizedRecord.jti || current.state !== "pending") return false;
+      const currentJtiKey = jtiKey(current);
+      const currentJti = currentJtiKey ? await this.readEntry(currentJtiKey, now * 1000) : null;
+      if (currentJti?.value === "processing" && Number(currentJti.claimUntil) > now) return false;
       const updated = { ...current, state: "expired" };
       const ttl = Math.max(60, Math.trunc(Number(updated.exp) - now) + REMOTE_RUN_RECORD_GRACE_SECONDS);
       await this.storage.put(key, {

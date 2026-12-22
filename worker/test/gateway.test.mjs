@@ -16,12 +16,33 @@ register(
 );
 const { default: worker } = await import("../src/index.js");
 const { createRemoteRunToken } = await import("../src/remote-run.js");
+const { RemoteRunRegistryStore } = await import("../src/remote-run-registry.js");
 const { forgetReleaseLookups, RELEASE_LOOKUP_TTL_SECONDS } = await import("../src/release-lookup.js");
 
 // /download/<repository> keeps a successful release lookup for a minute; each test starts cold.
 beforeEach(() => forgetReleaseLookups());
 
 const ENV = { DISPATCH_TOKEN: "dispatch-secret" };
+
+class MemoryStorage {
+  constructor() { this.data = new Map(); }
+  async get(key) { return this.data.get(key); }
+  async put(key, value) { this.data.set(key, structuredClone(value)); }
+  async delete(key) { return this.data.delete(key); }
+  async list({ prefix = "", startAfter, limit = 1000 } = {}) {
+    const entries = [...this.data.entries()]
+      .filter(([key]) => key.startsWith(prefix) && (!startAfter || key > startAfter))
+      .sort(([a], [b]) => a.localeCompare(b))
+      .slice(0, limit);
+    return new Map(entries);
+  }
+}
+
+function remoteRunRegistry() {
+  const storage = new MemoryStorage();
+  const store = new RemoteRunRegistryStore(storage);
+  return { binding: { getByName: () => store }, storage };
+}
 const ORIGIN = "https://gateway.test";
 
 function webhookSecret(token = ENV.DISPATCH_TOKEN) {
@@ -247,8 +268,8 @@ test("/remote-run/callback leaves the token's jti unused when the request fails 
   const now = Math.floor(Date.now() / 1000);
   const claims = { kind: "remote-compute", provider: "kaggle", run_ref: "a/b", iat: now, exp: now + 600, jti: "A".repeat(24) };
   const token = await createRemoteRunToken(ENV.DISPATCH_TOKEN, claims);
-  const data = new Map();
-  const env = { ...ENV, REMOTE_RUN_JTI: { get: async (k) => data.get(k) ?? null, put: async (k, v) => { data.set(k, v); } } };
+  const registry = remoteRunRegistry();
+  const env = { ...ENV, REMOTE_RUN_REGISTRY: registry.binding };
   const send = (state) => worker.fetch(new Request(`${ORIGIN}/remote-run/callback`, {
     method: "POST",
     headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
@@ -258,26 +279,13 @@ test("/remote-run/callback leaves the token's jti unused when the request fails 
   // env has no GitHub App credentials): neither may burn the only token the runner has.
   assert.equal((await send("bogus")).status, 400);
   assert.equal((await send("success")).status >= 500, true);
-  assert.equal(data.size, 0);
+  assert.equal(registry.storage.data.size, 0);
   assert.equal((await send("bogus")).status, 400, "so the retry is not answered 409");
 });
 
 
 // ---- superseded runs and the expiry sweep, end to end with a stubbed GitHub ----
 
-function fakeKv() {
-  const data = new Map();
-  return {
-    data,
-    async get(key) { return data.get(key)?.value ?? null; },
-    async put(key, value, options = {}) { data.set(key, { value, metadata: options.metadata }); },
-    async delete(key) { data.delete(key); },
-    async list({ prefix = "" } = {}) {
-      const keys = [...data.keys()].filter((k) => k.startsWith(prefix)).sort().map((name) => ({ name, metadata: data.get(name).metadata }));
-      return { keys, list_complete: true };
-    },
-  };
-}
 
 const APP_KEY = generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey.export({ format: "pem", type: "pkcs8" });
 const TARGET = {
@@ -333,8 +341,8 @@ function report(env, token, state) {
 
 test("/remote-run/callback refuses a run superseded by a rerun or a later attempt, without touching the status", async () => {
   await withGitHub(async (dispatches) => {
-    const kv = fakeKv();
-    const env = { ...ENV, GH_APP_ID: "1", GH_PRIVATE_KEY: APP_KEY, REMOTE_RUN_JTI: kv };
+    const registry = remoteRunRegistry();
+    const env = { ...ENV, GH_APP_ID: "1", GH_PRIVATE_KEY: APP_KEY, REMOTE_RUN_REGISTRY: registry.binding };
     const first = await startRun(env, 100, 1);
     assert.equal(first.status, 201, await first.clone().text());
     const retried = await startRun(env, 100, 2); // "Re-run jobs": same run id, next attempt
@@ -363,8 +371,8 @@ test("/remote-run/callback refuses a run superseded by a rerun or a later attemp
 
 test("the scheduled sweep fails a run still pending after its token expired, once", async () => {
   await withGitHub(async (dispatches) => {
-    const kv = fakeKv();
-    const env = { ...ENV, GH_APP_ID: "1", GH_PRIVATE_KEY: APP_KEY, REMOTE_RUN_JTI: kv };
+    const registry = remoteRunRegistry();
+    const env = { ...ENV, GH_APP_ID: "1", GH_PRIVATE_KEY: APP_KEY, REMOTE_RUN_REGISTRY: registry.binding };
     const started = await startRun(env, 200, 1);
     assert.equal(started.status, 201);
     const other = { ...TARGET, source_workflow_path: ".github/workflows/other.yml" };
@@ -379,10 +387,10 @@ test("the scheduled sweep fails a run still pending after its token expired, onc
     dispatches.length = 0;
 
     // Move every token's expiry an hour into the past.
-    for (const [key, entry] of kv.data) {
+    for (const [key, entry] of registry.storage.data) {
       if (!key.startsWith("remote-run-latest:")) continue;
       const record = { ...JSON.parse(entry.value), exp: Math.floor(Date.now() / 1000) - 3600 };
-      kv.data.set(key, { value: JSON.stringify(record), metadata: { ...entry.metadata, exp: record.exp } });
+      registry.storage.data.set(key, { ...entry, value: JSON.stringify(record), metadata: { ...entry.metadata, exp: record.exp } });
     }
 
     const sweep = async () => {

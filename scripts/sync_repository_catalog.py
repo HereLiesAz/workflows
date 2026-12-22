@@ -43,6 +43,11 @@ REPOSITORY_LOCAL_ASSET_WORKFLOW_BLOBS = {
         ".github/workflows/tab-asset-build.yml": "9a6978418b35b39e3c38b548124ae7eabc057025",
         ".github/workflows/tab-victoria-source.yml": "4797e67920c7a8a1fa37edfd49cbb8cff78dd50a",
     },
+    # These are repository-specific GitLab bridge workflows, not portable catalog features.
+    "hereliesaz/otherwise": {
+        ".github/workflows/gitlab-handoff.yml": "93952dbda4977eaf40de1c398c2479ac0b34daf9",
+        ".github/workflows/save-graphs.yml": "a8a0cdfa15968df4190d4047486dff8762b30110",
+    },
 }
 
 # Curated, target-aware shared workflows. These are real reusable implementations,

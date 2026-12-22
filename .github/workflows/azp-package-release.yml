@@ -270,7 +270,7 @@ jobs:
           token: ${{ secrets.GH_TOKEN }}
           tag_name: ${{ inputs.target_ref_name }}
   central_check_finish:
-    if: ${{ always() }}
+    if: ${{ always() && needs.central_check_start.result == 'success' }}
     needs:
       - central_check_start
       - release

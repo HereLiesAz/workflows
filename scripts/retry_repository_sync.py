@@ -49,10 +49,15 @@ def _compact_event_script(source_path: str, source_text: str) -> str | None:
 sync._compact_event_script = _compact_event_script
 
 
+class ConcurrentSyncWrite(core.ApiError):
+    """The mutable controller file changed after the reconciliation read it."""
+
+
 class IdempotentGitHub(core.GitHub):
     def __init__(self, token: str):
         super().__init__(token)
         self.central_sync_branch = os.environ.get("CENTRAL_SYNC_BRANCH", "").strip()
+        self._sync_preconditions: dict[tuple[str, str | None], str | None] = {}
 
     def _central_ref(self, full_name: str, ref: str | None) -> str | None:
         if (
@@ -65,6 +70,23 @@ class IdempotentGitHub(core.GitHub):
 
     def contents(self, full_name: str, path: str, ref: str | None = None):
         return super().contents(full_name, path, ref=self._central_ref(full_name, ref))
+
+    def get_file(self, full_name: str, path: str, ref: str | None = None):
+        # These are read-modify-write documents. Record the actual input revision
+        # (including a missing file), not a new SHA looked up after constructing a payload.
+        tracked = (full_name.casefold() == core.CENTRAL_REPOSITORY.casefold()
+                   and (path == "worker/src/event-consumers.js"
+                        or (path.startswith("registry/") and path.endswith("/manifest.json"))))
+        key = (path, self._central_ref(full_name, ref) or "main")
+        try:
+            result = super().get_file(full_name, path, ref=ref)
+        except core.ApiError as exc:
+            if tracked and "-> 404:" in str(exc):
+                self._sync_preconditions[key] = None
+            raise
+        if tracked:
+            self._sync_preconditions[key] = result[1]
+        return result
 
     def json(self, method: str, path: str, body=None):
         if (
@@ -98,6 +120,12 @@ class IdempotentGitHub(core.GitHub):
             if "-> 404:" not in str(exc):
                 raise
 
+        key = (path, branch or "main")
+        if (full_name.casefold() == core.CENTRAL_REPOSITORY.casefold()
+                and key in self._sync_preconditions
+                and self._sync_preconditions[key] != existing_sha):
+            raise ConcurrentSyncWrite(f"PUT /repos/{full_name}/contents/{quoted} -> 409: changed after reconciliation read")
+
         body: dict[str, object] = {
             "message": message,
             "content": base64.b64encode(content.encode()).decode(),
@@ -113,7 +141,7 @@ class IdempotentGitHub(core.GitHub):
                 return
             except core.ApiError as error:
                 cause = error.__cause__
-                if not isinstance(cause, urllib.error.HTTPError) or cause.code not in {500, 502, 503, 504}:
+                if not isinstance(cause, urllib.error.HTTPError) or cause.code not in {409, 422, 500, 502, 503, 504}:
                     raise
                 time.sleep(2 ** attempt)
                 try:
@@ -130,8 +158,16 @@ class IdempotentGitHub(core.GitHub):
                     current_sha = current.get("sha")
                 else:
                     current_sha = None
+                # A 422 can be a simultaneous creation, but an unrelated validation
+                # error with an unchanged blob must not be retried.
+                if cause.code == 422 and current_sha == existing_sha:
+                    raise
                 # Preserve the original write precondition and never overwrite a concurrent edit.
-                if current_sha != existing_sha or attempt == 3:
+                if current_sha != existing_sha:
+                    if cause.code in {409, 422} and full_name.casefold() == core.CENTRAL_REPOSITORY.casefold():
+                        raise ConcurrentSyncWrite(f"PUT /repos/{full_name}/contents/{quoted} -> 409: concurrent update") from error
+                    raise
+                if attempt == 3:
                     raise
 
     def upsert_variable(self, full_name: str, name: str, value: str) -> None:
@@ -162,7 +198,20 @@ def main() -> int:
     # README-only repair reads the authoritative registry, not a sync shard branch.
     gh = (core.GitHub if args.readmes_only else IdempotentGitHub)(os.environ.get("GH_TOKEN", ""))
     operation = sync.repair_workflow_readmes if args.readmes_only else sync.sync_repository
-    result = operation(gh, args.repository, args.worker_url, args.dry_run)
+    # Concurrent Contents API commits can invalidate a registry-write precondition.
+    # Replan from the current registry and target instead of overwriting a newer blob.
+    for attempt in range(4):
+        try:
+            result = operation(gh, args.repository, args.worker_url, args.dry_run)
+            break
+        except core.ApiError as exc:
+            cause = exc.__cause__
+            endpoint = f"PUT https://api.github.com/repos/{core.CENTRAL_REPOSITORY}/contents/"
+            api_conflict = (isinstance(cause, urllib.error.HTTPError) and cause.code == 409
+                            and str(exc).startswith(endpoint))
+            if not (api_conflict or isinstance(exc, ConcurrentSyncWrite)) or attempt == 3:
+                raise
+            time.sleep(2 ** attempt)
     output = json.dumps(result, indent=2, sort_keys=True)
     print(output)
     if args.json_output:

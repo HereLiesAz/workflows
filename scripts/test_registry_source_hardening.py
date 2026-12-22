@@ -161,6 +161,38 @@ class ManifestHashes(unittest.TestCase):
         self.assertGreater(checked, 0)
 
 
+class ReleaseProfileRegression(unittest.TestCase):
+    """Profiles follow the registered source identity and the target build requirements."""
+
+    def test_hardened_azphalt_source_keeps_manual_kotlin_build(self):
+        import semantic_catalog
+
+        manifest = json.loads(read("registry/1296954472/manifest.json"))
+        entry = manifest["workflows"][".github/workflows/codeql.yml"]
+        digest = hashlib.sha256((ROOT / entry["registry_source"]).read_bytes()).hexdigest()
+        self.assertEqual(semantic_catalog.semantic_override_for_source(digest),
+                         ".github/workflows/codeql-scan.yml")
+        profile = semantic_catalog.purpose_profile_for_source(digest)
+        self.assertIsNotNone(profile)
+        self.assertIn("cd apps/storefront-cmp", profile["build_command"])
+        self.assertIn("compileKotlinDesktop :azp:compileKotlin", profile["build_command"])
+        self.assertIn("java-kotlin", profile["languages"])
+
+    def test_lunchheir_release_installs_minor_sdk(self):
+        import semantic_catalog
+
+        entry = json.loads(read("registry/1504399981/manifest.json"))["workflows"][".github/workflows/android-github-release.yml"]
+        profile = semantic_catalog.purpose_profile_for_source(entry["source_sha256"])
+        self.assertEqual(set(profile["android_packages"].split()),
+                         {"platform-tools", "platforms;android-37.2", "build-tools;37.0.0"})
+
+    def test_kaggle_cli_dependency_is_installed_on_submit_and_collect(self):
+        for file in ("ci-validation.yml", "remote-run-result.yml", "kaggle-session-diagnostics.yml"):
+            text = read(".github/workflows/" + file)
+            install = next(line for line in text.splitlines() if "pip install" in line and "kaggle==2.2.4" in line)
+            self.assertIn("six==1.17.0", install, file)
+
+
 class RepositoryScopedManifest(unittest.TestCase):
     """The audit rejects shared-variant bindings, so the synchronizer must never store one."""
 

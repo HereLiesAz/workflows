@@ -203,7 +203,10 @@ def main() -> int:
     # Replan from the current registry and target instead of overwriting a newer blob.
     for attempt in range(4):
         try:
-            result = operation(gh, args.repository, args.worker_url, args.dry_run, repository_id=args.repository_id)
+            if args.readmes_only:
+                result = operation(gh, args.repository, args.worker_url, args.dry_run)
+            else:
+                result = operation(gh, args.repository, args.worker_url, args.dry_run, repository_id=args.repository_id)
             break
         except core.ApiError as exc:
             cause = exc.__cause__

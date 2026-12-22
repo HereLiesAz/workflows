@@ -6,12 +6,12 @@ full history of the last 20 runs is in `repositories/<repository_id>.json`.
 
 | Repository | Workflow | State | Run | Branch | Commit | Updated | Report |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| [HereLiesAz/aive](https://github.com/HereLiesAz/aive) | Android CI | ⏳ in_progress | [#5156](https://github.com/HereLiesAz/aive/actions/runs/50917681390) | main | `1959bab` | 2026-12-21T22:45:42Z |  |
+| [HereLiesAz/aive](https://github.com/HereLiesAz/aive) | Android CI | ⏳ queued (0/1 jobs) | [#5189](https://github.com/HereLiesAz/aive/actions/runs/50965464285) | claude/kind-fermat-dt9wdk | `35df3dc` | 2026-12-22T03:42:56.139Z |  |
 | [HereLiesAz/aive](https://github.com/HereLiesAz/aive) | BITCOS Engine | ❌ failure | [#141](https://github.com/HereLiesAz/aive/actions/runs/50702539164) | main | `c89122b` | 2026-12-21T00:43:35Z |  |
-| [HereLiesAz/aive](https://github.com/HereLiesAz/aive) | Dependency Submission | ⏹ cancelled | [#217](https://github.com/HereLiesAz/aive/actions/runs/50773988507) | main | `5d44565` | 2026-12-21T10:17:32Z |  |
-| [HereLiesAz/aive](https://github.com/HereLiesAz/aive) | Build and Deploy | ⏳ queued (1/5 jobs) | #50917681264 | main | `1959bab` | 2026-12-21T23:06:53.475Z |  |
-| [HereLiesAz/aive](https://github.com/HereLiesAz/aive) | Rust workspace | ✅ success | [#345](https://github.com/HereLiesAz/aive/actions/runs/50915922476) | main | `a0dab81` | 2026-12-21T22:55:06Z |  |
-| [HereLiesAz/aive](https://github.com/HereLiesAz/aive) | Termux proot watch | ⏳ in_progress (1/1 jobs) | #50917749593 | main | `1959bab` | 2026-12-21T22:46:01.871Z |  |
+| [HereLiesAz/aive](https://github.com/HereLiesAz/aive) | Dependency Submission | ✅ success | [#219](https://github.com/HereLiesAz/aive/actions/runs/50926315609) | main | `fa06d8b` | 2026-12-21T23:36:59Z |  |
+| [HereLiesAz/aive](https://github.com/HereLiesAz/aive) | Build and Deploy | ⏳ queued (2/6 jobs) | #50965490671 | main | `93a0586` | 2026-12-22T03:54:42.781Z |  |
+| [HereLiesAz/aive](https://github.com/HereLiesAz/aive) | Rust workspace | ✅ success | [#362](https://github.com/HereLiesAz/aive/actions/runs/50965490673) | main | `93a0586` | 2026-12-22T03:51:13Z |  |
+| [HereLiesAz/aive](https://github.com/HereLiesAz/aive) | Termux proot watch | ⏳ in_progress (1/1 jobs) | #50965583566 | main | `962fbc9` | 2026-12-22T03:43:42.074Z |  |
 | [HereLiesAz/android-app-template](https://github.com/HereLiesAz/android-app-template) | Android and shared CI | ✅ success | [#13](https://github.com/HereLiesAz/android-app-template/actions/runs/50388134294) | dependabot/github_actions/actions-88c20f99f5 | `aebbc08` | 2026-12-18T21:08:46Z | verify: success |
 | [HereLiesAz/BarCodeNcrypt](https://github.com/HereLiesAz/BarCodeNcrypt) | CI | ✅ success | [#96](https://github.com/HereLiesAz/BarCodeNcrypt/actions/runs/49271413120) | master | `40ad556` | 2026-12-14T11:08:10Z |  |
 | [HereLiesAz/camera-unroll](https://github.com/HereLiesAz/camera-unroll) | CI | ✅ success | [#21](https://github.com/HereLiesAz/camera-unroll/actions/runs/46346847129) | main | `e428387` | 2026-11-30T03:26:31Z | android: Debug and release (R8) APKs build; unit tests; lint; test: Common unit tests; web and desktop compile |
@@ -22,7 +22,7 @@ full history of the last 20 runs is in `repositories/<repository_id>.json`.
 | [HereLiesAz/Conveyance](https://github.com/HereLiesAz/Conveyance) | CI | ✅ success | [#271](https://github.com/HereLiesAz/Conveyance/actions/runs/50663077009) | dependabot/gradle/gradle-wrapper-9.9.4 | `3ff12d8` | 2026-12-20T18:34:37Z |  |
 | [HereLiesAz/hahapewpew](https://github.com/HereLiesAz/hahapewpew) | Shift S2.7 visual QA | ✅ success | [#223](https://github.com/HereLiesAz/hahapewpew/actions/runs/44835919601) | main | `837fda9` | 2026-11-20T23:28:15Z |  |
 | [HereLiesAz/HG2Gui](https://github.com/HereLiesAz/HG2Gui) | CI | ✅ success | [#368](https://github.com/HereLiesAz/HG2Gui/actions/runs/49248049382) | dependabot/gradle/agp-9.5.3 | `6371f03` | 2026-12-14T08:54:55Z |  |
-| [HereLiesAz/IDEaz](https://github.com/HereLiesAz/IDEaz) | PR CI | ❌ failure | [#167](https://github.com/HereLiesAz/IDEaz/actions/runs/49419182322) | dependabot/npm_and_yarn/templates/react/tanstack/react-query-5.108.7 | `6fd4700` | 2026-12-14T23:29:51Z | build: :app:testDebugUnitTest :app:assembleDebug failure |
+| [HereLiesAz/IDEaz](https://github.com/HereLiesAz/IDEaz) | PR CI | ⏳ in_progress (1/1 jobs) | [#178](https://github.com/HereLiesAz/IDEaz/actions/runs/50928056991) | dependabot/gradle/org.eclipse.jgit-org.eclipse.jgit-8.0.0.202612020050-r | `1ad0312` | 2026-12-21T23:52:21.213Z |  |
 | [HereLiesAz/infinite-prompts](https://github.com/HereLiesAz/infinite-prompts) | CI | ❌ failure | [#173](https://github.com/HereLiesAz/infinite-prompts/actions/runs/49555133142) | main | `17813d2` | 2026-12-15T13:52:04Z |  |
 | [HereLiesAz/lunchheir](https://github.com/HereLiesAz/lunchheir) | Lunch Heir CI | ✅ success | [#50](https://github.com/HereLiesAz/lunchheir/actions/runs/50908556181) | 16-dev | `3ee73bd` | 2026-12-21T22:04:47Z | verify: success |
 | [HereLiesAz/Middleman](https://github.com/HereLiesAz/Middleman) | Build | ✅ success | [#36](https://github.com/HereLiesAz/Middleman/actions/runs/45328380850) | main | `62accd6` | 2026-11-24T04:56:20Z |  |

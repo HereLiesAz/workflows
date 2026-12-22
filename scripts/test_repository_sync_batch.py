@@ -96,6 +96,7 @@ def test_worker_configuration_is_part_of_the_original_sync():
     assert "sync-repository-{0}-{1}" in workflow_source
     assert "inputs.dry_run == true && 'main'" in workflow_source
     assert "fetch-depth: 0" in workflow_source
+    assert 'base_sha="$(git rev-parse origin/main)"' in workflow_source
     assert "Fold repository catalog sync into one controller push" in workflow_source
     assert 'git merge --no-ff --no-edit' in workflow_source
     assert 'git push origin HEAD:main' in workflow_source

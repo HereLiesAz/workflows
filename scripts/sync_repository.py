@@ -829,7 +829,7 @@ REPOSITORY_REVIEWED_WORKFLOW_BLOBS = {
     # commit and the Pages deploy both belong to the target's own token and environment. The
     # reviewed text is docs/callers/infinite-prompts-pages.yml (scripts/test_pinned_assets_pages.py).
     "hereliesaz/infinite-prompts": {
-        ".github/workflows/pages.yml": "925051fb45e28eaedce73c30a29beac3b15bb513",
+        ".github/workflows/pages.yml": "101de92576a0572f804d81cbc491db714bb776fa",
     },
     # Calls the caller-local pinned-asset-vendor.yml alone: commits the Azrienoch font release pinned in
     # fonts/azrienoch.pin.json (tag and SHA-256 per asset) under vendor/azrienoch, so the vendored font is

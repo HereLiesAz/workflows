@@ -1187,7 +1187,7 @@ def sync_repository(gh: GitHub, full_name: str, worker_url: str, dry_run: bool =
     for stale_path, stale_entry in workflows_manifest.items():
         if stale_path in live_paths or not isinstance(stale_entry, dict):
             continue
-        if stale_entry.get("status") != "active" or stale_entry.get("central_workflow"):
+        if stale_entry.get("status") not in {"active", "local"} or stale_entry.get("central_workflow"):
             continue
         # The sync itself removes a target's workflow file once its source is registered
         # and bound centrally; that absence is the intended steady state, not a deletion.

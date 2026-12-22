@@ -155,10 +155,15 @@ jobs:
               exit 0
             fi
             if remote="$(git ls-remote origin "$ref")" && [[ -n "$remote" ]]; then
-              remote_sha="${remote%%$'\\t'*}"
+              remote_sha="$(awk 'NR == 1 {print $1}' <<<"$remote")"
               [[ "$remote_sha" == "$base_sha" ]] && exit 0
               echo "::error::Sync shard branch already points at a different commit"
               exit 1
+            fi
+            (( attempt < 4 )) && sleep "$((2 ** attempt))"
+          done
+          exit 1
+
       - name: Install controller dependency
         run: python -m pip install --disable-pip-version-check 'ruamel.yaml==0.18.15'
 

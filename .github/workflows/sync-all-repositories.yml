@@ -380,6 +380,16 @@ jobs:
                 path="${changes[$i]}"
                 i=$((i + 1))
                 if [[ "$status" == R* ]]; then
+                  source_base="$(git rev-parse --verify --quiet "$base:$source_path" 2>/dev/null || true)"
+                  source_main="$(git rev-parse --verify --quiet "HEAD:$source_path" 2>/dev/null || true)"
+                  source_branch="$(git rev-parse --verify --quiet "origin/$branch:$source_path" 2>/dev/null || true)"
+                  [[ -n "$source_base" ]] || source_base="__deleted__"
+                  [[ -n "$source_main" ]] || source_main="__deleted__"
+                  [[ -n "$source_branch" ]] || source_branch="__deleted__"
+                  if [[ "$source_main" != "$source_base" && "$source_main" != "$source_branch" ]]; then
+                    echo "::error::Concurrent main change conflicts with shard rename of $source_path"
+                    exit 1
+                  fi
                   git rm -f --ignore-unmatch -- "$source_path"
                 fi
               fi
@@ -402,6 +412,20 @@ jobs:
                   exit 1
                 fi
                 continue
+              fi
+
+              # A sync branch may have been created before another controller push
+              # reached main. Never overwrite a newer main value unless it already
+              # matches this shard's final value; unrelated paths still fold cleanly.
+              base_blob="$(git rev-parse --verify --quiet "$base:$path" 2>/dev/null || true)"
+              main_blob="$(git rev-parse --verify --quiet "HEAD:$path" 2>/dev/null || true)"
+              branch_blob="$(git rev-parse --verify --quiet "origin/$branch:$path" 2>/dev/null || true)"
+              [[ -n "$base_blob" ]] || base_blob="__deleted__"
+              [[ -n "$main_blob" ]] || main_blob="__deleted__"
+              [[ -n "$branch_blob" ]] || branch_blob="__deleted__"
+              if [[ "$main_blob" != "$base_blob" && "$main_blob" != "$branch_blob" ]]; then
+                echo "::error::Concurrent main change conflicts with shard update of $path"
+                exit 1
               fi
 
               if [[ "$status" == D* ]]; then

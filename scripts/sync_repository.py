@@ -1257,7 +1257,10 @@ def sync_repository(gh, repository: str, worker_url: str, dry_run: bool, reposit
         repo_info = gh.repo(repository)
     except core.ApiError as exc:
         if "-> 404:" in str(exc):
-            return _base_sync_repository(gh, repository, worker_url, dry_run, repository_id=repository_id)
+            result = _base_sync_repository(gh, repository, worker_url, dry_run, repository_id=repository_id)
+            if not dry_run and hasattr(gh, "flush_central_batch"):
+                gh.flush_central_batch()
+            return result
         raise
     if repo_info.get("private"):
         raise RuntimeError(
@@ -1346,7 +1349,7 @@ def sync_repository(gh, repository: str, worker_url: str, dry_run: bool, reposit
 
     # The target branch is published separately, but every central registry/source/
     # shared-workflow mutation from this reconciliation becomes one central commit.
-    if not dry_run:
+    if not dry_run and hasattr(gh, "flush_central_batch"):
         gh.flush_central_batch()
 
     target_batch = {"changed": False, "paths": []}

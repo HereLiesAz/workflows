@@ -1101,7 +1101,17 @@ def _proxy_original_source(gh: GitHub, manifest_entry: dict[str, Any] | None) ->
 def sync_repository(gh: GitHub, full_name: str, worker_url: str, dry_run: bool = False, repository_id: int | None = None) -> dict[str, Any]:
     def retire(status: str, reason: str) -> dict[str, Any]:
         if repository_id is None:
-            raise RuntimeError(f"Cannot mark {full_name} {status}: no registry repository ID was supplied")
+            # The repository is already known to be unavailable. Keep the shard
+            # successful and report the terminal state even if legacy registry
+            # metadata did not include an ID; there is no manifest path to update.
+            return {
+                "repository": full_name,
+                "repository_id": None,
+                "status": status,
+                "reason": reason,
+                "retired_workflows": [],
+                "manifest": None,
+            }
         manifest = load_manifest(gh, repository_id)
         retired = []
         for path, entry in manifest.setdefault("workflows", {}).items():

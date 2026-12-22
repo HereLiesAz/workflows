@@ -100,6 +100,21 @@ test("reported state and token consumption are one serialized write", async () =
   assert.equal(await store.claimJti(RUN, 1_000, 600), false);
 });
 
+test("hourly cleanup removes expired JTI keys but keeps live reservations", async () => {
+  const storage = new MemoryStorage();
+  const store = new RemoteRunRegistryStore(storage);
+  await storage.put("remote-run-jti:expired-token-123456", {
+    value: "1", expiresAt: 1_000, metadata: { state: "used", exp: 1 },
+  });
+  await storage.put("remote-run-jti:live-token-123456789", {
+    value: "processing", claimId: "live", claimUntil: 9_000,
+    expiresAt: 9_000_000, metadata: { state: "processing", exp: 9_000 },
+  });
+  assert.equal(await store.sweepExpiredJtis(2_000), 1);
+  assert.equal(await store.get("remote-run-jti:expired-token-123456"), null);
+  assert.equal(await store.get("remote-run-jti:live-token-123456789"), "processing");
+});
+
 test("expiry marking never overwrites a newer pending run", async () => {
   const store = new RemoteRunRegistryStore(new MemoryStorage());
   const key = "remote-run-latest:HereLiesAz/example:" + RUN.target_check_sha + ":" + RUN.source_workflow_path;

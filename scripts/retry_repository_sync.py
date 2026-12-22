@@ -249,9 +249,12 @@ class IdempotentGitHub(core.GitHub):
                     "force": False,
                 })
             except core.ApiError as exc:
-                raise ConcurrentSyncWrite(
-                    f"Central catalog ref {branch} advanced while the batch was being committed"
-                ) from exc
+                cause = exc.__cause__
+                if isinstance(cause, urllib.error.HTTPError) and cause.code in {409, 422}:
+                    raise ConcurrentSyncWrite(
+                        f"Central catalog ref {branch} advanced while the batch was being committed"
+                    ) from exc
+                raise
         finally:
             # A failed batch is replanned from fresh reads by retry_repository_sync.
             self._central_pending = {}

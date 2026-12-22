@@ -211,7 +211,7 @@ def _version_contract_job() -> dict:
             {
                 "name": "Advance canonical version",
                 "id": "version",
-                "uses": "HereLiesAz/workflows/.github/actions/version-contract@main",
+                "uses": "HereLiesAz/workflows/.github/actions/version-contract@8d84df79b40aa5fb756add3a30d2053faf06381f",
                 "with": {
                     "target_repository": "${{ inputs.target_repository }}",
                     "target_sha": "${{ inputs.target_sha }}",

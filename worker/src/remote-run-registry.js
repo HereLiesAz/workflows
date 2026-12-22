@@ -199,6 +199,30 @@ export class RemoteRunRegistryStore {
     });
   }
 
+  sweepExpiredJtis(nowMs = Date.now()) {
+    return this.serial(async () => {
+      let cursor;
+      let removed = 0;
+      do {
+        const page = await this.storage.list({
+          prefix: "remote-run-jti:",
+          ...(cursor ? { startAfter: cursor } : {}),
+          limit: 1000,
+        });
+        let lastSeen;
+        for (const [name, entry] of page) {
+          lastSeen = name;
+          if (Number.isFinite(entry?.expiresAt) && entry.expiresAt <= nowMs) {
+            await this.storage.delete(name);
+            removed += 1;
+          }
+        }
+        cursor = page.size < 1000 ? undefined : lastSeen;
+      } while (cursor);
+      return removed;
+    });
+  }
+
   markExpiredIfCurrent(key, finalizedRecord, now = Math.floor(Date.now() / 1000)) {
     return this.serial(async () => {
       const entry = await this.readEntry(key, now * 1000);

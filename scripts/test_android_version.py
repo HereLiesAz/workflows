@@ -72,6 +72,10 @@ for name, text in (("android-play-release.yml", play_workflow), ("android-github
 assert 'service-account-json: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}' in play_workflow, "Play release must reconcile against Play's lifetime versionCode floor"
 assert 'service-account-json: ""' in github_workflow, "GitHub APK release must not depend on Play credentials or API availability"
 assert "secrets.PLAY_SERVICE_ACCOUNT_JSON" not in github_workflow, "GitHub APK release must not access Play credentials"
+# Any supplied Firebase config must match the profile package before Gradle runs.
+inject_step = github_workflow.split("- name: Inject optional project configuration", 1)[1].split("- name:", 1)[0]
+assert "if [ -n \"$GOOGLE_SERVICES\" ] && [ -n \"$expected_package\" ]; then" in inject_step
+assert "GOOGLE_SERVICES must contain a Firebase client" in inject_step
 # A Play edit replaced by another run mid-read is re-read, not fatal.
 import sys
 import types

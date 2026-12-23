@@ -18,7 +18,7 @@ on:
         default: false
         type: boolean
 
-run-name: "sync · ${{ inputs.repository != '' && inputs.repository || '(auto: unregistered repos)' }}"
+run-name: "sync · ${{ github.event_name == 'workflow_dispatch' && inputs.repository != '' && inputs.repository || '(auto: unregistered repos)' }}"
 
 permissions:
   contents: write
@@ -26,7 +26,7 @@ permissions:
 
 concurrency:
   # Bare names and owner/name resolve to one group so a repository never syncs twice at once.
-  group: workflow-sync-${{ inputs.repository == '' && 'auto' || (contains(inputs.repository, '/') && inputs.repository || format('HereLiesAz/{0}', inputs.repository)) }}
+  group: workflow-sync-${{ github.event_name == 'workflow_dispatch' && inputs.repository != '' && (contains(inputs.repository, '/') && inputs.repository || format('HereLiesAz/{0}', inputs.repository)) || 'auto' }}
   cancel-in-progress: false
 
 env:
@@ -39,7 +39,7 @@ jobs:
     env:
       # All targets in this workflow run write to one isolated controller branch.
       # Dry runs read the real main ref and never create or publish a temporary branch.
-      CENTRAL_SYNC_BRANCH: ${{ inputs.dry_run == true && 'main' || format('sync-repository-{0}-{1}', github.run_id, github.run_attempt) }}
+      CENTRAL_SYNC_BRANCH: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run == true && 'main' || format('sync-repository-{0}-{1}', github.run_id, github.run_attempt) }}
     steps:
       - name: Check out central controller
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -48,7 +48,7 @@ jobs:
           fetch-depth: 0
 
       - name: Create isolated central sync branch
-        if: ${{ inputs.dry_run != true }}
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.dry_run != true }}
         env:
           GH_TOKEN: ${{ secrets.GH_TOKEN }}
         shell: bash
@@ -77,7 +77,7 @@ jobs:
       # The controller itself also runs Actions, but is excluded from normal
       # repository synchronization. Subscribe it to the same signed lifecycle hook.
       - name: Subscribe controller workflow lifecycle events
-        if: ${{ inputs.dry_run != true }}
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.dry_run != true }}
         shell: bash
         run: |
           set -euo pipefail
@@ -95,7 +95,7 @@ jobs:
         id: targets
         env:
           GH_TOKEN: ${{ secrets.GH_TOKEN }}
-          INPUT_REPOSITORY: ${{ inputs.repository }}
+          INPUT_REPOSITORY: ${{ github.event_name == 'workflow_dispatch' && inputs.repository || '' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -147,10 +147,10 @@ jobs:
       - name: Register webhooks and sync
         if: ${{ steps.targets.outputs.targets != '[]' && steps.targets.outputs.targets != '' }}
         env:
-          DRY_RUN: ${{ inputs.dry_run }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || false }}
           GH_TOKEN: ${{ secrets.GH_TOKEN }}
           TARGETS: ${{ steps.targets.outputs.targets }}
-          INPUT_REPOSITORY: ${{ inputs.repository }}
+          INPUT_REPOSITORY: ${{ github.event_name == 'workflow_dispatch' && inputs.repository || '' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -292,231 +292,9 @@ jobs:
             printf '::error::Sync failed for: %s\n' "$(IFS=', '; echo "${failures[*]}")"
             exit 1
           fi
-      - name: Install centralizer dependency
-        run: python -m pip install --disable-pip-version-check 'ruamel.yaml==0.18.15'
-
-      # The controller itself also runs Actions, but is excluded from normal
-      # repository synchronization. Subscribe it to the same signed lifecycle hook.
-      - name: Subscribe controller workflow lifecycle events
-        if: ${{ inputs.dry_run != true }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          oidc="$(curl --fail-with-body --silent --show-error \
-            -H "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" \
-            "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=hereliesaz-workflows" | jq -r '.value // empty')"
-          [[ -n "$oidc" ]] || { echo "::error::Missing controller OIDC token"; exit 1; }
-          curl --fail-with-body --silent --show-error \
-            -X POST "${WORKER_URL%/}/register" \
-            -H "Authorization: Bearer $oidc" \
-            -H "Content-Type: application/json" \
-            --data '{"repository":"HereLiesAz/workflows"}'
-
-      - name: Resolve target repositories
-        id: targets
-        env:
-          GH_TOKEN: ${{ secrets.GH_TOKEN }}
-          INPUT_REPOSITORY: ${{ inputs.repository }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          input="$INPUT_REPOSITORY"
-
-          if [[ -z "$input" ]]; then
-            # Auto-mode, part 1: registered repositories whose webhook isn't configured yet.
-            mapfile -t targets < <(
-              grep -rl '"worker_url_configured": false' registry/ 2>/dev/null \
-                | xargs -r jq -r '.repository.full_name // empty' 2>/dev/null \
-                | sort -u
-            )
-
-            # Part 2: public repositories created since the last full sync that have no
-            # registry entry at all. Same public-only discovery and cursor as
-            # sync-all-repositories, so private repositories are never picked up.
-            cursor="$(tr -d '\r\n' < .controller/repository-scrape-cursor)"
-            cursor_encoded="$(jq -rn --arg value "$cursor" '$value|@uri')"
-            if scraped="$(curl --fail-with-body --silent --show-error "${WORKER_URL%/}/repositories?stop=${cursor_encoded}")" \
-              && jq -e '.ok == true and (.repositories | type == "array")' <<<"$scraped" >/dev/null; then
-              registered="$(jq -r '.repository.full_name // empty' registry/*/manifest.json 2>/dev/null | sort -u)"
-              while IFS= read -r repository; do
-                [[ -n "$repository" && "$repository" != "HereLiesAz/workflows" ]] || continue
-                grep -qxF "$repository" <<<"$registered" || targets+=("$repository")
-              done < <(jq -r '.repositories[]' <<<"$scraped")
-            else
-              echo "::warning::Repository discovery failed; only registered repositories are considered."
-            fi
-            mapfile -t targets < <(printf '%s\n' "${targets[@]}" | sed '/^$/d' | awk 'tolower($0) != "hereliesaz/searcha2a" && tolower($0) != "hereliesaz/a2search"' | sort -u)
-
-            if [[ ${#targets[@]} -eq 0 ]]; then
-              echo "No unregistered or unconfigured repositories found. Nothing to do."
-              echo "targets=[]" >> "$GITHUB_OUTPUT"
-            else
-              echo "Auto-mode: ${#targets[@]} unregistered repo(s) found."
-              printf '  - %s\n' "${targets[@]}"
-              json="$(printf '%s\n' "${targets[@]}" | jq -Rsc 'split("\n") | map(select(length > 0))')"
-              echo "targets=${json}" >> "$GITHUB_OUTPUT"
-            fi
-          else
-            # Normalize: strip owner prefix if bare name supplied, re-attach canonical owner
-            if [[ "$input" != */* ]]; then
-              input="HereLiesAz/${input// /}"
-            fi
-            [[ "$input" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || { echo "::error::Invalid repository: $input" >&2; exit 1; }
-            echo "targets=$(jq -nc --arg repo "$input" '[$repo]')" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Register webhooks and sync
-        if: ${{ steps.targets.outputs.targets != '[]' && steps.targets.outputs.targets != '' }}
-        env:
-          DRY_RUN: ${{ inputs.dry_run }}
-          GH_TOKEN: ${{ secrets.GH_TOKEN }}
-          TARGETS: ${{ steps.targets.outputs.targets }}
-          INPUT_REPOSITORY: ${{ inputs.repository }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          mapfile -t repositories < <(jq -r '.[]' <<<"$TARGETS")
-
-          failures=()
-
-          for repository in "${repositories[@]}"; do
-            echo "::group::Registering ${repository}"
-
-            # An unavailable target must not abort the rest of the account-wide registration.
-            if ! repository_info="$(gh api "repos/${repository}")" || ! jq -e '.private == false and .owner.id == 103241502 and (.owner.login | ascii_downcase) == "hereliesaz" and (.archived | type) == "boolean"' <<<"$repository_info" >/dev/null || ! repository_id="$(jq -er '.id | numbers' <<<"$repository_info")" || [[ ! "$repository_id" =~ ^[0-9]+$ ]]; then
-              echo "::error::Could not resolve public repository ${repository}"
-              failures+=("$repository")
-              echo "- ❌ ${repository}: repository unavailable" >> "$GITHUB_STEP_SUMMARY"
-              echo "::endgroup::"
-              continue
-            fi
-            # SearchA2A owns its workflows. Check the stable ID too, including after a rename.
-            if [[ "$repository_id" == "1452456930" ]]; then
-              echo "Skipping self-managed Actions repository ${repository}"
-              echo "::endgroup::"
-              continue
-            fi
-            if [[ "$(jq -r '.archived' <<<"$repository_info")" == true ]]; then
-              echo "- Archived (read-only): ${repository}" >> "$GITHUB_STEP_SUMMARY"
-              echo "::endgroup::"
-              continue
-            fi
-
-            payload="$(jq -nc \
-              --arg repository "$repository" \
-              --arg repository_id "$repository_id" \
-              '{repository:$repository,repository_id:$repository_id}')"
-
-            if [[ "${DRY_RUN}" == "true" ]]; then
-              echo "[dry-run] Would POST to ${WORKER_URL}/register with payload: ${payload}"
-            else
-              if ! oidc_response="$(curl --fail-with-body --silent --show-error \
-                -H "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" \
-                "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=hereliesaz-workflows")" \
-                || ! oidc_token="$(jq -er '.value | select(type == "string" and length > 0)' <<<"$oidc_response")"; then
-                echo "::error::No OIDC token for ${repository}"
-                failures+=("$repository")
-                echo "- ❌ ${repository}: registration authorization unavailable" >> "$GITHUB_STEP_SUMMARY"
-                echo "::endgroup::"
-                continue
-              fi
-              reg_body="$(mktemp)"
-              registered="false"
-              for reg_attempt in 1 2 3 4; do
-                reg_code=""
-                curl_status=0
-                reg_code="$(curl --silent --show-error \
-                  -o "$reg_body" -w '%{http_code}' \
-                  -X POST "${WORKER_URL%/}/register" \
-                  -H "Authorization: Bearer $oidc_token" \
-                  -H "Content-Type: application/json" \
-                  --data "$payload")" || curl_status=$?
-                if [[ "$curl_status" -eq 0 && "$reg_code" =~ ^2[0-9][0-9]$ ]]; then
-                  cat "$reg_body"
-                  registered="true"
-                  break
-                fi
-                cat "$reg_body"
-                retryable="false"
-                case "$reg_code" in
-                  429|502|503|504) retryable="true" ;;
-                esac
-                if [[ "$curl_status" -ne 0 ]]; then
-                  case "$curl_status" in
-                    6|7|18|28|35|52|56) retryable="true" ;;
-                  esac
-                fi
-                if [[ "$retryable" != "true" || "$reg_attempt" -eq 4 ]]; then
-                  break
-                fi
-                delay=$((reg_attempt * reg_attempt * 2))
-                echo "::warning::Registration attempt ${reg_attempt} for ${repository} failed (curl=${curl_status}, HTTP=${reg_code:-none}); retrying in ${delay}s"
-                sleep "$delay"
-              done
-              rm -f "$reg_body"
-              if [[ "$registered" != "true" ]]; then
-                echo "::error::Registration failed for ${repository}"
-                failures+=("$repository")
-                echo "- ❌ ${repository}: webhook registration failed" >> "$GITHUB_STEP_SUMMARY"
-                echo "::endgroup::"
-                continue
-              fi
-            fi
-
-            out="${RUNNER_TEMP}/sync-result-${repository##*/}.json"
-            sync_args=(--repository "$repository" --worker-url "$WORKER_URL")
-            [[ "${DRY_RUN}" == "true" ]] && sync_args+=(--dry-run)
-
-            # A manifest can be created by account-wide sync before webhook activation.
-            # Catch up incomplete onboarding as well as newly registered repositories.
-            # Explicit single-repository sync also recovers missed dispatches.
-            first_registration="false"
-            manifest="registry/${repository_id}/manifest.json"
-            if [[ ! -f "$manifest" ]] || ! jq -e '.worker_url_configured == true' "$manifest" >/dev/null; then
-              first_registration="true"
-            elif [[ -n "$INPUT_REPOSITORY" ]]; then
-              first_registration="true"
-            fi
-
-            if python scripts/retry_repository_sync.py "${sync_args[@]}" --json-output "$out"; then
-              [[ -f "$out" ]] && cat "$out"
-              if [[ -f "$out" && "$(jq -r '.status // empty' "$out")" == archived ]]; then
-                echo "- Archived (read-only): ${repository}" >> "$GITHUB_STEP_SUMMARY"
-                echo "::endgroup::"
-                continue
-              fi
-
-              # sync_repository.py now writes worker_url_configured=true with the
-              # registry reconciliation itself; no second manifest commit is needed.
-
-              if [[ "$first_registration" == "true" && "${DRY_RUN}" != "true" ]]; then
-                if python scripts/dispatch_manual.py --repository "$repository" --catch-up; then
-                  echo "Started first run of ${repository}'s push workflows"
-                else
-                  echo "::warning::Registered ${repository}, but could not start its first run; push to it or run the gateway by hand."
-                fi
-              fi
-
-              echo "- ✅ ${repository}" >> "$GITHUB_STEP_SUMMARY"
-            else
-              status=$?
-              [[ -f "$out" ]] && cat "$out"
-              echo "::error::Sync failed for ${repository} (exit ${status})"
-              failures+=("$repository")
-              echo "- ❌ ${repository}" >> "$GITHUB_STEP_SUMMARY"
-            fi
-
-            echo "::endgroup::"
-          done
-
-          if (( ${#failures[@]} > 0 )); then
-            printf '::error::Sync failed for: %s\n' "$(IFS=', '; echo "${failures[*]}")"
-            exit 1
-          fi
-
       - name: Fold repository catalog sync into one controller push
         id: fold-central
-        if: ${{ always() && inputs.dry_run != true }}
+        if: ${{ always() && (github.event_name != 'workflow_dispatch' || inputs.dry_run != true) }}
         env:
           GH_TOKEN: ${{ secrets.GH_TOKEN }}
         shell: bash

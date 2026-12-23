@@ -89,7 +89,7 @@ class OutcomeTests(unittest.TestCase):
     def test_agents_guidance_explains_central_workflows(self):
         text = prepend_agents_guidance(None)
         for needle in ("you MUST use the generalized workflows", "# workflow-policy: generalized-v1",
-                       "Generalized workflow submission", "sync-repository.yml", "`ci-status` branch",
+                       "Generalized workflow submission", "sync-repository-manual.yml", "`ci-status` branch",
                        "`workflow-outcomes`", "At most one local CI per repository", "should not ask for it"):
             self.assertIn(needle, text)
         # The previous guidance migrates without losing repository-authored text.

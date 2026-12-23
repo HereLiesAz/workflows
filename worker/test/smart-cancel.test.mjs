@@ -130,7 +130,7 @@ test("failed force-cancel is reported but does not block other duplicates", asyn
 });
 
 test("syncs of different targets are not duplicates; the same target's are", () => {
-  const sync = { workflow_id: 14, path: ".github/workflows/sync-repository.yml" };
+  const sync = { workflow_id: 14, path: ".github/workflows/sync-repository-manual.yml" };
   const a = duplicateIdentity(central, { ...sync, display_title: "sync · HereLiesAz/demo" }, registered);
   assert.equal(a, duplicateIdentity(central, { ...sync, display_title: "sync · HereLiesAz/demo" }, registered));
   assert.notEqual(a, duplicateIdentity(central, { ...sync, display_title: "sync · HereLiesAz/other" }, registered));

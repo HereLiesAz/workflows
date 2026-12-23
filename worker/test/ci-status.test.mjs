@@ -130,3 +130,19 @@ test("one run cannot grow the ledger without bound", () => {
   assert.ok(Object.keys(reports).length <= 20);
   assert.ok(JSON.stringify(boundLedger(ledger)).length < 800_000);
 });
+
+test("persists failed step metadata and the exact job log link", () => {
+  const ledger = applyWebhookEvent(null, repository, workflow, "workflow_job", {
+    workflow_job: { run_id: 10, name: "test", status: "completed", conclusion: "failure", html_url: "https://github.com/HereLiesAz/one/actions/runs/10/job/11",
+      steps: [
+        { name: "Install dependencies", status: "completed", conclusion: "success", number: 1 },
+        { name: "pnpm test", status: "completed", conclusion: "failure", number: 2, completed_at: "2026-12-22T10:00:00Z" },
+        { name: "Upload artifacts", status: "completed", conclusion: "skipped", number: 3 },
+      ] },
+  }, "t");
+  const job = ledger.workflows[workflow.path].runs[0].jobs.test;
+  assert.deepEqual(job.failed_steps, [{
+    name: "pnpm test", conclusion: "failure", number: 2, completed_at: "2026-12-22T10:00:00Z",
+  }]);
+  assert.equal(job.html_url, "https://github.com/HereLiesAz/one/actions/runs/10/job/11");
+});

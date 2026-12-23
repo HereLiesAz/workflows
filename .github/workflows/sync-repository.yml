@@ -18,7 +18,7 @@ on:
         default: false
         type: boolean
 
-run-name: "sync · ${{ github.event_name == 'workflow_dispatch' && inputs.repository != '' && inputs.repository || '(auto: unregistered repos)' }}"
+run-name: "sync · ${{ github.event.inputs.repository != '' && github.event.inputs.repository || '(auto: unregistered repos)' }}"
 
 permissions:
   contents: write
@@ -26,7 +26,7 @@ permissions:
 
 concurrency:
   # Bare names and owner/name resolve to one group so a repository never syncs twice at once.
-  group: workflow-sync-${{ github.event_name == 'workflow_dispatch' && inputs.repository != '' && (contains(inputs.repository, '/') && inputs.repository || format('HereLiesAz/{0}', inputs.repository)) || 'auto' }}
+  group: workflow-sync-${{ github.event.inputs.repository != '' && (contains(github.event.inputs.repository, '/') && github.event.inputs.repository || format('HereLiesAz/{0}', github.event.inputs.repository)) || 'auto' }}
   cancel-in-progress: false
 
 env:
@@ -39,7 +39,7 @@ jobs:
     env:
       # All targets in this workflow run write to one isolated controller branch.
       # Dry runs read the real main ref and never create or publish a temporary branch.
-      CENTRAL_SYNC_BRANCH: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run == true && 'main' || format('sync-repository-{0}-{1}', github.run_id, github.run_attempt) }}
+      CENTRAL_SYNC_BRANCH: ${{ github.event.inputs.dry_run == 'true' && 'main' || format('sync-repository-{0}-{1}', github.run_id, github.run_attempt) }}
     steps:
       - name: Check out central controller
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -48,7 +48,7 @@ jobs:
           fetch-depth: 0
 
       - name: Create isolated central sync branch
-        if: ${{ github.event_name != 'workflow_dispatch' || inputs.dry_run != true }}
+        if: ${{ github.event.inputs.dry_run != 'true' }}
         env:
           GH_TOKEN: ${{ secrets.GH_TOKEN }}
         shell: bash
@@ -77,7 +77,7 @@ jobs:
       # The controller itself also runs Actions, but is excluded from normal
       # repository synchronization. Subscribe it to the same signed lifecycle hook.
       - name: Subscribe controller workflow lifecycle events
-        if: ${{ github.event_name != 'workflow_dispatch' || inputs.dry_run != true }}
+        if: ${{ github.event.inputs.dry_run != 'true' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -95,7 +95,7 @@ jobs:
         id: targets
         env:
           GH_TOKEN: ${{ secrets.GH_TOKEN }}
-          INPUT_REPOSITORY: ${{ github.event_name == 'workflow_dispatch' && inputs.repository || '' }}
+          INPUT_REPOSITORY: ${{ github.event.inputs.repository || '' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -150,7 +150,7 @@ jobs:
           DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || false }}
           GH_TOKEN: ${{ secrets.GH_TOKEN }}
           TARGETS: ${{ steps.targets.outputs.targets }}
-          INPUT_REPOSITORY: ${{ github.event_name == 'workflow_dispatch' && inputs.repository || '' }}
+          INPUT_REPOSITORY: ${{ github.event.inputs.repository || '' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -298,7 +298,7 @@ jobs:
       # The controller itself also runs Actions, but is excluded from normal
       # repository synchronization. Subscribe it to the same signed lifecycle hook.
       - name: Subscribe controller workflow lifecycle events
-        if: ${{ github.event_name != 'workflow_dispatch' || inputs.dry_run != true }}
+        if: ${{ github.event.inputs.dry_run != 'true' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -316,7 +316,7 @@ jobs:
         id: targets
         env:
           GH_TOKEN: ${{ secrets.GH_TOKEN }}
-          INPUT_REPOSITORY: ${{ github.event_name == 'workflow_dispatch' && inputs.repository || '' }}
+          INPUT_REPOSITORY: ${{ github.event.inputs.repository || '' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -371,7 +371,7 @@ jobs:
           DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || false }}
           GH_TOKEN: ${{ secrets.GH_TOKEN }}
           TARGETS: ${{ steps.targets.outputs.targets }}
-          INPUT_REPOSITORY: ${{ github.event_name == 'workflow_dispatch' && inputs.repository || '' }}
+          INPUT_REPOSITORY: ${{ github.event.inputs.repository || '' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -516,7 +516,7 @@ jobs:
 
       - name: Fold repository catalog sync into one controller push
         id: fold-central
-        if: ${{ always() && (github.event_name != 'workflow_dispatch' || inputs.dry_run != true) }}
+        if: ${{ always() && (github.event.inputs.dry_run != 'true') }}
         env:
           GH_TOKEN: ${{ secrets.GH_TOKEN }}
         shell: bash

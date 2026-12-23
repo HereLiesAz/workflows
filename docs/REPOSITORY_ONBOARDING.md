@@ -72,7 +72,7 @@ See [Central release and version policy](RELEASE_VERSIONING.md).
 
 ## Repository webhook registration
 
-`sync-repository.yml` and each `sync-all-repositories.yml` matrix job request an Actions OIDC token belonging to **HereLiesAz/workflows** and call:
+`sync-repository-manual.yml` and each `sync-all-repositories.yml` matrix job request an Actions OIDC token belonging to **HereLiesAz/workflows** and call:
 
 ```text
 POST https://workflows.hereliesaz.workers.dev/register

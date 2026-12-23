@@ -68,7 +68,7 @@ from pathlib import Path
 from sync_repository_catalog import load_yaml
 
 root = Path(__file__).resolve().parents[1]
-workflow = load_yaml((root / ".github/workflows/sync-repository.yml").read_text())
+workflow = load_yaml((root / ".github/workflows/sync-repository-manual.yml").read_text())
 registration = next(step["run"] for step in workflow["jobs"]["sync"]["steps"] if step.get("name") == "Register webhooks and sync")
 with tempfile.TemporaryDirectory() as temp:
     work = Path(temp)

@@ -10,7 +10,7 @@ const INTERNAL = new Set([
   ".github/workflows/ci-status-dashboard.yml",
   ".github/workflows/sync-all-repositories.yml",
   ".github/workflows/sync-registry-changes.yml",
-  ".github/workflows/sync-repository.yml",
+  ".github/workflows/sync-repository-manual.yml",
   ".github/workflows/validate-controller.yml",
   ".github/workflows/version-contract-sync.yml",
 ]);
@@ -23,7 +23,7 @@ const eventClass = event => CHANGE_EVENTS.has(event) ? "change" : event;
 
 const PER_TARGET = new Set([
   ".github/workflows/sync-registry-changes.yml",
-  ".github/workflows/sync-repository.yml",
+  ".github/workflows/sync-repository-manual.yml",
 ]);
 
 export function duplicateIdentity(repository, run, registered = []) {

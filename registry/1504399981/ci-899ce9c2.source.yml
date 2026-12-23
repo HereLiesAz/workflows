@@ -1,0 +1,31 @@
+name: Lunch Heir CI
+on:
+  pull_request:
+  push:
+    branches: [main, 16-dev]
+  workflow_dispatch:
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      # Lawnchair keeps platform_frameworks_libs_systemui as a submodule; Gradle cannot configure without it.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: true
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Verify style, unit tests and the GitHub debug build
+        run: ./gradlew --no-daemon spotlessCheck testLawnWithQuickstepGithubDebugUnitTest assembleLawnWithQuickstepGithubDebug
+      - if: always()
+        uses: HereLiesAz/workflows/.github/actions/ci-report@main
+        with:
+          summary: ${{ job.status }}

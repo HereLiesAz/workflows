@@ -9,6 +9,8 @@ The map is ``{repository_id: {"repository": full_name, "events": [webhook event 
 and mirrors how scripts/dispatch_request.py routes an event:
 
 * only manifest entries whose status is ``active`` are routed, so only those count;
+* a manifest may set ``webhook_consumers: false`` to opt out of gateway event forwarding;
+  repository sync removes and does not recreate that repository's map row;
 * a workflow's original ``on:`` trigger names are the events it consumes;
 * a ``pull_request`` webhook also satisfies a ``pull_request_target`` trigger
   (GitHub never delivers a ``pull_request_target`` webhook);

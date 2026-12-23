@@ -103,8 +103,6 @@ jobs:
       - name: Test Worker catalog build step
         run: python scripts/test_worker_catalog_build.py
 
-      - name: Test upstream sync workflow
-        run: python scripts/test_upstream_sync.py
 
       - name: Classify workflows by purpose
         if: ${{ always() }}

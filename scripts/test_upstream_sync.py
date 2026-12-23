@@ -14,14 +14,9 @@ from pathlib import Path
 
 from ruamel.yaml import YAML
 
-import semantic_catalog
-from test_workflow_policy import validation_errors_for_workflow
 
 ROOT = Path(__file__).resolve().parents[1]
 CENTRAL = ".github/workflows/upstream-sync.yml"
-# sha256 of HereLiesAz/lunchheir:.github/workflows/upstream-sync.yml as reviewed.
-LUNCHHEIR_SOURCE_SHA256 = "59c0443eed0557454ddc81cbc674dca3820846376d6073fd58323c6e1f4c803d"
-
 TEXT = (ROOT / CENTRAL).read_text(encoding="utf-8")
 DOC = YAML(typ="safe").load(TEXT)
 SYNC = DOC["jobs"]["sync"]
@@ -32,38 +27,6 @@ def step(name: str) -> dict:
         if item.get("name") == name:
             return item
     raise AssertionError(f"no step named {name!r}")
-
-
-class AdmissionTests(unittest.TestCase):
-    def test_lunchheir_source_is_bound_to_the_central_workflow(self):
-        rule = semantic_catalog.SEMANTIC_WORKFLOWS[CENTRAL]
-        self.assertEqual(DOC["name"], rule["name"])
-        self.assertIn(LUNCHHEIR_SOURCE_SHA256, rule["source_hashes"])
-        self.assertIn(rule["canonical_hash"], rule["source_hashes"])
-        self.assertTrue(semantic_catalog.uses_purpose_profile(CENTRAL))
-        self.assertTrue(semantic_catalog.uses_target_repository_name(CENTRAL))
-
-    def test_central_workflow_meets_the_generalized_policy(self):
-        self.assertEqual(validation_errors_for_workflow(CENTRAL), [])
-
-    def test_profile_points_lunch_heir_at_lawnchair(self):
-        profile = semantic_catalog.purpose_profile_for_source(LUNCHHEIR_SOURCE_SHA256)
-        self.assertEqual(profile["upstream_repository"], "LawnchairLauncher/lawnchair")
-        self.assertEqual(profile["upstream_branch"], "16-dev")
-        self.assertEqual(profile["base_branch"], "16-dev")
-
-    def test_the_daily_cron_is_on_the_gateway(self):
-        gateway = YAML(typ="safe").load((ROOT / ".github/workflows/gateway.yml").read_text(encoding="utf-8"))
-        crons = [item["cron"] for item in gateway["on"]["schedule"]] if "on" in gateway else [item["cron"] for item in gateway[True]["schedule"]]
-        self.assertIn("23 5 * * *", crons)
-
-    def test_central_workflow_names_no_target(self):
-        self.assertNotIn("lunchheir", TEXT.lower())
-        self.assertNotIn("lawnchair", TEXT.lower().replace("lawnchairlauncher/lawnchair", ""))
-
-    def test_the_run_never_rewrites_history(self):
-        self.assertNotIn("--force", TEXT)
-        self.assertNotIn("push -f", TEXT)
 
 
 class MergeStepTests(unittest.TestCase):

@@ -2,6 +2,8 @@
 """A push that changes a repository's workflow setup requests a sync of that repository."""
 from __future__ import annotations
 
+from pathlib import Path
+
 from dispatch_request import _request_sync_if_setup_changed, _changed_files
 
 
@@ -55,9 +57,26 @@ changed = _changed_files(CompareGitHub(), "HereLiesAz/example", "push", merge)
 assert changed == [".github/workflows/README.md", "AGENTS.md", "docs/old.md"], changed
 result, calls = run("refs/heads/main", changed)
 assert result and result["changed"] == [".github/workflows/README.md", "AGENTS.md"] and len(calls) == 1
-result, calls = run("refs/heads/main", None)
-assert result and result["changed"] is None and len(calls) == 1
-result, calls = run("refs/heads/feature", None)
-assert result is None and calls == []
+# Unknown file lists (compare API failure, malformed response, or the 300-file
+# compare cap) must never trigger an account-level repository sync.
+for ref in ("refs/heads/main", "refs/heads/feature"):
+    result, calls = run(ref, None)
+    assert result is None and calls == [], (ref, result, calls)
+
+# A known empty or unrelated file list also does not trigger a sync.
+for changed in ([], ["src/app.js", "docs/README.md"]):
+    result, calls = run("refs/heads/main", changed)
+    assert result is None and calls == [], (changed, result, calls)
+
+# The controller workflow acknowledges its main-branch push check without running
+# account-wide sync; real work remains schedule/workflow_dispatch only.
+from ruamel.yaml import YAML
+
+ROOT = Path(__file__).resolve().parents[1]
+workflow = YAML(typ="safe").load((ROOT / ".github/workflows/sync-repository.yml").read_text(encoding="utf-8"))
+triggers = workflow.get("on", workflow.get(True, {}))
+assert triggers["push"]["branches"] == ["main"]
+assert workflow["jobs"]["acknowledge-push"]["if"] == "${{ github.event_name == 'push' }}"
+assert workflow["jobs"]["sync"]["if"] == "${{ github.event_name != 'push' }}"
 
 print("sync-on-setup-change regression test passed")

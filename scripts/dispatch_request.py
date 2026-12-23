@@ -417,9 +417,14 @@ def _request_sync_if_setup_changed(central_gh: GitHub, repository: str, default_
     """
     if str(event.get("ref") or "") != f"refs/heads/{default_branch}":
         return None
-    touched = None if changed is None else [path for path in changed
+    # An unknown/incomplete file list is not evidence of a workflow-setup change.
+    # Keep normal workflow routing's fail-open path behavior separate from this
+    # account-level sync trigger, which must only run for positively identified paths.
+    if changed is None:
+        return None
+    touched = [path for path in changed
         if path.startswith(WORKFLOW_SETUP_PATHS[0]) or path in WORKFLOW_SETUP_PATHS[1:]]
-    if touched == []:
+    if not touched:
         return None
     central_gh.json(
         "POST",

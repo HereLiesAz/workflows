@@ -1,6 +1,12 @@
 name: Sync repository workflows
 
 on:
+  # GitHub can surface a zero-job push check for this workflow even though its
+  # real sync entry points are schedule and workflow_dispatch. Acknowledge main
+  # pushes explicitly; the webhook gateway remains responsible for real routing.
+  push:
+    branches:
+      - main
   # New public repositories register themselves: every hour, auto mode picks up
   # any repository without a registry entry and runs its push workflows once.
   schedule:
@@ -18,7 +24,7 @@ on:
         default: false
         type: boolean
 
-run-name: "sync · ${{ github.event_name == 'workflow_dispatch' && inputs.repository != '' && inputs.repository || '(auto: unregistered repos)' }}"
+run-name: "${{ github.event_name == 'push' && 'push acknowledged · routed by webhook gateway' || (github.event_name == 'workflow_dispatch' && inputs.repository != '' && inputs.repository || '(auto: unregistered repos)') }}"
 
 permissions:
   contents: write
@@ -26,14 +32,22 @@ permissions:
 
 concurrency:
   # Bare names and owner/name resolve to one group so a repository never syncs twice at once.
-  group: workflow-sync-${{ github.event_name == 'workflow_dispatch' && inputs.repository != '' && (contains(inputs.repository, '/') && inputs.repository || format('HereLiesAz/{0}', inputs.repository)) || 'auto' }}
+  group: workflow-sync-${{ github.event_name == 'push' && format('push-ack-{0}', github.ref) || (github.event_name == 'workflow_dispatch' && inputs.repository != '' && (contains(inputs.repository, '/') && inputs.repository || format('HereLiesAz/{0}', inputs.repository)) || 'auto') }}
   cancel-in-progress: false
 
 env:
   WORKER_URL: https://workflows.hereliesaz.workers.dev
 
 jobs:
+  acknowledge-push:
+    if: ${{ github.event_name == 'push' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Acknowledge gateway-owned push routing
+        run: echo "Push received. Repository sync dispatches are owned by the webhook gateway."
+
   sync:
+    if: ${{ github.event_name != 'push' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:

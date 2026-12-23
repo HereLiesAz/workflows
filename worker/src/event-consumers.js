@@ -453,19 +453,6 @@ export const EVENT_CONSUMERS = {
       "workflow_dispatch"
     ]
   },
-  "1504399981": {
-    "repository": "HereLiesAz/lunchheir",
-    "events": [
-      "push",
-      "workflow_dispatch"
-    ],
-    "ci": [
-      {
-        "path": ".github/workflows/ci.yml",
-        "name": "Lunch Heir CI"
-      }
-    ]
-  },
   "1278553598": {
     "repository": "HereLiesAz/WaveFrom",
     "events": [
@@ -1667,19 +1654,6 @@ export const EVENT_CONSUMERS = {
       {
         "path": ".github/workflows/ci.yml",
         "name": "CI"
-      }
-    ]
-  },
-  "1504399981": {
-    "repository": "HereLiesAz/lunchheir",
-    "events": [
-      "push",
-      "workflow_dispatch"
-    ],
-    "ci": [
-      {
-        "path": ".github/workflows/ci.yml",
-        "name": "Lunch Heir CI"
       }
     ]
   }

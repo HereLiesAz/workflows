@@ -147,7 +147,7 @@ jobs:
       - name: Register webhooks and sync
         if: ${{ steps.targets.outputs.targets != '[]' && steps.targets.outputs.targets != '' }}
         env:
-          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || false }}
+          DRY_RUN: ${{ github.event.inputs.dry_run || 'false' }}
           GH_TOKEN: ${{ secrets.GH_TOKEN }}
           TARGETS: ${{ steps.targets.outputs.targets }}
           INPUT_REPOSITORY: ${{ github.event.inputs.repository || '' }}
@@ -368,7 +368,7 @@ jobs:
       - name: Register webhooks and sync
         if: ${{ steps.targets.outputs.targets != '[]' && steps.targets.outputs.targets != '' }}
         env:
-          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || false }}
+          DRY_RUN: ${{ github.event.inputs.dry_run || 'false' }}
           GH_TOKEN: ${{ secrets.GH_TOKEN }}
           TARGETS: ${{ steps.targets.outputs.targets }}
           INPUT_REPOSITORY: ${{ github.event.inputs.repository || '' }}

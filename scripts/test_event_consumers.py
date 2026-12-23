@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import difflib
 import json
 from pathlib import Path
 
@@ -24,9 +25,20 @@ from ruamel.yaml import YAML
 # 1. The committed module is exactly what the registry generates.
 consumers = build_consumer_map()
 committed = (ROOT / MODULE_PATH).read_text(encoding="utf-8")
-assert committed == render_module(consumers), (
-    f"{MODULE_PATH} is stale; run python scripts/generate_event_consumers.py"
-)
+expected = render_module(consumers)
+if committed != expected:
+    diff = list(difflib.unified_diff(
+        committed.splitlines(), expected.splitlines(),
+        fromfile=f"committed/{MODULE_PATH}",
+        tofile=f"generated/{MODULE_PATH}",
+        lineterm="",
+    ))
+    excerpt = "\n".join(diff[:120])
+    if len(diff) > 120:
+        excerpt += f"\n... {len(diff) - 120} additional diff lines omitted"
+    raise AssertionError(
+        f"{MODULE_PATH} is stale; run python scripts/generate_event_consumers.py\n{excerpt}"
+    )
 assert parse_module(committed) == consumers
 assert "1452456930" not in consumers, "SearchA2A must not be centrally routed"
 

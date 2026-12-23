@@ -2,6 +2,8 @@
 """A push that changes a repository's workflow setup requests a sync of that repository."""
 from __future__ import annotations
 
+from pathlib import Path
+
 from dispatch_request import _request_sync_if_setup_changed, _changed_files
 
 

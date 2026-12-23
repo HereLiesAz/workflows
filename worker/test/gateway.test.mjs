@@ -431,11 +431,11 @@ test("the scheduled sweep fails a run still pending after its token expired, onc
   });
 });
 
-test("outcome retry sweep runs independently of the remote-run KV binding", async () => {
+test("outcome retry sweep runs independently of the remote-run registry binding", async () => {
   await withGitHub(async (dispatches) => {
     const waits = [];
     await worker.scheduled({ cron: "17 * * * *" }, { ...ENV, GH_APP_ID: "1", GH_PRIVATE_KEY: APP_KEY }, { waitUntil: (p) => waits.push(p) });
-    assert.equal(waits.length, 2);
+    assert.equal(waits.length, 1, "only the outcome retry sweep is scheduled without the registry");
     await Promise.all(waits);
     assert.equal(dispatches.length, 0);
   });

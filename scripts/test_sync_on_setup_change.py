@@ -26,7 +26,7 @@ for path in (".github/workflows/deploy.yml", ".github/workflow-request.yml", ".g
     assert result and result["changed"] == [path], result
     assert calls == [(
         "POST",
-        "/repos/HereLiesAz/workflows/actions/workflows/sync-repository.yml/dispatches",
+        "/repos/HereLiesAz/workflows/actions/workflows/sync-repository-manual.yml/dispatches",
         {"ref": "main", "inputs": {"repository": "HereLiesAz/example"}},
     )], calls
 

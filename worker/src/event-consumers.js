@@ -1657,4 +1657,11 @@ export const EVENT_CONSUMERS = {
       }
     ]
   }
+  "1504399981": {
+    "repository": "HereLiesAz/lunchheir",
+    "events": [
+      "push",
+      "workflow_dispatch"
+    ]
+  }
 };

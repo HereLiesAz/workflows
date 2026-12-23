@@ -178,4 +178,24 @@ assert after["7"]["events"] == ["push", "issues"] and "77" in after, after
 assert fake.puts == 2
 assert sync_repository._refresh_event_consumers(fake, 42)["changed"] is False and fake.puts == 2
 
+# An explicit opt-out removes a prior row and remains stable on later syncs.
+opted_out_manifest = {
+    "repository": {"id": 43, "full_name": "HereLiesAz/opted-out"},
+    "webhook_consumers": False,
+    "workflows": {},
+}
+opted_out = FakeGitHub({
+    "registry/43/manifest.json": json.dumps(opted_out_manifest),
+    MODULE_PATH: render_module({
+        "43": {"repository": "HereLiesAz/opted-out", "events": ["push"]},
+        "7": {"repository": "HereLiesAz/seven", "events": ["push"]},
+    }),
+})
+removed = sync_repository._refresh_event_consumers(opted_out, 43)
+assert removed == {"changed": True, "reason": "webhook consumers explicitly disabled"}, removed
+assert "43" not in parse_module(opted_out.files[MODULE_PATH])
+assert "7" in parse_module(opted_out.files[MODULE_PATH])
+assert sync_repository._refresh_event_consumers(opted_out, 43)["changed"] is False
+assert opted_out.puts == 1
+
 print(f"event-consumer map test passed ({len(consumers)} repositories, {checked} routed pairs checked)")

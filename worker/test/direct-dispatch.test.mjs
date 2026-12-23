@@ -68,7 +68,7 @@ test("workflow setup changes request sync without inventing an executor",async()
   const event={...push,commits:[{added:[".github/workflows/new.yml"],modified:[],removed:[]}],
     head_commit:{added:[".github/workflows/new.yml"],modified:[],removed:[]}};
   const actions=await planDirect({...request,event},apiFor().api,consumers);
-  assert.deepEqual(actions,[{endpoint:"/repos/HereLiesAz/workflows/actions/workflows/sync-repository.yml/dispatches",body:{ref:"main",inputs:{repository}},binding:null}]);
+  assert.deepEqual(actions,[{endpoint:"/repos/HereLiesAz/workflows/actions/workflows/sync-repository-manual.yml/dispatches",body:{ref:"main",inputs:{repository}},binding:null}]);
 });
 test("fork, missing head and different repository PRs cannot enter secret-bearing executors",async()=>{
   const rules={[id]:{...consumers[id],dispatch:[{...contract,on:"pull_request_target"}]}};

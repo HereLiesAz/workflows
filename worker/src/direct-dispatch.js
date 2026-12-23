@@ -276,7 +276,7 @@ export async function planDirect(request, api, consumers) {
   const files = await changedFiles(api, request.repository, request.event_name, event);
   const actions = [];
   if (request.event_name === "push" && event.ref === "refs/heads/" + entry.default_branch &&
-      (files === null || files.some(p => p.startsWith(".github/workflows/") || [".github/workflow-request.yml", "AGENTS.md"].includes(p)))) {
+      (files !== null && files.some(p => p.startsWith(".github/workflows/") || [".github/workflow-request.yml", "AGENTS.md"].includes(p)))) {
     actions.push(dispatchAction(".github/workflows/sync-repository.yml", { repository: request.repository }));
   }
   let vars = request.vars || {};

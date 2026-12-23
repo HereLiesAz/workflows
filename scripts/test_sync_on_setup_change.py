@@ -66,4 +66,15 @@ for changed in ([], ["src/app.js", "docs/README.md"]):
     result, calls = run("refs/heads/main", changed)
     assert result is None and calls == [], (changed, result, calls)
 
+# The controller workflow acknowledges its main-branch push check without running
+# account-wide sync; real work remains schedule/workflow_dispatch only.
+from ruamel.yaml import YAML
+
+ROOT = Path(__file__).resolve().parents[1]
+workflow = YAML(typ="safe").load((ROOT / ".github/workflows/sync-repository.yml").read_text(encoding="utf-8"))
+triggers = workflow.get("on", workflow.get(True, {}))
+assert triggers["push"]["branches"] == ["main"]
+assert workflow["jobs"]["acknowledge-push"]["if"] == "${{ github.event_name == 'push' }}"
+assert workflow["jobs"]["sync"]["if"] == "${{ github.event_name != 'push' }}"
+
 print("sync-on-setup-change regression test passed")

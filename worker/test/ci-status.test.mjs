@@ -26,6 +26,18 @@ test("records run and job progress, job first", () => {
   assert.equal(run.status, "in_progress");
   assert.equal(run.jobs.test.current_step, "b");
   assert.equal(run.jobs.test.steps_completed, 1);
+  ledger = applyWebhookEvent(ledger, repository, workflow, "workflow_job", {
+    workflow_job: { run_id: 9, name: "test", status: "completed", conclusion: "failure", html_url: "https://github.com/HereLiesAz/one/actions/runs/9/job/10",
+      steps: [
+        { name: "Install dependencies", status: "completed", conclusion: "success", number: 1 },
+        { name: "pnpm test", status: "completed", conclusion: "failure", number: 2, completed_at: "2026-12-22T10:00:00Z" },
+        { name: "Upload artifacts", status: "completed", conclusion: "skipped", number: 3 },
+      ] },
+  }, "t1b");
+  assert.deepEqual(run.jobs.test.failed_steps, [{
+    name: "pnpm test", conclusion: "failure", number: 2, completed_at: "2026-12-22T10:00:00Z",
+  }]);
+  assert.equal(run.jobs.test.html_url, "https://github.com/HereLiesAz/one/actions/runs/9/job/10");
   ledger = applyWebhookEvent(ledger, repository, workflow, "workflow_run", {
     workflow_run: { id: 9, run_number: 3, status: "completed", conclusion: "success", head_sha: "abc", html_url: "u" },
   }, "t2");

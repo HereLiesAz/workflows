@@ -229,3 +229,8 @@ can also be run by hand. A failure cannot unpublish the release; it fails the ca
 (`smoke_test_api_level`, `smoke_test_arch` and `smoke_test_target` override the defaults). Only
 one repository opts in today. ubuntu runners emulate x86_64: an APK with only arm64 native libraries
 cannot install there.
+
+
+## Android GitHub APK versionCode independence
+
+The **Android GitHub Release** workflow builds and publishes a sideloadable APK to GitHub Releases. It must not call the Google Play Developer API or require `PLAY_SERVICE_ACCOUNT_JSON`: a Play suspension, disabled Play API, missing service-account permission, or temporary Play outage must not block a GitHub-only release. It allocates from the target repository's recorded Android version state and records the successful versionCode back to that file on the default branch. The separate **Android Play Release** workflow continues to query Play and allocates above both the repository record and Play's lifetime high-water mark. This keeps the counters monotonic without making GitHub APK publication depend on Play being available.

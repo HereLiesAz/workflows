@@ -61,14 +61,21 @@ assert v.render_recorded("VERSION_A=1\nVERSION_B=3\nVERSION_C=29\nVERSION_D=2100
     "VERSION_A=1\nVERSION_B=3\nVERSION_C=29\nVERSION_D=2100\n"
 ), "recording an older release must never lower app/version.properties"
 
-# Both Android release workflows take versionCode from this rule and nothing else: no version-name
-# encoding, no fallback when Play can't be read.
+# Both Android workflows use the shared version allocator, but only the Play publisher
+# may query Play. A GitHub APK must remain publishable when Play suspends an app or is unavailable.
 root = Path(__file__).resolve().parents[1]
-for name in ("android-play-release.yml", "android-github-release.yml"):
-    text = (root / ".github/workflows" / name).read_text(encoding="utf-8")
+play_workflow = (root / ".github/workflows/android-play-release.yml").read_text(encoding="utf-8")
+github_workflow = (root / ".github/workflows/android-github-release.yml").read_text(encoding="utf-8")
+for name, text in (("android-play-release.yml", play_workflow), ("android-github-release.yml", github_workflow)):
     assert "HereLiesAz/workflows/.github/actions/android-version@" in text, f"{name} must use the android-version action"
     assert "outputs.android_version_code" not in text, f"{name} must not use the version-name encoding"
-    assert "falling back" not in text, f"{name} must fail rather than fall back"
+assert 'service-account-json: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}' in play_workflow, "Play release must reconcile against Play's lifetime versionCode floor"
+assert 'service-account-json: ""' in github_workflow, "GitHub APK release must not depend on Play credentials or API availability"
+assert "secrets.PLAY_SERVICE_ACCOUNT_JSON" not in github_workflow, "GitHub APK release must not access Play credentials"
+# Any supplied Firebase config must match the profile package before Gradle runs.
+inject_step = github_workflow.split("- name: Inject optional project configuration", 1)[1].split("- name:", 1)[0]
+assert "if [ -n \"$GOOGLE_SERVICES\" ] && [ -n \"$expected_package\" ]; then" in inject_step
+assert "GOOGLE_SERVICES must contain a Firebase client" in inject_step
 # A Play edit replaced by another run mid-read is re-read, not fatal.
 import sys
 import types

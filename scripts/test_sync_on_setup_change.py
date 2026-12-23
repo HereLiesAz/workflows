@@ -55,9 +55,15 @@ changed = _changed_files(CompareGitHub(), "HereLiesAz/example", "push", merge)
 assert changed == [".github/workflows/README.md", "AGENTS.md", "docs/old.md"], changed
 result, calls = run("refs/heads/main", changed)
 assert result and result["changed"] == [".github/workflows/README.md", "AGENTS.md"] and len(calls) == 1
-result, calls = run("refs/heads/main", None)
-assert result and result["changed"] is None and len(calls) == 1
-result, calls = run("refs/heads/feature", None)
-assert result is None and calls == []
+# Unknown file lists (compare API failure, malformed response, or the 300-file
+# compare cap) must never trigger an account-level repository sync.
+for ref in ("refs/heads/main", "refs/heads/feature"):
+    result, calls = run(ref, None)
+    assert result is None and calls == [], (ref, result, calls)
+
+# A known empty or unrelated file list also does not trigger a sync.
+for changed in ([], ["src/app.js", "docs/README.md"]):
+    result, calls = run("refs/heads/main", changed)
+    assert result is None and calls == [], (changed, result, calls)
 
 print("sync-on-setup-change regression test passed")

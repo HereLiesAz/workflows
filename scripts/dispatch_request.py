@@ -423,7 +423,7 @@ def _request_sync_if_setup_changed(central_gh: GitHub, repository: str, default_
         return None
     central_gh.json(
         "POST",
-        f"/repos/{CENTRAL_REPOSITORY}/actions/workflows/sync-repository.yml/dispatches",
+        f"/repos/{CENTRAL_REPOSITORY}/actions/workflows/sync-repository-manual.yml/dispatches",
         {"ref": "main", "inputs": {"repository": repository}},
     )
     return {"status": "sync-requested", "repository": repository, "changed": touched}
@@ -802,7 +802,7 @@ def main() -> int:
                 # workflows in this delivery. Keep the aggregate result failed.
                 dispatches.append({
                     "status": "failed",
-                    "source_workflow": ".github/workflows/sync-repository.yml",
+                    "source_workflow": ".github/workflows/sync-repository-manual.yml",
                     "error": str(exc),
                 })
         for source_path, entry in sorted(workflows.items()):

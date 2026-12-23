@@ -102,6 +102,23 @@ def test_worker_configuration_is_part_of_the_original_sync():
     assert 'git push origin HEAD:main' in workflow_source
 
 
+
+def test_sync_workflow_has_unique_steps_and_ids():
+    workflow = core.load_yaml((ROOT / ".github/workflows/sync-repository.yml").read_text(encoding="utf-8"))
+    steps = workflow["jobs"]["sync"]["steps"]
+    ids = [step["id"] for step in steps if step.get("id")]
+    assert len(ids) == len(set(ids)), f"duplicate step IDs: {ids}"
+    names = [step.get("name") for step in steps]
+    for name in (
+        "Install centralizer dependency",
+        "Subscribe controller workflow lifecycle events",
+        "Resolve target repositories",
+        "Register webhooks and sync",
+    ):
+        assert names.count(name) == 1, f"{name!r} appears {names.count(name)} times"
+    assert len(steps) < 100, f"sync job unexpectedly has {len(steps)} steps"
+
+
 def test_deleted_local_workflows_are_marked_obsolete():
     source = (ROOT / "scripts/sync_repository_catalog.py").read_text(encoding="utf-8")
     assert 'stale_entry.get("status") not in {"active", "local"}' in source

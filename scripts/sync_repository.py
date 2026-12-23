@@ -1175,7 +1175,9 @@ def _refresh_event_consumers(gh, repository_id: int, attempts: int = 5) -> dict:
         text, _ = gh.get_file(core.CENTRAL_REPOSITORY, registry_source, ref="main")
         return text
 
-    key, entry = event_consumers.repository_entry(manifest, read_source)
+    key = str((manifest.get("repository") or {}).get("id") or repository_id)
+    opted_out = manifest.get("webhook_consumers") is False
+    entry = None if opted_out else event_consumers.repository_entry(manifest, read_source)[1]
     last_error: Exception | None = None
     for attempt in range(1, attempts + 1):
         try:
@@ -1185,18 +1187,23 @@ def _refresh_event_consumers(gh, repository_id: int, attempts: int = 5) -> dict:
             if "-> 404:" not in str(exc):
                 raise
             consumers = {}
-        if consumers.get(key) == entry:
-            return {"changed": False, "events": entry["events"]}
-        consumers[key] = entry
+        if opted_out:
+            if key not in consumers:
+                return {"changed": False, "reason": "webhook consumers explicitly disabled"}
+            del consumers[key]
+        else:
+            if consumers.get(key) == entry:
+                return {"changed": False, "events": entry["events"]}
+            consumers[key] = entry
         try:
             gh.put_file(
                 core.CENTRAL_REPOSITORY,
                 event_consumers.MODULE_PATH,
                 event_consumers.render_module(consumers),
-                f"Update Worker event consumers for {entry['repository']}",
+                f"Update Worker event consumers for {key}" if opted_out else f"Update Worker event consumers for {entry['repository']}",
                 branch="main",
             )
-            return {"changed": True, "events": entry["events"]}
+            return {"changed": True, **({"reason": "webhook consumers explicitly disabled"} if opted_out else {"events": entry["events"]})}
         except core.ApiError as exc:
             if "-> 409:" not in str(exc) and "-> 422:" not in str(exc):
                 raise

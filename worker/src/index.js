@@ -369,9 +369,12 @@ export default {
   },
 
   async scheduled(controller, env, ctx) {
-    ctx.waitUntil(sweepRemoteRuns(env).catch((error) => console.error("remote-run sweep failed", error)));
-    // A deployment without GitHub App credentials cannot mirror outcomes. Keep the
-    // remote-run sweep independent and avoid a guaranteed failed API request.
+    // The registry is mandatory for callback processing. During an incomplete deployment,
+    // skip its sweep instead of scheduling a guaranteed rejected promise.
+    if (env.REMOTE_RUN_REGISTRY) {
+      ctx.waitUntil(sweepRemoteRuns(env).catch((error) => console.error("remote-run sweep failed", error)));
+    }
+    // A deployment without GitHub App credentials cannot mirror outcomes.
     if (env.GH_APP_ID && env.GH_PRIVATE_KEY) {
       ctx.waitUntil(retryPendingOutcomes((path, method, body) => githubApi(env, path, method, body), EVENT_CONSUMERS, outcomeOptions(env)).catch(error => console.error("outcome retry sweep failed", error)));
     }
@@ -1061,22 +1064,12 @@ async function receiveRemoteRunCallback(request, env) {
   }
   if (claims.kind !== "remote-compute") throw new HttpError(400, "Unsupported remote-run kind");
   if (!claims.provider || !claims.run_ref) throw new HttpError(400, "Remote-run token is missing provider identity");
-  // Reserve the token atomically before any finalizer dispatch. Validation failures and a
-  // rejected dispatch release the short lease so a corrected retry can still succeed.
-  const store = remoteRunStore(env);
-  const claimId = await claimRemoteRunJti(store, claims);
-  if (!claimId) {
-    throw new HttpError(409, "Remote-run callback token is already used or being processed");
-  }
+
+  // Validate the caller-controlled body before requiring the registry. Malformed callbacks must
+  // receive a deterministic 400 even during a registry outage, and must never reserve a token.
   let state;
   let description;
   try {
-    // A rerun or retry for the same status replaced this run: its late result must not overwrite the
-    // newer run's status (or cancel the newer finalizer through the shared concurrency group).
-    const newer = await remoteRunSupersededBy(store, claims);
-    if (newer) {
-      throw new HttpError(409, `Remote run was superseded by central run ${newer.central_run_id} attempt ${newer.run_attempt}`);
-    }
     const body = await readJsonBody(request);
     state = normalizeRemoteRunState(body.state);
     const fallback = state === "success"
@@ -1084,9 +1077,27 @@ async function receiveRemoteRunCallback(request, env) {
       : `${claims.provider} remote run ${claims.run_ref} failed.`;
     description = sanitizeStatusDescription(body.description, fallback);
   } catch (error) {
-    await releaseRemoteRunJtiClaim(store, claims, claimId);
     if (error instanceof HttpError) throw error;
     throw new HttpError(400, error instanceof Error ? error.message : "Invalid remote-run callback body");
+  }
+
+  // Reserve only a fully validated callback. The Durable Object serializes this claim against
+  // concurrent replays and newer run starts.
+  const store = remoteRunStore(env);
+  const claimId = await claimRemoteRunJti(store, claims);
+  if (!claimId) {
+    throw new HttpError(409, "Remote-run callback token is already used or being processed");
+  }
+  try {
+    // A rerun or retry for the same status replaced this run: its late result must not overwrite the
+    // newer run's status (or cancel the newer finalizer through the shared concurrency group).
+    const newer = await remoteRunSupersededBy(store, claims);
+    if (newer) {
+      throw new HttpError(409, `Remote run was superseded by central run ${newer.central_run_id} attempt ${newer.run_attempt}`);
+    }
+  } catch (error) {
+    await releaseRemoteRunJtiClaim(store, claims, claimId);
+    throw error;
   }
 
   let finalizerDispatched = false;

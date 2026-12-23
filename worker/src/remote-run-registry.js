@@ -31,8 +31,9 @@ function parseRecord(value) {
  * are atomic with respect to concurrent callbacks and new run starts.
  */
 export class RemoteRunRegistryStore {
-  constructor(storage) {
+  constructor(storage, clock = () => Date.now()) {
     this.storage = storage;
+    this.clock = clock;
     this.tail = Promise.resolve();
   }
 
@@ -42,7 +43,7 @@ export class RemoteRunRegistryStore {
     return next;
   }
 
-  async readEntry(key, nowMs = Date.now()) {
+  async readEntry(key, nowMs = this.clock()) {
     const entry = await this.storage.get(key);
     if (!entry) return null;
     if (Number.isFinite(entry.expiresAt) && entry.expiresAt <= nowMs) {
@@ -52,7 +53,7 @@ export class RemoteRunRegistryStore {
     return entry;
   }
 
-  async writeEntry(key, value, options = {}, nowSeconds = Math.floor(Date.now() / 1000)) {
+  async writeEntry(key, value, options = {}, nowSeconds = Math.floor(this.clock() / 1000)) {
     const ttl = Number(options.expirationTtl);
     const expiresAt = Number.isFinite(ttl) && ttl > 0
       ? (nowSeconds + Math.max(1, Math.trunc(ttl))) * 1000
@@ -88,7 +89,7 @@ export class RemoteRunRegistryStore {
       let lastSeen;
       for (const [name, entry] of rows) {
         lastSeen = name;
-        if (Number.isFinite(entry?.expiresAt) && entry.expiresAt <= Date.now()) {
+        if (Number.isFinite(entry?.expiresAt) && entry.expiresAt <= this.clock()) {
           await this.storage.delete(name);
           continue;
         }
@@ -103,7 +104,7 @@ export class RemoteRunRegistryStore {
     });
   }
 
-  claimJti(claims, now = Math.floor(Date.now() / 1000), leaseSeconds = 600) {
+  claimJti(claims, now = Math.floor(this.clock() / 1000), leaseSeconds = 600) {
     return this.serial(async () => {
       const key = jtiKey(claims);
       const exp = Number(claims?.exp);
@@ -123,7 +124,7 @@ export class RemoteRunRegistryStore {
     });
   }
 
-  isJtiProcessing(claims, now = Math.floor(Date.now() / 1000)) {
+  isJtiProcessing(claims, now = Math.floor(this.clock() / 1000)) {
     return this.serial(async () => {
       const key = jtiKey(claims);
       if (!key) return false;
@@ -143,7 +144,7 @@ export class RemoteRunRegistryStore {
     });
   }
 
-  markJtiUsed(claims, now = Math.floor(Date.now() / 1000), claimId) {
+  markJtiUsed(claims, now = Math.floor(this.clock() / 1000), claimId) {
     return this.serial(async () => {
       const key = jtiKey(claims);
       const exp = Number(claims?.exp);
@@ -160,7 +161,7 @@ export class RemoteRunRegistryStore {
     });
   }
 
-  recordRemoteRunStart(key, claims, record, now = Math.floor(Date.now() / 1000)) {
+  recordRemoteRunStart(key, claims, record, now = Math.floor(this.clock() / 1000)) {
     return this.serial(async () => {
       const existingEntry = await this.readEntry(key, now * 1000);
       const existing = parseRecord(existingEntry?.value);
@@ -182,7 +183,7 @@ export class RemoteRunRegistryStore {
     });
   }
 
-  markRemoteRunReported(key, claims, now = Math.floor(Date.now() / 1000), claimId) {
+  markRemoteRunReported(key, claims, now = Math.floor(this.clock() / 1000), claimId) {
     return this.serial(async () => {
       const entry = await this.readEntry(key, now * 1000);
       const record = parseRecord(entry?.value);
@@ -208,7 +209,7 @@ export class RemoteRunRegistryStore {
     });
   }
 
-  sweepExpiredJtis(nowMs = Date.now()) {
+  sweepExpiredJtis(nowMs = this.clock()) {
     return this.serial(async () => {
       let cursor;
       let removed = 0;
@@ -232,7 +233,7 @@ export class RemoteRunRegistryStore {
     });
   }
 
-  markExpiredIfCurrent(key, finalizedRecord, now = Math.floor(Date.now() / 1000)) {
+  markExpiredIfCurrent(key, finalizedRecord, now = Math.floor(this.clock() / 1000)) {
     return this.serial(async () => {
       const entry = await this.readEntry(key, now * 1000);
       const current = parseRecord(entry?.value);

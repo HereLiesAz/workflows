@@ -441,10 +441,10 @@ test("outcome retry sweep runs independently of the remote-run KV binding", asyn
   });
 });
 
-test("the scheduled sweep does nothing without the KV binding", async () => {
+test("the scheduled sweep is not scheduled when the required Durable Object binding is absent", async () => {
   const waits = [];
   await worker.scheduled({ cron: "17 * * * *" }, ENV, { waitUntil: (p) => waits.push(p) });
-  assert.deepEqual(await Promise.all(waits), [[]]);
+  assert.equal(waits.length, 0);
 });
 
 test("APK sharing resolves the latest public release again once the lookup cache expires", async () => {

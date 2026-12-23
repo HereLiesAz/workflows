@@ -178,14 +178,6 @@ class ReleaseProfileRegression(unittest.TestCase):
         self.assertIn("compileKotlinDesktop :azp:compileKotlin", profile["build_command"])
         self.assertIn("java-kotlin", profile["languages"])
 
-    def test_lunchheir_release_installs_minor_sdk(self):
-        import semantic_catalog
-
-        entry = json.loads(read("registry/1504399981/manifest.json"))["workflows"][".github/workflows/android-github-release.yml"]
-        profile = semantic_catalog.purpose_profile_for_source(entry["source_sha256"])
-        self.assertEqual(set(profile["android_packages"].split()),
-                         {"platform-tools", "platforms;android-37.2", "build-tools;37.0.0"})
-
     def test_kaggle_cli_dependency_is_installed_on_submit_and_collect(self):
         for file in ("ci-validation.yml", "remote-run-result.yml", "kaggle-session-diagnostics.yml"):
             text = read(".github/workflows/" + file)

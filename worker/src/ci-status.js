@@ -121,6 +121,17 @@ export function applyWebhookEvent(ledger, repository, workflow, eventName, event
       steps_completed: steps.filter((step) => step?.status === "completed").length,
       steps_total: steps.length,
       current_step: (steps.find((step) => step?.status === "in_progress") || {}).name ?? null,
+      // Preserve actionable step-level failure metadata from workflow_job webhooks.
+      // GitHub's webhook does not include log output; html_url links to the job log.
+      failed_steps: steps
+        .filter((step) => step?.conclusion && ["failure", "timed_out", "startup_failure"].includes(step.conclusion))
+        .slice(0, 20)
+        .map((step) => ({
+          name: String(step.name || "Unnamed step").slice(0, 200),
+          conclusion: String(step.conclusion),
+          number: Number.isInteger(step.number) ? step.number : null,
+          completed_at: step.completed_at || null,
+        })),
     };
     run.updated_at = now;
   } else {

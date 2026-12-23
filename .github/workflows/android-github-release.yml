@@ -588,7 +588,10 @@ jobs:
         with:
           mode: next
           version-file: ${{ fromJSON(inputs.purpose_profile_json).android_version_file || 'version.properties' }}
-          service-account-json: ${{ steps.package.outputs.package_name != '' && secrets.PLAY_SERVICE_ACCOUNT_JSON || '' }}
+          # GitHub APK publication must not depend on Play availability (e.g. suspended apps).
+          # Successful GitHub releases persist versionCode in the target version file; the separate
+          # Play workflow reconciles that counter with Play's lifetime high-water mark when needed.
+          service-account-json: ""
           package-name: ${{ steps.package.outputs.package_name }}
 
       - name: Pass versionCode to the build

@@ -17,6 +17,9 @@ class MemoryStorage {
   }
 }
 
+const TEST_NOW_MS = 1_000_000;
+const makeStore = (storage = new MemoryStorage()) => new RemoteRunRegistryStore(storage, () => TEST_NOW_MS);
+
 const RUN = {
   jti: "callback-token-1234567890",
   exp: 2_000,
@@ -32,14 +35,14 @@ const RUN = {
 };
 
 test("concurrent callback claims are serialized and only one wins", async () => {
-  const store = new RemoteRunRegistryStore(new MemoryStorage());
+  const store = makeStore();
   const claims = await Promise.all(Array.from({ length: 20 }, () => store.claimJti(RUN, 1_000, 600)));
   assert.equal(claims.filter(Boolean).length, 1);
   assert.equal(await store.claimJti(RUN, 1_000, 600), false);
 });
 
 test("a failed callback can release its lease, while a completed callback is single-use", async () => {
-  const store = new RemoteRunRegistryStore(new MemoryStorage());
+  const store = makeStore();
   const firstClaim = await store.claimJti(RUN, 1_000, 600);
   assert.ok(firstClaim);
   assert.equal(await store.releaseJtiClaim(RUN, firstClaim), true);
@@ -50,7 +53,7 @@ test("a failed callback can release its lease, while a completed callback is sin
 });
 
 test("a stale callback lease cannot release a newer callback's reservation", async () => {
-  const store = new RemoteRunRegistryStore(new MemoryStorage());
+  const store = makeStore();
   const first = await store.claimJti(RUN, 1_000, 60);
   const second = await store.claimJti(RUN, 1_061, 600);
   assert.ok(first);
@@ -62,7 +65,7 @@ test("a stale callback lease cannot release a newer callback's reservation", asy
 });
 
 test("a newer run waits while the previous callback is finalizing", async () => {
-  const store = new RemoteRunRegistryStore(new MemoryStorage());
+  const store = makeStore();
   const key = "remote-run-latest:HereLiesAz/example:" + RUN.target_check_sha + ":" + RUN.source_workflow_path;
   await store.recordRemoteRunStart(key, RUN, { state: "pending", ...RUN }, 1_000);
   const claimId = await store.claimJti(RUN, 1_000, 600);
@@ -76,7 +79,7 @@ test("a newer run waits while the previous callback is finalizing", async () => 
 });
 
 test("latest-run start ordering is atomic and refuses an older run", async () => {
-  const store = new RemoteRunRegistryStore(new MemoryStorage());
+  const store = makeStore();
   const key = "remote-run-latest:HereLiesAz/example:" + RUN.target_check_sha + ":" + RUN.source_workflow_path;
   const record = { state: "pending", ...RUN };
   assert.equal(await store.recordRemoteRunStart(key, RUN, record, 1_000), null);
@@ -89,7 +92,7 @@ test("latest-run start ordering is atomic and refuses an older run", async () =>
 });
 
 test("reported state and token consumption are one serialized write", async () => {
-  const store = new RemoteRunRegistryStore(new MemoryStorage());
+  const store = makeStore();
   const key = "remote-run-latest:HereLiesAz/example:" + RUN.target_check_sha + ":" + RUN.source_workflow_path;
   await store.recordRemoteRunStart(key, RUN, { state: "pending", ...RUN }, 1_000);
   const claimId = await store.claimJti(RUN, 1_000, 600);
@@ -103,7 +106,7 @@ test("reported state and token consumption are one serialized write", async () =
 
 test("hourly cleanup removes expired JTI keys but keeps live reservations", async () => {
   const storage = new MemoryStorage();
-  const store = new RemoteRunRegistryStore(storage);
+  const store = makeStore(storage);
   await storage.put("remote-run-jti:expired-token-123456", {
     value: "1", expiresAt: 1_000, metadata: { state: "used", exp: 1 },
   });
@@ -117,7 +120,7 @@ test("hourly cleanup removes expired JTI keys but keeps live reservations", asyn
 });
 
 test("expiry sweep leaves an actively claimed callback pending", async () => {
-  const store = new RemoteRunRegistryStore(new MemoryStorage());
+  const store = makeStore();
   const key = "remote-run-latest:HereLiesAz/example:" + RUN.target_check_sha + ":" + RUN.source_workflow_path;
   await store.recordRemoteRunStart(key, RUN, { state: "pending", ...RUN }, 1_000);
   const claimId = await store.claimJti(RUN, 1_000, 600);
@@ -131,7 +134,7 @@ test("expiry sweep leaves an actively claimed callback pending", async () => {
 });
 
 test("expiry marking never overwrites a newer pending run", async () => {
-  const store = new RemoteRunRegistryStore(new MemoryStorage());
+  const store = makeStore();
   const key = "remote-run-latest:HereLiesAz/example:" + RUN.target_check_sha + ":" + RUN.source_workflow_path;
   await store.recordRemoteRunStart(key, RUN, { state: "pending", ...RUN }, 1_000);
   const newer = { ...RUN, jti: "callback-token-0987654321", central_run_id: "11" };

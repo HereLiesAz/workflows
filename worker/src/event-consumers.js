@@ -453,10 +453,11 @@ export const EVENT_CONSUMERS = {
       "workflow_dispatch"
     ]
   },
-  "1278503184": {
+  "1504399981": {
     "repository": "HereLiesAz/lunchheir",
     "events": [
-      "push"
+      "push",
+      "workflow_dispatch"
     ]
   },
   "1278553598": {

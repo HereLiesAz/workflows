@@ -1,11 +1,12 @@
 import { DurableObject, WorkerEntrypoint } from "cloudflare:workers";
+import { RemoteRunRegistryStore } from "./remote-run-registry.js";
 import { applyReport, applyWebhookEvent, ciWorkflowForEvent, reportFromClaims, updateLedger } from "./ci-status.js";
 import { receiveCrashReport } from "./crash-report.js";
 import { claimOnce, releaseOnce } from "./once.js";
 import { receiveTestReport } from "./test-report.js";
 import { EVENT_CONSUMERS } from "./event-consumers.js";
 import { pushDropReason, pushFilesKnown, pushWithFiles, quietBranchDropReason, routingDropReason, webhookDropReason } from "./event-filter.js";
-import { createRemoteRunToken, markRemoteRunJtiUsed, markRemoteRunReported, recordRemoteRunStart, remoteRunJtiIsFresh, remoteRunSupersededBy, newRemoteRunJti, normalizeRemoteRunState, sanitizeStatusDescription, sweepExpiredRemoteRuns, verifyRemoteRunToken, REMOTE_RUN_EXPIRED_DESCRIPTION } from "./remote-run.js";
+import { claimRemoteRunJti, createRemoteRunToken, markRemoteRunJtiUsed, markRemoteRunReported, recordRemoteRunStart, releaseRemoteRunJtiClaim, remoteRunSupersededBy, newRemoteRunJti, normalizeRemoteRunState, sanitizeStatusDescription, sweepExpiredRemoteRuns, verifyRemoteRunToken, REMOTE_RUN_EXPIRED_DESCRIPTION } from "./remote-run.js";
 import { receiveWebDeploy } from "./web-deploy.js";
 import { boundCentralIdentity, cancelOlderDuplicates, duplicateIdentity } from "./smart-cancel.js";
 import { PRIMARY_POOL, SECONDARY_POOL, poolForName, isSecondary, verifiedSecondary, chooseExecutor, placeAction, verifyExecutor, archiveDirectory, runKey, eligibleWorkflow, bindingMatchesRun } from "./execution-pools.js";
@@ -152,6 +153,26 @@ export class RepositoryGatewayQueue extends DurableObject {
     }
     return waiters.size;
   }
+}
+
+/** Durable, serialized state for single-use remote-run callbacks and latest-run ordering. */
+export class RemoteRunRegistry extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    this.registry = new RemoteRunRegistryStore(ctx.storage);
+  }
+  get(key) { return this.registry.get(key); }
+  put(key, value, options) { return this.registry.put(key, value, options); }
+  list(options) { return this.registry.list(options); }
+  delete(key) { return this.registry.delete(key); }
+  claimJti(claims, now, leaseSeconds) { return this.registry.claimJti(claims, now, leaseSeconds); }
+  isJtiProcessing(claims, now) { return this.registry.isJtiProcessing(claims, now); }
+  releaseJtiClaim(claims, claimId) { return this.registry.releaseJtiClaim(claims, claimId); }
+  markJtiUsed(claims, now, claimId) { return this.registry.markJtiUsed(claims, now, claimId); }
+  recordRemoteRunStart(key, claims, record, now) { return this.registry.recordRemoteRunStart(key, claims, record, now); }
+  markRemoteRunReported(key, claims, now, claimId) { return this.registry.markRemoteRunReported(key, claims, now, claimId); }
+  markExpiredIfCurrent(key, record, now) { return this.registry.markExpiredIfCurrent(key, record, now); }
+  sweepExpiredJtis(nowMs) { return this.registry.sweepExpiredJtis(nowMs); }
 }
 const CAPACITY_REGISTRY = "capacity-registry";
 
@@ -964,7 +985,10 @@ async function issueRemoteRunCallback(request, env, url) {
   };
   // Recorded before the token exists: a callback from any earlier run for this status is refused
   // from now on, and the sweep fails this one if its token expires with no result.
-  const newer = await recordRemoteRunStart(env.REMOTE_RUN_JTI, tokenClaims, now);
+  const newer = await recordRemoteRunStart(remoteRunStore(env), tokenClaims, now);
+  if (newer?.callback_processing) {
+    throw new HttpError(409, `Central run ${newer.central_run_id} attempt ${newer.run_attempt} is still finalizing this status; retry after it completes`);
+  }
   if (newer) {
     throw new HttpError(409, `A later central run (${newer.central_run_id} attempt ${newer.run_attempt}) already started for this status`);
   }
@@ -1004,9 +1028,17 @@ async function dispatchRemoteRunResult(env, run, state, description) {
 
 // Hourly (the cron in wrangler.jsonc): a remote run whose kernel died never calls back, so its
 // commit status would stay pending forever. Fail every run still pending after its token expired.
+function remoteRunStore(env) {
+  if (!env.REMOTE_RUN_REGISTRY) {
+    throw new HttpError(503, "Remote-run callback registry is unavailable");
+  }
+  return env.REMOTE_RUN_REGISTRY.getByName("remote-run-registry");
+}
+
 async function sweepRemoteRuns(env, now = Math.floor(Date.now() / 1000)) {
-  if (!env.REMOTE_RUN_JTI) return [];
-  return sweepExpiredRemoteRuns(env.REMOTE_RUN_JTI, (record) => dispatchRemoteRunResult(
+  const store = remoteRunStore(env);
+  if (typeof store.sweepExpiredJtis === "function") await store.sweepExpiredJtis(now * 1000);
+  return sweepExpiredRemoteRuns(store, (record) => dispatchRemoteRunResult(
     env,
     { ...record, publish_release: false },
     "failure",
@@ -1029,38 +1061,48 @@ async function receiveRemoteRunCallback(request, env) {
   }
   if (claims.kind !== "remote-compute") throw new HttpError(400, "Unsupported remote-run kind");
   if (!claims.provider || !claims.run_ref) throw new HttpError(400, "Remote-run token is missing provider identity");
-  // Checked now, recorded only after the finalizer was dispatched: a malformed first request or a
-  // transient GitHub failure must not burn the only token the runner has, so its retry can succeed.
-  if (!(await remoteRunJtiIsFresh(env.REMOTE_RUN_JTI, claims))) {
-    throw new HttpError(409, "Remote-run callback token was already used");
+  // Reserve the token atomically before any finalizer dispatch. Validation failures and a
+  // rejected dispatch release the short lease so a corrected retry can still succeed.
+  const store = remoteRunStore(env);
+  const claimId = await claimRemoteRunJti(store, claims);
+  if (!claimId) {
+    throw new HttpError(409, "Remote-run callback token is already used or being processed");
   }
-  // A rerun or retry for the same status replaced this run: its late result must not overwrite the
-  // newer run's status (or cancel the newer finalizer through the shared concurrency group).
-  const newer = await remoteRunSupersededBy(env.REMOTE_RUN_JTI, claims);
-  if (newer) {
-    throw new HttpError(409, `Remote run was superseded by central run ${newer.central_run_id} attempt ${newer.run_attempt}`);
-  }
-
-  const body = await readJsonBody(request);
   let state;
+  let description;
   try {
+    // A rerun or retry for the same status replaced this run: its late result must not overwrite the
+    // newer run's status (or cancel the newer finalizer through the shared concurrency group).
+    const newer = await remoteRunSupersededBy(store, claims);
+    if (newer) {
+      throw new HttpError(409, `Remote run was superseded by central run ${newer.central_run_id} attempt ${newer.run_attempt}`);
+    }
+    const body = await readJsonBody(request);
     state = normalizeRemoteRunState(body.state);
+    const fallback = state === "success"
+      ? `${claims.provider} remote run ${claims.run_ref} completed.`
+      : `${claims.provider} remote run ${claims.run_ref} failed.`;
+    description = sanitizeStatusDescription(body.description, fallback);
   } catch (error) {
-    throw new HttpError(400, error instanceof Error ? error.message : "Invalid remote-run state");
+    await releaseRemoteRunJtiClaim(store, claims, claimId);
+    if (error instanceof HttpError) throw error;
+    throw new HttpError(400, error instanceof Error ? error.message : "Invalid remote-run callback body");
   }
 
-  const fallback = state === "success"
-    ? `${claims.provider} remote run ${claims.run_ref} completed.`
-    : `${claims.provider} remote run ${claims.run_ref} failed.`;
-  const description = sanitizeStatusDescription(body.description, fallback);
-
-  await dispatchRemoteRunResult(env, claims, state, description);
-  // Reported first: the finalizer is already dispatched, so the sweep must stop treating this run
-  // as pending before anything else can fail. If the later single-use write fails, the runner's
-  // retry just dispatches the same result again; the other order let a failed second write leave
-  // the record pending and the sweep then dispatch a failure over this success.
-  await markRemoteRunReported(env.REMOTE_RUN_JTI, claims);
-  await markRemoteRunJtiUsed(env.REMOTE_RUN_JTI, claims);
+  let finalizerDispatched = false;
+  try {
+    await dispatchRemoteRunResult(env, claims, state, description);
+    finalizerDispatched = true;
+    // The Durable Object marks the latest-run record and JTI used in one serialized write.
+    const reported = await markRemoteRunReported(store, claims, undefined, claimId);
+    if (reported === false) throw new HttpError(409, "Remote-run callback lost its active registry claim");
+    await markRemoteRunJtiUsed(store, claims, undefined, claimId);
+  } catch (error) {
+    // Do not release a token after an accepted finalizer dispatch: its claim lease prevents
+    // concurrent replays while the durable reported-state write is retried/recovers.
+    if (!finalizerDispatched) await releaseRemoteRunJtiClaim(store, claims, claimId);
+    throw error;
+  }
 
   return json({
     ok: true,

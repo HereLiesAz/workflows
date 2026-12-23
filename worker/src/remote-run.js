@@ -34,11 +34,9 @@ export async function verifyRemoteRunToken(secret, token, now = Math.floor(Date.
 }
 
 /**
- * Single-use enforcement. `store` is an optional Workers KV namespace (binding REMOTE_RUN_JTI).
- * The Worker has no storage binding today, so without one this is a no-op and the short TTL is the
- * only bound; with one, the first callback consumes the token's jti and later ones are refused.
- * KV is eventually consistent, so this narrows replay rather than making it atomic.
- * Returns true when the token may be used.
+ * Legacy KV-compatible single-use helper. Production uses the serialized REMOTE_RUN_REGISTRY
+ * Durable Object, which exposes atomic claimJti/markJtiUsed methods. The no-store path remains
+ * only for isolated unit tests and older local harnesses.
  */
 function jtiKey(claims) {
   const jti = String(claims?.jti || "");
@@ -52,10 +50,23 @@ export async function remoteRunJtiIsFresh(store, claims) {
   return key !== null && !(await store.get(key));
 }
 
+/** Atomically reserve a callback token while its finalizer is dispatched. */
+export async function claimRemoteRunJti(store, claims, now = Math.floor(Date.now() / 1000), leaseSeconds = 600) {
+  if (!store) return true;
+  if (typeof store.claimJti === "function") return store.claimJti(claims, now, leaseSeconds);
+  return remoteRunJtiIsFresh(store, claims);
+}
+
+/** Release a reservation only when validation or finalizer dispatch failed before acceptance. */
+export async function releaseRemoteRunJtiClaim(store, claims, claimId) {
+  if (typeof store?.releaseJtiClaim === "function") return store.releaseJtiClaim(claims, claimId);
+}
+
 /** Records the jti as used. Call it only once the callback was accepted and the finalizer dispatched. */
-export async function markRemoteRunJtiUsed(store, claims, now = Math.floor(Date.now() / 1000)) {
+export async function markRemoteRunJtiUsed(store, claims, now = Math.floor(Date.now() / 1000), claimId) {
   const key = store ? jtiKey(claims) : null;
   if (!key) return;
+  if (typeof store.markJtiUsed === "function") return store.markJtiUsed(claims, now, claimId);
   const ttl = Math.max(60, Math.trunc(Number(claims.exp) - now) + 60);
   await store.put(key, "1", { expirationTtl: ttl });
 }
@@ -65,19 +76,17 @@ export async function markRemoteRunJtiUsed(store, claims, now = Math.floor(Date.
  * Returns true when the token may be used.
  */
 export async function consumeRemoteRunJti(store, claims, now = Math.floor(Date.now() / 1000)) {
-  if (!(await remoteRunJtiIsFresh(store, claims))) return false;
-  await markRemoteRunJtiUsed(store, claims, now);
+  const claimId = await claimRemoteRunJti(store, claims, now);
+  if (!claimId) return false;
+  await markRemoteRunJtiUsed(store, claims, now, claimId);
   return true;
 }
 
 /**
- * Latest-run records, in the same optional REMOTE_RUN_JTI namespace. One key per target
- * repository + check SHA + workflow (the commit status the run finalizes), holding the newest
- * central run (run id, then attempt) that was issued a callback token for it, that token's jti and
- * expiry, and whether it is still pending. A callback whose token is not the recorded one is from a
- * superseded run and is refused; the hourly sweep fails records still pending after their token
- * expired. Without the binding none of this happens. KV is eventually consistent, so two starts or
- * a start and a callback within about a minute of each other can still race.
+ * Latest-run records in REMOTE_RUN_REGISTRY. One key per target repository + check SHA + workflow
+ * (the commit status the run finalizes), holding the newest central run (run id, then attempt) that
+ * was issued a callback token for it, that token's jti and expiry, and whether it is still pending.
+ * The production Durable Object serializes starts, callbacks, and expiry transitions.
  */
 export const REMOTE_RUN_RECORD_PREFIX = "remote-run-latest:";
 // A record outlives its token so a late callback from an older run still finds the newer record,
@@ -141,9 +150,7 @@ export async function recordRemoteRunStart(store, claims, now = Math.floor(Date.
   if (!store) return null;
   const key = remoteRunRecordKey(claims);
   if (!key) return null;
-  const existing = await readRecord(store, key);
-  if (existing && compareRemoteRuns(existing, claims) > 0) return existing;
-  await writeRecord(store, key, {
+  const record = {
     state: "pending",
     jti: claims.jti,
     exp: claims.exp,
@@ -156,7 +163,13 @@ export async function recordRemoteRunStart(store, claims, now = Math.floor(Date.
     provider: claims.provider,
     run_ref: claims.run_ref,
     details_url: claims.details_url,
-  }, now);
+  };
+  if (typeof store.recordRemoteRunStart === "function") {
+    return store.recordRemoteRunStart(key, claims, record, now);
+  }
+  const existing = await readRecord(store, key);
+  if (existing && compareRemoteRuns(existing, claims) > 0) return existing;
+  await writeRecord(store, key, record, now);
   return null;
 }
 
@@ -174,10 +187,13 @@ export async function remoteRunSupersededBy(store, claims) {
 }
 
 /** Marks the token's record reported, so the sweep leaves it alone. Only for the recorded token. */
-export async function markRemoteRunReported(store, claims, now = Math.floor(Date.now() / 1000)) {
+export async function markRemoteRunReported(store, claims, now = Math.floor(Date.now() / 1000), claimId) {
   if (!store) return;
   const key = remoteRunRecordKey(claims);
   if (!key) return;
+  if (typeof store.markRemoteRunReported === "function") {
+    return store.markRemoteRunReported(key, claims, now, claimId);
+  }
   const record = await readRecord(store, key);
   if (!record || record.jti !== claims.jti) return;
   await writeRecord(store, key, { ...record, state: "reported" }, now);
@@ -200,6 +216,7 @@ export async function sweepExpiredRemoteRuns(store, finalize, now = Math.floor(D
       const record = await readRecord(store, name);
       if (!record || record.state !== "pending") continue;
       if (!(Number(record.exp) + REMOTE_RUN_SWEEP_GRACE_SECONDS < now)) continue;
+      if (typeof store.isJtiProcessing === "function" && await store.isJtiProcessing(record, now)) continue;
       try {
         await finalize(record);
       } catch (error) {
@@ -209,9 +226,13 @@ export async function sweepExpiredRemoteRuns(store, finalize, now = Math.floor(D
       // The finalizer awaited the network: a rerun may have recorded a newer pending run under this
       // key meanwhile (or the callback reported this one late). Writing the stale copy back would
       // erase that, so only expire the record that is still the one that was finalized.
-      const current = await readRecord(store, name);
-      if (current && current.jti === record.jti && current.state === "pending") {
-        await writeRecord(store, name, { ...current, state: "expired" }, now);
+      if (typeof store.markExpiredIfCurrent === "function") {
+        await store.markExpiredIfCurrent(name, record, now);
+      } else {
+        const current = await readRecord(store, name);
+        if (current && current.jti === record.jti && current.state === "pending") {
+          await writeRecord(store, name, { ...current, state: "expired" }, now);
+        }
       }
       finalized.push(record);
     }

@@ -516,7 +516,7 @@ jobs:
 
       - name: Fold repository catalog sync into one controller push
         id: fold-central
-        if: ${{ always() && inputs.dry_run != true }}
+        if: ${{ always() && (github.event_name != 'workflow_dispatch' || inputs.dry_run != true) }}
         env:
           GH_TOKEN: ${{ secrets.GH_TOKEN }}
         shell: bash

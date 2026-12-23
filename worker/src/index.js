@@ -488,7 +488,18 @@ async function registerRepositoryWebhook(request, env, url) {
 
   const webhookUrl = `${url.origin}/${secondary?"executor-webhook":"webhook"}`;
   const secret = await derivedWebhookSecret(env,secondary);
-  const events=secondary?["workflow_run","workflow_job"]:["*"];
+  // Subscribe primary hooks only to events this repository can actually consume.
+  // Local CI still needs its run/job lifecycle events for the status ledger, and
+  // the central controller needs workflow_run for completion reporting and
+  // duplicate-run coordination. PATCH below also narrows already-installed ["*"] hooks.
+  const consumer = EVENT_CONSUMERS[String(repo.id)];
+  const events = secondary
+    ? ["workflow_run", "workflow_job"]
+    : [...new Set([
+        ...(Array.isArray(consumer?.events) ? consumer.events : ["push"]),
+        ...(Array.isArray(consumer?.ci) && consumer.ci.length ? ["workflow_run", "workflow_job"] : []),
+        ...(repository.toLowerCase() === CENTRAL_REPOSITORY.toLowerCase() ? ["workflow_run"] : []),
+      ])].sort();
   const hooks = await githubApi(env, `/repos/${repository}/hooks?per_page=100`);
   const existing = Array.isArray(hooks)
     ? hooks.find((hook) => String(hook?.config?.url || "") === webhookUrl)

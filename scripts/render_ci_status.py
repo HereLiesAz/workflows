@@ -45,9 +45,18 @@ def render(ledgers: list[dict]) -> str:
                 for job, report in sorted((run.get("reports") or {}).items())
                 if report.get("summary")
             )
+            failures = []
+            for job_name, job in sorted((run.get("jobs") or {}).items()):
+                for step in job.get("failed_steps") or []:
+                    step_name = cell(step.get("name") or "Unnamed step")
+                    conclusion = cell(step.get("conclusion") or "failure")
+                    job_link = job.get("html_url")
+                    detail = f"[{cell(job_name)} / {step_name}]({job_link})" if job_link else f"{cell(job_name)} / {step_name}"
+                    failures.append(f"{detail} ({conclusion})")
+            failure_summary = "; ".join(failures[:8])
             rows.append(
                 f"| [{cell(name)}](https://github.com/{name}) | {cell(workflow.get('name') or path)} | {run_state(run)} "
-                f"| {link} | {cell(run.get('branch'))} | `{str(run.get('sha') or '')[:7]}` | {cell(run.get('updated_at'))} | {cell(summary)} |"
+                f"| {link} | {cell(run.get('branch'))} | `{str(run.get('sha') or '')[:7]}` | {cell(run.get('updated_at'))} | {cell(failure_summary)} | {cell(summary)} |"
             )
     lines = [
         "# CI status",
@@ -56,8 +65,8 @@ def render(ledgers: list[dict]) -> str:
         "(webhook `workflow_run`/`workflow_job`, plus optional `ci-report` steps). Latest run per workflow;",
         "full history of the last 20 runs is in `repositories/<repository_id>.json`.",
         "",
-        "| Repository | Workflow | State | Run | Branch | Commit | Updated | Report |",
-        "| --- | --- | --- | --- | --- | --- | --- | --- |",
+        "| Repository | Workflow | State | Run | Branch | Commit | Updated | Failed steps (job log) | Report |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
         *rows,
         "",
     ]

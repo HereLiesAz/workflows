@@ -11,7 +11,7 @@ const CENTRAL = "hereliesaz/workflows";
 const OWNER = "103241502";
 const STATUS = new Set(["requested","queued","pending","waiting","in_progress","completed","action_required"]);
 const CONCLUSION = new Set(["success","failure","cancelled","skipped","neutral","timed_out","action_required","stale","startup_failure"]);
-const CONTROLLER = new Set(["gateway.yml","cancel-runs.yml","validate-controller.yml","sync-repository.yml",
+const CONTROLLER = new Set(["gateway.yml","cancel-runs.yml","validate-controller.yml","sync-repository-manual.yml",
   "sync-all-repositories.yml","sync-registry-changes.yml","ci-status-dashboard.yml","version-contract-sync.yml"]);
 const NON_REPORTING_CONTROLLER = new Set(["web-deploy.yml","remote-run-result.yml"]);
 const RETENTION_MS = 24 * 60 * 60 * 1000;

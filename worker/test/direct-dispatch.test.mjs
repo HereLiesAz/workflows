@@ -70,6 +70,34 @@ test("workflow setup changes request sync without inventing an executor",async()
   const actions=await planDirect({...request,event},apiFor().api,consumers);
   assert.deepEqual(actions,[{endpoint:"/repos/HereLiesAz/workflows/actions/workflows/sync-repository.yml/dispatches",body:{ref:"main",inputs:{repository}},binding:null}]);
 });
+test("unknown push file list never triggers repository sync", async () => {
+  const incomplete = {...push, before:"1".repeat(40), after:"2".repeat(40),
+    commits:[{added:["src/index.js"]}], head_commit:{}};
+  for (const compareResult of [new Error("compare unavailable"), {}, {files:[null]},
+    {files:Array.from({length:300},(_,i)=>({filename:"src/"+i+".js"}))}]) {
+    const api = async endpoint => {
+      if (endpoint.includes("manifest.json")) return {encoding:"base64",content:Buffer.from(JSON.stringify(manifest)).toString("base64")};
+      if (endpoint.includes("/compare/")) {
+        if (compareResult instanceof Error) throw compareResult;
+        return compareResult;
+      }
+      if (endpoint.endsWith("/actions/variables?per_page=100")) return {variables:[]};
+      throw Error("Unexpected API: " + endpoint);
+    };
+    const actions = await planDirect({...request,event:incomplete},api,consumers);
+    assert.equal(actions.some(action => action.endpoint.endsWith("/sync-repository.yml/dispatches")),false);
+  }
+});
+test("known setup paths still trigger repository sync; ordinary paths do not", async () => {
+  for (const changed of [".github/workflows/new.yml",".github/workflow-request.yml","AGENTS.md"]) {
+    const event = {...push, commits:[{added:[changed],modified:[],removed:[]}],
+      head_commit:{added:[changed],modified:[],removed:[]}};
+    const actions = await planDirect({...request,event},apiFor().api,consumers);
+    assert.equal(actions.some(action => action.endpoint.endsWith("/sync-repository.yml/dispatches")),true);
+  }
+  const actions = await planDirect({...request,event:push},apiFor().api,consumers);
+  assert.equal(actions.some(action => action.endpoint.endsWith("/sync-repository.yml/dispatches")),false);
+});
 test("fork, missing head and different repository PRs cannot enter secret-bearing executors",async()=>{
   const rules={[id]:{...consumers[id],dispatch:[{...contract,on:"pull_request_target"}]}};
   for (const repo of [undefined,{full_name:"someone/demo",fork:true},{full_name:"HereLiesAz/other",fork:false},{}]){

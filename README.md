@@ -291,7 +291,7 @@ four-part baseline; the shared families do not call it.
 
 ## Controller workflows
 
-- `sync-repository.yml` — manually scans and binds one target repository to the shared catalog.
+- `sync-repository-manual.yml` — manually scans and binds one target repository to the shared catalog.
 - `gateway.yml` — manual invocation, exact scheduled ticks and stale-contract compatibility fallback; ordinary eligible signed webhooks dispatch directly from the Worker.
 - `web-deploy.yml` — dispatched by the Worker's `/web-deploy` route; builds one commit and publishes its output to Cloudflare Pages.
 - `pinned-asset-vendor.yml` and `pages-actions-deploy.yml` — caller-local reusable workflows a target calls from one admitted caller: vendor pinned binary assets as Git blobs, then build and deploy to the target's own GitHub Pages. See [Pinned assets and GitHub Pages](docs/PINNED_ASSETS_PAGES.md).

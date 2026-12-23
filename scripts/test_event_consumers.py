@@ -41,6 +41,7 @@ if committed != expected:
     )
 assert parse_module(committed) == consumers
 assert "1452456930" not in consumers, "SearchA2A must not be centrally routed"
+assert "1504399981" not in consumers, "Lunch Heir explicitly opts out of gateway webhook consumers"
 
 # 2. No gap against the real routing function. For every active registered workflow, strip all
 #    branch/path/action filters (the most permissive form of its trigger) and ask
@@ -72,6 +73,7 @@ for manifest_file in sorted((ROOT / "registry").glob("*/manifest.json")):
         not repository_id
         or repository_id == "1452456930"
         or manifest.get("repository_status") in {"deleted", "private"}
+        or manifest.get("webhook_consumers") is False
     ):
         continue
     forwarded = set(consumers[repository_id]["events"])

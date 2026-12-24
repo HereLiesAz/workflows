@@ -159,6 +159,8 @@ SEMANTIC_WORKFLOWS: Final[dict[str, dict[str, object]]] = {
             "e31ad06861f0a692bad1aaf298e903a49b296bdce51b64a1274e545304edaffd",
             # HereLiesAz/lunchheir: Lawnchair fork; GitHub-channel release APK.
             "2e0dbfd3bdf85dc17d80ad765ab390f518c724cca7a4e6b5680ff91a1f384948",
+            # Lunch Heir: trigger APK builds for all non-documentation source/resource/build changes.
+            "4e221871e3f6cbfb9946b3410bb350af49f3d43c603774cac0045f571b63f9c6",
             # HereLiesAz/camera-unroll:.github/workflows/android-github-release.yml
             "b34709045b554c7da6641350bf3161e94e4a0aa66f1bedb27ee084c24947a104",
             # HereLiesAz/stencil-artist:.github/workflows/android-github-release.yml
@@ -453,6 +455,15 @@ SEMANTIC_WORKFLOWS: Final[dict[str, dict[str, object]]] = {
         "source_hashes": {
             # HereLiesAz/azphalt:.github/workflows/promote-searcha2a.yml (purpose profile below).
             "ca4010a07b5d7174fde62c877348cb59078b105cf81964a57c1463983eed68c4",
+        },
+    },
+    ".github/workflows/upstream-sync.yml": {
+        "name": "Upstream Sync",
+        "canonical_hash": "9c18b4ee550bfa782109be54e56ce328da4aed3d6b1e0e2c5531d30d0299f2c2",
+        "generalized": True,
+        "source_hashes": {
+            # Reviewed scheduled trigger contract for HereLiesAz/lunchheir.
+            "9c18b4ee550bfa782109be54e56ce328da4aed3d6b1e0e2c5531d30d0299f2c2",
         },
     },
 }
@@ -1042,7 +1053,7 @@ PURPOSE_PROFILES: Final[dict[str, dict[str, object]]] = {
     # SmartFolders: single :app module, no flavors; version.properties is the version source.
     "e31ad06861f0a692bad1aaf298e903a49b296bdce51b64a1274e545304edaffd": {"signing": "raw-jks", "java_version": "21", "google_services": "none", "inject_signing_args": True, "build_command": "./gradlew :app:assembleRelease --no-daemon --stacktrace", "artifact_glob": "app/build/outputs/apk/release/*.apk", "mapping_file": "app/build/outputs/mapping/release/mapping.txt", "persist_version": False, "app_name": "Smart Folders"},
     # HereLiesAz/lunchheir: Lawnchair fork; release the GitHub-channel lawn/withQuickstep APK.
-    "2e0dbfd3bdf85dc17d80ad765ab390f518c724cca7a4e6b5680ff91a1f384948": {"signing": "raw-jks", "java_version": "21", "google_services": "none", "inject_signing_args": True, "pre_build_command": "git submodule update --init --recursive", "build_command": "./gradlew assembleLawnWithQuickstepGithubRelease --no-daemon --stacktrace -PversionNameOverride=\\\"$VERSION\\\"", "artifact_glob": "build/outputs/apk/lawnWithQuickstepGithub/release/*.apk", "mapping_file": "build/outputs/mapping/lawnWithQuickstepGithubRelease/mapping.txt", "setup_android": True, "android_packages": "platform-tools platforms;android-37.2 build-tools;37.0.0", "package_name": "com.hereliesaz.lunchheir", "app_name": "Lunch Heir"},
+    "2e0dbfd3bdf85dc17d80ad765ab390f518c724cca7a4e6b5680ff91a1f384948": {"signing": "raw-jks", "java_version": "21", "google_services": "none", "inject_signing_args": True, "pre_build_command": "git submodule update --init --recursive", "build_command": "./gradlew assembleLawnWithQuickstepGithubRelease --no-daemon --stacktrace -PversionNameOverride=\\\"$VERSION\\\"", "artifact_glob": "build/outputs/apk/lawnWithQuickstepGithub/release/*.apk", "mapping_file": "build/outputs/mapping/lawnWithQuickstepGithubRelease/mapping.txt", "setup_android": True, "android_packages": "platform-tools platforms;android-37.2 build-tools;37.0.0", "package_name": "com.hereliesaz.lunchheir", "app_name": "Lunch Heir", "prerelease": True},
     # camera-unroll (Compose Multiplatform; :composeApp reads -PversionCode / -PversionCodeOverride / -PversionName).
     "b34709045b554c7da6641350bf3161e94e4a0aa66f1bedb27ee084c24947a104": {"signing": "raw-jks", "java_version": "17", "google_services": "none", "inject_signing_args": True, "build_command": "./gradlew :composeApp:assembleRelease --no-daemon --stacktrace -PversionName=\"$VERSION\"", "artifact_glob": "composeApp/build/outputs/apk/release/*.apk", "mapping_file": "composeApp/build/outputs/mapping/release/mapping.txt", "persist_version": False, "app_name": "Camera Unroll"},
     # stencil-artist (Compose Multiplatform; the application is :androidApp, which reads
@@ -1285,10 +1296,24 @@ PURPOSE_PROFILES: Final[dict[str, dict[str, object]]] = {
         ],
       },
     },
+    # Lunch Heir follows Lawnchair's 16-dev nightly source while keeping its
+    # repository-owned automation, request contract and four-part version state.
+    "9c18b4ee550bfa782109be54e56ce328da4aed3d6b1e0e2c5531d30d0299f2c2": {
+        "upstream_repository": "LawnchairLauncher/lawnchair",
+        "upstream_branch": "16-dev",
+        "target_branch": "16-dev",
+        "preserve_paths": [
+            ".github/workflows",
+            ".github/workflow-request.yml",
+            "version.properties",
+            ".version-state.json",
+        ],
+    },
 }
 
 # The current registered source retains the reviewed nested-build profile.
 PURPOSE_PROFILES["dbc249a3b37c86235ed2cee281b8051ddb656124780c28ac529026f965e2852e"] = PURPOSE_PROFILES["6649c58e422ab9b7f0b9ffcd8063f5af06360d14d60d48a054e8668342379c1d"]
+PURPOSE_PROFILES["4e221871e3f6cbfb9946b3410bb350af49f3d43c603774cac0045f571b63f9c6"] = PURPOSE_PROFILES["2e0dbfd3bdf85dc17d80ad765ab390f518c724cca7a4e6b5680ff91a1f384948"]
 
 GENERAL_CURATED_NAMES: Final[dict[str, str]] = {
     ".github/workflows/jules-glee.yml": "Glee Audit",

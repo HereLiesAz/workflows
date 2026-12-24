@@ -1,0 +1,26 @@
+name: Upstream Sync
+on:
+  schedule:
+    - cron: "23 5 * * *"
+  workflow_dispatch:
+permissions: {}
+jobs:
+  central:
+    name: Hand-off
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Point to central result
+        env:
+          STATUS_CONTEXT: .github/workflows/upstream-sync.yml
+          TARGET_SHA: ${{ github.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          {
+            echo "### Runs in HereLiesAz/workflows"
+            echo
+            echo "Result: commit status \`$STATUS_CONTEXT\` on \`$TARGET_SHA\`."
+            echo "Central runs: $GITHUB_SERVER_URL/HereLiesAz/workflows/actions"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "Result is reported as commit status '$STATUS_CONTEXT' on $TARGET_SHA."

@@ -351,6 +351,9 @@ jobs:
       - name: Check reviewed source promotion admission and contract
         run: python scripts/test_reviewed_source_promotion.py
 
+      - name: Test safe upstream synchronization
+        run: python scripts/test_upstream_sync.py
+
       - name: Check Worker JavaScript
         run: |
           for file in worker/src/*.js; do node --check "$file"; done

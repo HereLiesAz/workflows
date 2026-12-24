@@ -4,7 +4,7 @@
     "id": 1467921409,
     "full_name": "HereLiesAz/stencil-artist"
   },
-  "updated_at": "2026-12-24T14:05:11.446Z",
+  "updated_at": "2026-12-24T14:05:17.157Z",
   "workflows": {
     ".github/workflows/ci.yml": {
       "name": "CI",
@@ -104,15 +104,22 @@
             },
             "artist-workflow": {
               "run_attempt": 1,
-              "status": "queued",
-              "conclusion": null,
+              "status": "completed",
+              "conclusion": "failure",
               "html_url": "https://github.com/HereLiesAz/stencil-artist/actions/runs/51597988510/job/159484349464",
-              "started_at": "2026-12-24T13:57:02Z",
-              "completed_at": null,
-              "steps_completed": 0,
-              "steps_total": 0,
+              "started_at": "2026-12-24T13:57:04Z",
+              "completed_at": "2026-12-24T14:05:16Z",
+              "steps_completed": 16,
+              "steps_total": 16,
               "current_step": null,
-              "failed_steps": []
+              "failed_steps": [
+                {
+                  "name": "Transparent-image baseline",
+                  "conclusion": "failure",
+                  "number": 9,
+                  "completed_at": "2026-12-24T14:03:47Z"
+                }
+              ]
             },
             "Desktop build and package": {
               "run_attempt": 1,
@@ -175,7 +182,7 @@
           "conclusion": null,
           "html_url": "https://github.com/HereLiesAz/stencil-artist/actions/runs/51597988510",
           "started_at": "2026-12-24T13:47:51Z",
-          "updated_at": "2026-12-24T14:05:11.446Z"
+          "updated_at": "2026-12-24T14:05:17.157Z"
         },
         {
           "run_id": 51597033129,

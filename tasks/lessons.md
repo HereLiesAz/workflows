@@ -15,4 +15,10 @@ Rules written after corrections. Read before changing controller workflows or re
 ## 2026-12-24 — Distinguish target event data from executor run metadata
 
 - `run.head_sha` in the overflow repository is the executor workflow repository's commit, not the target repository commit. Read `TARGET_SHA`, `TARGET_REF_NAME`, and `TARGET_EVENT_NAME` from the run logs.
-- A PR branch update can emit both `push` and `pull_request` events with the same target SHA. Deduplicate before dispatch so one event does not start a run that concurrency immediately cancels.
+- A target workflow may legitimately subscribe to both `push` and `pull_request`, producing two target events for the same SHA. Inspect `TARGET_EVENT_NAME`; do not globally deduplicate without checking that workflow's event semantics.
+
+## 2026-12-24 — Do not close/reopen PRs to force validation
+
+- Every PR commit can trigger a `synchronize` validation. Closing and reopening the PR triggers another `reopened` validation even when the head SHA is unchanged.
+- PR #396 had four close/reopen cycles; duplicate `validate-controller` runs were cancelled before their steps by the existing concurrency rule. Do not change the workflow to hide this; batch edits and use the failed-job rerun action when a check needs repeating.
+- Repository sync already batches central writes into one atomic commit and skips no-op writes. Keep its regression test; do not add another write layer.

@@ -418,6 +418,7 @@ fi''',
             "env": {
                 "GH_TOKEN": "${{ secrets.GH_TOKEN }}",
                 "STATUS_CONTEXT": "${{ inputs.source_workflow_path }}",
+                "TARGET_RUN_ID": "${{ inputs.target_run_id }}",
                 "FAILED": "${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}",
                 "DETAILS_URL": "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}",
             },

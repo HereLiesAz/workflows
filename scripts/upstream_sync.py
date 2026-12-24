@@ -104,6 +104,17 @@ def _restore_downstream_paths(repo: Path, base_sha: str, paths: list[str]) -> No
             git(repo, "add", "-A", "--", relative)
 
 
+def _restore_upstream_paths(repo: Path, upstream_sha: str, paths: list[str]) -> None:
+    """Restore complete upstream-owned paths, including paths without a text conflict."""
+    for relative in paths:
+        git(repo, "rm", "-r", "-f", "--cached", "--ignore-unmatch", "--", relative, check=False)
+        _remove_worktree_path(repo, relative)
+        original = git(repo, "ls-tree", "-r", "--name-only", upstream_sha, "--", relative).stdout.splitlines()
+        if original:
+            git(repo, "checkout", upstream_sha, "--", relative)
+            git(repo, "add", "-A", "--", relative)
+
+
 def _show(repo: Path, revision: str, path: str) -> str | None:
     result = git(repo, "show", f"{revision}:{path}", check=False)
     return result.stdout if result.returncode == 0 else None
@@ -257,6 +268,7 @@ def synchronize(
 
     try:
         _restore_downstream_paths(repo, expected_target_sha, policy["downstream"])
+        _restore_upstream_paths(repo, upstream_sha, policy["upstream"])
     except SyncError:
         git(repo, "merge", "--abort", check=False)
         raise

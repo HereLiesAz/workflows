@@ -30,7 +30,7 @@ gateway, sync-*, validate-controller, ci-validation (OIDC check at index.js:864)
 - [x] Audit duplicate `validate-controller` runs. PR #396's timeline shows four close/reopen cycles; each `reopened` event triggered validation alongside `synchronize` events for branch commits. `concurrency.cancel-in-progress: true` cancelled the redundant run before any steps (run 51571465014 had no steps). No workflow code change is required.
 - [x] Verify repository-sync batching and no-op behavior. `IdempotentGitHub.flush_central_batch` publishes central registry changes in one atomic commit; `sync-all-repositories.yml` folds shard branches into one commit and skips an empty tree; `scripts/test_repository_sync_batch.py` covers both. No additional batching change is required.
 - [x] Distinguish target CI events from controller validation. A target workflow that subscribes to both `push` and `pull_request` may receive both for one SHA; the PR event can cancel the push run through target-workflow concurrency. Do not globally deduplicate without workflow-specific trigger semantics.
-- [ ] Operational rule: batch PR edits into one tree/commit and never close/reopen a PR to force validation. Use `rerun_failed_jobs` for failed checks.
+
 - [x] Audit target-repository webhook registrations and subscribed event types: the scheduled sync run `51599525352` configured 15/16 manifests. Stencil Artist is registered with hook `715483504` for `push`, `workflow_job`, and `workflow_run`. The remaining `HereLiesAz/onwordly` repository is archived and intentionally skipped. Audit the separate overflow executor route and verify its next Android Play dispatch.
 
 # Automatic upstream synchronization

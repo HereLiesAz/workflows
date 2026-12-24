@@ -1006,8 +1006,12 @@ with _stmp.TemporaryDirectory() as _sdir:
         'echo "{}"\n',
         encoding='utf-8',
     )
+    # The generated status step builds its JSON payload with jq before invoking gh.
+    # Stub jq so this test isolates the gh retry behavior instead of depending on
+    # the host runner having jq installed.
+    (_sbin / 'jq').write_text('#!/bin/bash\necho \'{}\'\n', encoding='utf-8')
     (_sbin / 'sleep').write_text('#!/bin/bash\necho "$1" >> "$SLEEPS"\n', encoding='utf-8')
-    for _tool in ('gh', 'sleep'):
+    for _tool in ('gh', 'jq', 'sleep'):
         (_sbin / _tool).chmod(0o755)
 
     def _status_run(fail_times: int) -> tuple[int, int, list[str]]:

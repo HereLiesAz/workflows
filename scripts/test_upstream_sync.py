@@ -150,6 +150,8 @@ def test_stale_event_refreshes_to_current_fast_forward_head(root: Path) -> None:
     write(upstream, "src/new-upstream.txt", "upstream change after queued event\n")
     upstream_sha = commit(upstream, "new upstream commit")
     run(upstream, "push", "origin", "16-dev")
+    # The workflow checkout is pinned to the older event SHA while origin has advanced.
+    run(target, "reset", "--hard", stale_sha)
 
     result = synchronize(
         target, upstream_url=str(upstream_bare), upstream_branch="16-dev",

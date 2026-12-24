@@ -139,7 +139,18 @@ def test_preserved_paths_are_literal() -> None:
 
 def test_reviewed_binding() -> None:
     root = Path(__file__).resolve().parents[1]
+    catalog = (root / "scripts" / "semantic_catalog.py").read_text(encoding="utf-8")
+
     source = root / "docs" / "reviewed-sources" / "lunchheir-upstream-sync.yml"
+    digest = hashlib.sha256(source.read_bytes()).hexdigest()
+    expected = "9c18b4ee550bfa782109be54e56ce328da4aed3d6b1e0e2c5531d30d0299f2c2"
+    assert digest == expected, f"reviewed target source hash changed: {digest}"
+    assert expected in catalog, "reviewed upstream source hash is missing from semantic catalog"
+    assert '"upstream_repository": "LawnchairLauncher/lawnchair"' in catalog
+    assert '"upstream_branch": "16-dev"' in catalog
+    assert '"target_branch": "16-dev"' in catalog
+    assert '"app_name": "Lunch Heir", "prerelease": True' in catalog
+
     release_source = root / "docs" / "reviewed-sources" / "lunchheir-android-github-release.yml"
     release_digest = hashlib.sha256(release_source.read_bytes()).hexdigest()
     release_expected = "4e221871e3f6cbfb9946b3410bb350af49f3d43c603774cac0045f571b63f9c6"
@@ -150,19 +161,10 @@ def test_reviewed_binding() -> None:
     assert '- "**"' in release_text
     assert '"!.github/workflows/**"' in release_text
     assert '"!version.properties"' in release_text
-    digest = hashlib.sha256(source.read_bytes()).hexdigest()
-    expected = "9c18b4ee550bfa782109be54e56ce328da4aed3d6b1e0e2c5531d30d0299f2c2"
-    assert digest == expected, f"reviewed target source hash changed: {digest}"
-    catalog = (root / "scripts" / "semantic_catalog.py").read_text(encoding="utf-8")
-    assert expected in catalog, "reviewed source hash is missing from semantic catalog"
-    assert '"upstream_repository": "LawnchairLauncher/lawnchair"' in catalog
-    assert '"upstream_branch": "16-dev"' in catalog
-    assert '"target_branch": "16-dev"' in catalog
-    assert '"app_name": "Lunch Heir", "prerelease": True' in catalog
+
     workflow = (root / ".github" / "workflows" / "upstream-sync.yml").read_text(encoding="utf-8")
     assert "# workflow-policy: generalized-v1" in workflow
     assert "target_repository:" in workflow
-
 
 def main() -> int:
     with tempfile.TemporaryDirectory() as directory:

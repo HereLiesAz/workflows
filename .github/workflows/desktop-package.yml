@@ -152,7 +152,7 @@ jobs:
       - name: Allocate shared MCPserved version
         id: mcpserved-version
         if: ${{ fromJSON(inputs.purpose_profile_json).version_mode == 'mcpserved' && inputs.target_ref_type == 'branch' && (inputs.target_event_name != 'pull_request' || fromJSON(inputs.target_event_json).pull_request.head.repo.fork != true) }}
-        uses: HereLiesAz/workflows/.github/actions/version-contract@f12fd96c62a0992db774a3c6e94c3999ac616469
+        uses: HereLiesAz/workflows/.github/actions/version-contract@f01c0902febcb1cd136117992d986021c1f87006
         with:
           target_repository: ${{ inputs.target_repository }}
           target_sha: ${{ inputs.target_sha }}

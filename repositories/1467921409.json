@@ -4,7 +4,7 @@
     "id": 1467921409,
     "full_name": "HereLiesAz/stencil-artist"
   },
-  "updated_at": "2026-12-24T10:39:22.238Z",
+  "updated_at": "2026-12-24T10:39:30.922Z",
   "workflows": {
     ".github/workflows/ci.yml": {
       "name": "CI",
@@ -14,15 +14,22 @@
           "jobs": {
             "Desktop build and package": {
               "run_attempt": 1,
-              "status": "in_progress",
-              "conclusion": null,
+              "status": "completed",
+              "conclusion": "failure",
               "html_url": "https://github.com/HereLiesAz/stencil-artist/actions/runs/51567318250/job/159377087705",
               "started_at": "2026-12-24T10:38:20Z",
-              "completed_at": null,
-              "steps_completed": 0,
-              "steps_total": 1,
-              "current_step": "Set up job",
-              "failed_steps": []
+              "completed_at": "2026-12-24T10:39:29Z",
+              "steps_completed": 13,
+              "steps_total": 13,
+              "current_step": null,
+              "failed_steps": [
+                {
+                  "name": "Compile and test (common code on the desktop JVM)",
+                  "conclusion": "failure",
+                  "number": 6,
+                  "completed_at": "2026-12-24T10:39:21Z"
+                }
+              ]
             },
             "Core tests (JVM and Wasm)": {
               "run_attempt": 1,
@@ -127,7 +134,7 @@
           "conclusion": null,
           "html_url": "https://github.com/HereLiesAz/stencil-artist/actions/runs/51567318250",
           "started_at": "2026-12-24T10:38:14Z",
-          "updated_at": "2026-12-24T10:39:22.238Z"
+          "updated_at": "2026-12-24T10:39:30.922Z"
         },
         {
           "run_id": 51567027518,

@@ -57,4 +57,5 @@ assert _event_trigger(workflow_run, "workflow_run", {
     **requested, "workflow_run": {"head_branch": "release/1"}
 }, []) is None, "a missing upstream name must fail closed"
 assert _event_trigger({"on": {"workflow_run": {"types": ["requested"]}}}, "workflow_run", requested, []) is None, "missing workflow names must fail closed"
-\nprint("dispatch glob regression test passed")
+
+print("dispatch glob regression test passed")

@@ -111,9 +111,12 @@ def _show(repo: Path, revision: str, path: str) -> str | None:
 
 def _resolve_append_only(repo: Path, path: str, base_sha: str, upstream_sha: str) -> bool:
     """Combine independent append-only additions; reject edits, duplicates and binaries."""
-    base = _show(repo, base_sha, path)
-    ours = _show(repo, "HEAD", path)
-    theirs = _show(repo, upstream_sha, path)
+    try:
+        base = _show(repo, base_sha, path)
+        ours = _show(repo, "HEAD", path)
+        theirs = _show(repo, upstream_sha, path)
+    except UnicodeDecodeError:
+        return False
     if base is None or ours is None or theirs is None:
         return False
     if not ours.startswith(base) or not theirs.startswith(base):
@@ -138,7 +141,7 @@ def _resolve_append_only(repo: Path, path: str, base_sha: str, upstream_sha: str
             theirs_add += "\n"
         combined = base + separator + ours_add + theirs_add
     target = repo / path
-    if target.is_symlink():
+    if target.is_symlink() or not target.parent.resolve().is_relative_to(repo):
         return False
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(combined, encoding="utf-8")
@@ -232,9 +235,13 @@ def synchronize(
             git(repo, "merge", "--abort", check=False)
             detail = merge.stderr.strip() or merge.stdout.strip()
             raise SyncError(f"Upstream merge failed without a conflict list: {detail}")
-        unresolved = _resolve_conflicts(
-            repo, conflicts, base_sha=merge_base, upstream_sha=upstream_sha, policy=policy,
-        )
+        try:
+            unresolved = _resolve_conflicts(
+                repo, conflicts, base_sha=merge_base, upstream_sha=upstream_sha, policy=policy,
+            )
+        except SyncError:
+            git(repo, "merge", "--abort", check=False)
+            raise
         if unresolved:
             git(repo, "merge", "--abort", check=False)
             raise SyncError(
@@ -253,7 +260,11 @@ def synchronize(
         git(repo, "merge", "--abort", check=False)
         raise SyncError("Unresolved index conflicts after policy resolution:\n" + "\n".join(remaining))
 
-    git(repo, "commit", "--no-edit")
+    try:
+        git(repo, "commit", "--no-edit")
+    except SyncError:
+        git(repo, "merge", "--abort", check=False)
+        raise
     parents = git(repo, "rev-list", "--parents", "-n", "1", "HEAD").stdout.split()
     if len(parents) != 3 or parents[1] != expected_target_sha or parents[2] != upstream_sha:
         git(repo, "reset", "--hard", expected_target_sha, check=False)
@@ -261,7 +272,7 @@ def synchronize(
     if git(repo, "diff", "--quiet", expected_target_sha, "HEAD", "--", *policy["downstream"], check=False).returncode:
         git(repo, "reset", "--hard", expected_target_sha, check=False)
         raise SyncError("Downstream-owned paths changed in the resulting merge; refusing to push")
-    if git(repo, "diff", "--quiet", upstream_sha, "HEAD", "--", *policy["upstream"], check=False).returncode:
+    if policy["upstream"] and git(repo, "diff", "--quiet", upstream_sha, "HEAD", "--", *policy["upstream"], check=False).returncode:
         git(repo, "reset", "--hard", expected_target_sha, check=False)
         raise SyncError("Upstream-owned paths differ from upstream after conflict resolution; refusing to push")
 

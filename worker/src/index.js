@@ -713,8 +713,8 @@ async function routeWebhook(env, eventName, event, delivery, ctx, replayKey,seco
   }
 
   // Forward only events some active registered workflow of this repository is triggered by
-  // (plus push, which can request a re-sync). Everything else, e.g. workflow_run, would start a
-  // gateway run that can never dispatch anything. See scripts/generate_event_consumers.py.
+  // (plus push, which can request a re-sync). workflow_run is forwarded only when its source
+  // workflow name is explicitly registered; see scripts/generate_event_consumers.py.
   const dropReason = webhookDropReason(repository.id, eventName) ||
     (eventName === "push" ? pushDropReason(event) : null) ||
     (eventName === "push" ? quietBranchDropReason(repository.id, event) : null) ||

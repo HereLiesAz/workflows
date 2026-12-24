@@ -138,6 +138,7 @@ def test_semantic_conflict_aborts_without_push_and_can_retry(root: Path) -> None
     )
     assert result["status"] == "merged"
     assert (target / "src/semantic.kt").read_text() == 'fun behavior() = "upstream"\n'
+    assert (target / "upstream-owned.txt").read_text() == "base upstream value\n"
     assert run(target, "rev-list", "--parents", "-n", "1", "HEAD").split()[2:] == [target_sha, upstream_sha]
 
 

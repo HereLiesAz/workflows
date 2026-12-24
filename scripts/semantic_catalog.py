@@ -1344,6 +1344,7 @@ PURPOSE_PROFILES: Final[dict[str, dict[str, object]]] = {
             "lawnchair/src/app/lawnchair/folder/SmartFolderFiller.kt",
             "lawnchair/src/app/lawnchair/folder/SmartRule.kt",
             "lawnchair/src/app/lawnchair/folder/SmartRuleDialog.kt",
+            "lawnchair/src/app/lawnchair/ui/preferences/about/UpdateVersions.kt",
             "src/com/android/launcher3/model/data/GroupInfo.kt",
             "res/drawable/ic_smart_rule.xml",
             "tests/multivalentTests/src/app/lawnchair/backup/SharedPrefsXmlTest.kt",
@@ -1351,6 +1352,7 @@ PURPOSE_PROFILES: Final[dict[str, dict[str, object]]] = {
             "tests/multivalentTests/src/app/lawnchair/folder/GroupPlacementTest.kt",
             "tests/multivalentTests/src/app/lawnchair/folder/SmartFolderFillerTest.kt",
             "tests/multivalentTests/src/app/lawnchair/folder/SmartRuleTest.kt",
+            "tests/multivalentTests/src/app/lawnchair/ui/preferences/about/UpdateVersionsTest.kt",
         ],
     },
 }

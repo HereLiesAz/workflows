@@ -70,11 +70,25 @@ def trigger_names(source_text: str) -> list[str]:
     return []
 
 
-def webhook_events_for_triggers(triggers: list[str]) -> set[str]:
+def webhook_events_for_triggers(triggers: list[str], source_text: str = "") -> set[str]:
     events: set[str] = set()
+    doc = (YAML(typ="safe").load(source_text) or {}) if source_text else {}
+    on = doc.get("on") if isinstance(doc, dict) else None
+    if isinstance(on, str):
+        on = {on: None}
+    elif isinstance(on, list):
+        on = {str(item): None for item in on}
+    if not isinstance(on, dict):
+        on = {}
     for trigger in triggers:
         if trigger in NON_WEBHOOK_TRIGGERS:
             continue
+        if trigger == "workflow_run":
+            spec = on.get(trigger)
+            names = spec.get("workflows") if isinstance(spec, dict) else None
+            # Never subscribe to every workflow run in a repository.
+            if not isinstance(names, list) or not names or not all(isinstance(name, str) and name for name in names):
+                continue
         events.add(TRIGGER_TO_WEBHOOK.get(trigger, trigger))
     return events
 
@@ -88,7 +102,8 @@ def repository_events(manifest: dict, read_source: Callable[[str], str]) -> list
         registry_source = str(entry.get("registry_source") or "")
         if not registry_source:
             raise RuntimeError(f"Active workflow {source_path} has no registry_source")
-        events |= webhook_events_for_triggers(trigger_names(read_source(registry_source)))
+        source_text = read_source(registry_source)
+        events |= webhook_events_for_triggers(trigger_names(source_text), source_text)
     return sorted(events)
 
 
@@ -143,14 +158,22 @@ def repository_routing_rules(manifest: dict, read_source: Callable[[str], str]) 
                 spec = {}
             rule = {}
             if isinstance(spec, dict):
-                for key in ("types", "branches", "branches-ignore", "tags", "tags-ignore", "paths", "paths-ignore"):
+                keys = ("types", "branches", "branches-ignore", "tags", "tags-ignore", "paths", "paths-ignore", "workflows")
+                if name == "workflow_run":
+                    keys = ("workflows", "types", "branches", "branches-ignore")
+                    names = spec.get("workflows")
+                    if not isinstance(names, list) or not names or not all(isinstance(item, str) and item for item in names):
+                        continue
+                for key in keys:
                     value = spec.get(key)
                     if isinstance(value, str):
                         rule[key] = [value]
                     elif isinstance(value, list):
                         rule[key] = [str(item) for item in value]
-                if name in ("pull_request", "pull_request_target") and not rule.get("types"):
-                    rule["types"] = ["opened", "synchronize", "reopened"]
+            elif name == "workflow_run":
+                continue
+            if name in ("pull_request", "pull_request_target") and not rule.get("types"):
+                rule["types"] = ["opened", "synchronize", "reopened"]
             rules.setdefault(event, []).append(rule)
     return rules
 
@@ -186,7 +209,7 @@ def repository_dispatch_contract(manifest: dict, read_source: Callable[[str], st
         # and cron metadata from the deployment artifact.
         if isinstance(trigger, dict):
             trigger = {str(key): ({filter_key: spec[filter_key] for filter_key in
-                       ("types", "branches", "branches-ignore", "tags", "tags-ignore", "paths", "paths-ignore")
+                       ("types", "branches", "branches-ignore", "tags", "tags-ignore", "paths", "paths-ignore", "workflows")
                        if filter_key in spec} if isinstance(spec, dict) else (None if spec is None else False))
                        for key, spec in trigger.items()}
         result.append({

@@ -147,7 +147,8 @@ assert "run-name: ${{ inputs.target_repository_name }} · ${{ inputs.target_work
 assert '--arg ext \\"$TARGET_RUN_ID\\"' in play_workflow
 desktop_workflow = Path('.github/workflows/mcpserved-desktop.yml').read_text(encoding='utf-8')
 assert '--arg ext \\"$TARGET_RUN_ID\\"' in desktop_workflow
-assert "Central run for target workflow run $target_run_id." in desktop_workflow
+assert "Central run for target workflow run ${TARGET_RUN_ID}." in desktop_workflow
+assert "$target_run_id" not in desktop_workflow
 
 # A job's repository-named environment can override GH_TOKEN, even when the reusable
 # version-contract job successfully checks out exactly the same commit. The build job

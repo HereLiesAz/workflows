@@ -4,11 +4,34 @@
     "id": 1504399981,
     "full_name": "HereLiesAz/lunchheir"
   },
-  "updated_at": "2026-12-24T13:04:59.291Z",
+  "updated_at": "2026-12-24T13:05:00.604Z",
   "workflows": {
     ".github/workflows/ci.yml": {
       "name": "Lunch Heir CI",
       "runs": [
+        {
+          "run_id": 51590955090,
+          "jobs": {
+            "verify": {
+              "run_attempt": 1,
+              "status": "queued",
+              "conclusion": null,
+              "html_url": "https://github.com/HereLiesAz/lunchheir/actions/runs/51590955090/job/159455911208",
+              "started_at": "2026-12-24T13:04:59Z",
+              "completed_at": null,
+              "steps_completed": 0,
+              "steps_total": 0,
+              "current_step": null,
+              "failed_steps": []
+            }
+          },
+          "reports": {},
+          "created_at": "2026-12-24T13:05:00.604Z",
+          "sha": "4235ee11f5328ac811e67dd0f3b2af613f4ab363",
+          "branch": "fix/smart-folder-capacity-format",
+          "status": "queued",
+          "updated_at": "2026-12-24T13:05:00.604Z"
+        },
         {
           "run_id": 51590860390,
           "jobs": {
@@ -738,51 +761,6 @@
           "html_url": "https://github.com/HereLiesAz/lunchheir/actions/runs/51582603142",
           "started_at": "2026-12-24T12:13:22Z",
           "updated_at": "2026-12-24T12:14:12Z"
-        },
-        {
-          "run_id": 51582574449,
-          "jobs": {
-            "verify": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "failure",
-              "html_url": "https://github.com/HereLiesAz/lunchheir/actions/runs/51582574449/job/159428017732",
-              "started_at": "2026-12-24T12:13:19Z",
-              "completed_at": "2026-12-24T12:15:50Z",
-              "steps_completed": 8,
-              "steps_total": 8,
-              "current_step": null,
-              "failed_steps": [
-                {
-                  "name": "Verify style, unit tests and the GitHub debug build",
-                  "conclusion": "failure",
-                  "number": 4,
-                  "completed_at": "2026-12-24T12:15:46Z"
-                }
-              ]
-            }
-          },
-          "reports": {
-            "verify": {
-              "status": "failure",
-              "summary": "failure",
-              "data": null,
-              "run_attempt": "1",
-              "reported_at": "2026-12-24T12:15:46.886Z"
-            }
-          },
-          "created_at": "2026-12-24T12:13:13.113Z",
-          "source_updated_at": "2026-12-24T12:15:50Z",
-          "run_number": 145,
-          "run_attempt": 1,
-          "event": "pull_request",
-          "branch": "impl/nested-folder-safety",
-          "sha": "b8abaaaab47d579995a83fa9a88d4a579e8c0f9a",
-          "status": "completed",
-          "conclusion": "failure",
-          "html_url": "https://github.com/HereLiesAz/lunchheir/actions/runs/51582574449",
-          "started_at": "2026-12-24T12:13:11Z",
-          "updated_at": "2026-12-24T12:15:50Z"
         }
       ]
     }

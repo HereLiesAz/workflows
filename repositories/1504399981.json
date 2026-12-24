@@ -4,7 +4,7 @@
     "id": 1504399981,
     "full_name": "HereLiesAz/lunchheir"
   },
-  "updated_at": "2026-12-24T13:07:16.902Z",
+  "updated_at": "2026-12-24T13:07:21.181Z",
   "workflows": {
     ".github/workflows/ci.yml": {
       "name": "Lunch Heir CI",
@@ -104,15 +104,22 @@
           "jobs": {
             "verify": {
               "run_attempt": 1,
-              "status": "in_progress",
-              "conclusion": null,
+              "status": "completed",
+              "conclusion": "failure",
               "html_url": "https://github.com/HereLiesAz/lunchheir/actions/runs/51590955090/job/159455911208",
               "started_at": "2026-12-24T13:05:05Z",
-              "completed_at": null,
-              "steps_completed": 0,
-              "steps_total": 1,
-              "current_step": "Set up job",
-              "failed_steps": []
+              "completed_at": "2026-12-24T13:07:19Z",
+              "steps_completed": 8,
+              "steps_total": 8,
+              "current_step": null,
+              "failed_steps": [
+                {
+                  "name": "Verify style, unit tests and the GitHub debug build",
+                  "conclusion": "failure",
+                  "number": 4,
+                  "completed_at": "2026-12-24T13:07:16Z"
+                }
+              ]
             }
           },
           "reports": {
@@ -128,7 +135,7 @@
           "sha": "4235ee11f5328ac811e67dd0f3b2af613f4ab363",
           "branch": "fix/smart-folder-capacity-format",
           "status": "in_progress",
-          "updated_at": "2026-12-24T13:07:16.902Z",
+          "updated_at": "2026-12-24T13:07:21.181Z",
           "source_updated_at": "2026-12-24T13:05:05Z",
           "run_number": 165,
           "run_attempt": 1,

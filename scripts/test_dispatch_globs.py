@@ -33,4 +33,28 @@ assert _event_trigger(doc, "push", {"ref": "refs/tags/v1.0"}, []) == "push", "a 
 doc = {"on": {"push": {"branches": ["main"], "paths": ["src/**"]}}}
 assert _event_trigger(doc, "push", {"ref": "refs/heads/main"}, ["README.md"]) is None
 assert _event_trigger(doc, "push", {"ref": "refs/heads/main"}, ["src/a/b.kt"]) == "push"
-print("dispatch glob regression test passed")
+
+workflow_run = {"on": {"workflow_run": {
+    "workflows": ["Build*", "!Build nightly"],
+    "types": ["requested"],
+    "branches": ["release/**"],
+}}}
+requested = {"action": "requested", "workflow_run": {"name": "Build app", "head_branch": "release/1"}}
+assert _event_trigger(workflow_run, "workflow_run", requested, []) == "workflow_run"
+assert _event_trigger(workflow_run, "workflow_run", {
+    **requested, "workflow_run": {"name": "Deploy", "head_branch": "release/1"}
+}, []) is None, "a different upstream workflow must never match"
+assert _event_trigger(workflow_run, "workflow_run", {
+    **requested, "workflow_run": {"name": "Build nightly", "head_branch": "release/1"}
+}, []) is None, "ordered workflow-name exclusions must be honored"
+assert _event_trigger(workflow_run, "workflow_run", {
+    **requested, "action": "completed"
+}, []) is None, "requested must not be widened to completed"
+assert _event_trigger(workflow_run, "workflow_run", {
+    **requested, "workflow_run": {"name": "Build app", "head_branch": "main"}
+}, []) is None, "upstream branch filters must be honored"
+assert _event_trigger(workflow_run, "workflow_run", {
+    **requested, "workflow_run": {"head_branch": "release/1"}
+}, []) is None, "a missing upstream name must fail closed"
+assert _event_trigger({"on": {"workflow_run": {"types": ["requested"]}}}, "workflow_run", requested, []) is None, "missing workflow names must fail closed"
+\nprint("dispatch glob regression test passed")

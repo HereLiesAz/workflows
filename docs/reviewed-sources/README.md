@@ -11,6 +11,7 @@ Each file here is the exact text of a workflow a target repository installs so t
 | `rifling-android-github-release.yml` | `HereLiesAz/rifling` | `android-github-release.yml` |
 | `aive-android-github-release.yml` | `HereLiesAz/aive` | `android-github-release.yml` |
 | `aive-desktop-release.yml` | `HereLiesAz/aive` | `multi-platform-app-release.yml` |
+| `lunchheir-upstream-sync.yml` | `HereLiesAz/lunchheir` | `upstream-sync.yml` |
 
 Changing a file here changes its hash: update the catalog in the same pull request.
 
@@ -36,3 +37,12 @@ Two reviewed triggers (`aive-android-github-release.yml`, `aive-desktop-release.
 - **Android.** `android-github-release.yml` builds `:androidApp:assembleGithubRelease` with `-Papp.versionCode` (one more than the larger of `version.properties` and what Google Play has accepted for `com.hereliesaz.aive`) and `-Papp.versionName`. Signing uses aive's own `.github/actions/android-keystore`, checked out at the SHA (`project_keystore_action`), fed by the `aive` environment's `KEYSTORE_PRIVATE`/`KEYSTORE_RSA`, `KEYSTORE_PUBLIC`, `KEYSTORE_CHAIN`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD` and the pinned fingerprints `KEYSTORE_SHA256`/`KEYSTORE_SHA1`/`KEYSTORE_OWNER`, all catalog names. The action fails closed when neither fingerprint is present, and it fails when the rebuilt certificate differs from the pin, so a release is never signed with the wrong key. The installed app finds its update by the asset name `TheAive-<version>-android.apk`, which `asset_name_mode: template` produces.
 - **Desktop.** `multi-platform-app-release.yml` builds `packageDeb`, `packageMsi` and `packageDmg` from `:desktopApp` on one runner of each system, tests on Windows and macOS first, and publishes `TheAive-<version>.deb|msi|dmg` only when all three build (`allow_partial: false`). The desktop update check reads those names.
 - **Google Play and Pages are not here.** Play stays in `android-play-release.yml`. The GitHub Pages deploy is caller-local by design (see [Pinned assets and GitHub Pages](../PINNED_ASSETS_PAGES.md)) and is not part of either profile.
+
+
+## Lunch Heir upstream synchronization
+
+The reviewed trigger schedules a daily sync at 05:23 UTC and also supports manual dispatch. Its purpose profile merges LawnchairLauncher/lawnchair:16-dev into HereLiesAz/lunchheir:16-dev using a real two-parent merge commit.
+
+The synchronizer preserves .github/workflows/, .github/workflow-request.yml, version.properties and .version-state.json. It never imports upstream workflow automation or overwrites Lunch Heir's version contract. Conflicts inside preserved paths resolve in favor of Lunch Heir; conflicts in application/source paths abort the merge and push nothing. The central commit status and Check Run report success or failure, so target Issues do not need to be enabled.
+
+A successful source merge pushes normally to 16-dev. The target's existing Android GitHub Release workflow remains the sole APK publisher and builds its configured assembleLawnWithQuickstepGithubRelease variant when app-source paths change. This sync does not create a competing release pipeline.

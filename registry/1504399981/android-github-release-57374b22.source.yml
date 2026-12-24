@@ -7,14 +7,14 @@ on:
   push:
     branches: [16-dev]
     paths:
-      - "src/**"
-      - "lawnchair/**"
-      - "quickstep/**"
-      - "res/**"
-      - "gradle/**"
-      - "build.gradle"
-      - "settings.gradle"
-      - "gradle.properties"
+      - "**"
+      - "!*.md"
+      - "!**/*.md"
+      - "!docs/**"
+      - "!.github/workflows/**"
+      - "!.github/workflow-request.yml"
+      - "!version.properties"
+      - "!.version-state.json"
   workflow_dispatch:
 jobs:
   hand-off:

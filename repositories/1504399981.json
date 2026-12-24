@@ -4,7 +4,7 @@
     "id": 1504399981,
     "full_name": "HereLiesAz/lunchheir"
   },
-  "updated_at": "2026-12-24T14:27:24.187Z",
+  "updated_at": "2026-12-24T14:27:25.850Z",
   "workflows": {
     ".github/workflows/ci.yml": {
       "name": "Lunch Heir CI",
@@ -44,15 +44,22 @@
           "jobs": {
             "verify": {
               "run_attempt": 1,
-              "status": "in_progress",
-              "conclusion": null,
+              "status": "completed",
+              "conclusion": "failure",
               "html_url": "https://github.com/HereLiesAz/lunchheir/actions/runs/51604504417/job/159501160660",
               "started_at": "2026-12-24T14:26:59Z",
-              "completed_at": null,
-              "steps_completed": 0,
-              "steps_total": 1,
-              "current_step": "Set up job",
-              "failed_steps": []
+              "completed_at": "2026-12-24T14:27:22Z",
+              "steps_completed": 8,
+              "steps_total": 8,
+              "current_step": null,
+              "failed_steps": [
+                {
+                  "name": "Verify style, unit tests and the GitHub debug build",
+                  "conclusion": "failure",
+                  "number": 4,
+                  "completed_at": "2026-12-24T14:27:19Z"
+                }
+              ]
             }
           },
           "reports": {
@@ -68,7 +75,7 @@
           "sha": "3e4aab36269aa656f6506b6886f2402578d4afa4",
           "branch": "feature/native-collection-unification",
           "status": "queued",
-          "updated_at": "2026-12-24T14:27:20.263Z",
+          "updated_at": "2026-12-24T14:27:25.850Z",
           "source_updated_at": "2026-12-24T14:26:49Z",
           "run_number": 191,
           "run_attempt": 1,

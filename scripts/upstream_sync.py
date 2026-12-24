@@ -207,10 +207,15 @@ def synchronize(
     git(repo, "fetch", "--no-tags", "origin", f"+refs/heads/{target_branch}:refs/remotes/origin/{target_branch}")
     remote_target = git(repo, "rev-parse", f"refs/remotes/origin/{target_branch}").stdout.strip()
     if remote_target != expected_target_sha:
-        raise SyncError(
-            f"Target branch moved while this sync was queued: expected {expected_target_sha}, "
-            f"current {remote_target}; retry using the current target SHA"
-        )
+        if git(repo, "merge-base", "--is-ancestor", expected_target_sha, remote_target, check=False).returncode:
+            raise SyncError(
+                f"Target branch history changed since dispatch: expected {expected_target_sha}, "
+                f"current {remote_target}; refusing a non-fast-forward target refresh"
+            )
+        # A queued event may be behind another normal target commit. Refresh only
+        # when the event SHA is still an ancestor; never discard or rewrite target work.
+        git(repo, "reset", "--hard", remote_target)
+        expected_target_sha = remote_target
 
     git(repo, "remote", "remove", "upstream", check=False)
     git(repo, "remote", "add", "upstream", upstream_url)

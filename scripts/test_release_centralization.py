@@ -992,6 +992,7 @@ with _mtemp.TemporaryDirectory() as _mdir:
 import os as _sos, subprocess as _ssub, tempfile as _stmp
 _finish_step = doc['jobs']['central_check_finish']['steps'][0]
 assert _finish_step['name'] == 'Complete target status', _finish_step
+assert _finish_step['env']['TARGET_RUN_ID'] == "${{ inputs.target_run_id }}"
 with _stmp.TemporaryDirectory() as _sdir:
     _sbin = Path(_sdir) / 'bin'
     _sbin.mkdir()
@@ -1014,7 +1015,7 @@ with _stmp.TemporaryDirectory() as _sdir:
             _f.unlink(missing_ok=True)
         _env = dict(_sos.environ, PATH=f"{_sbin}:{_sos.environ['PATH']}", COUNT=str(_scount), SLEEPS=str(_ssleeps),
                     FAIL_TIMES=str(fail_times), FAILED='false', STATUS_CONTEXT='ctx', DETAILS_URL='https://example.invalid/run',
-                    TARGET_REPOSITORY='HereLiesAz/fixture', TARGET_CHECK_SHA='0' * 40)
+                    TARGET_REPOSITORY='HereLiesAz/fixture', TARGET_CHECK_SHA='0' * 40, TARGET_RUN_ID='12345')
         _proc = _ssub.run(['bash', '-c', _finish_step['run']], env=_env, capture_output=True, text=True)
         _sl = _ssleeps.read_text().split() if _ssleeps.exists() else []
         return _proc.returncode, int(_scount.read_text()), _sl

@@ -243,7 +243,11 @@ def synchronize(
                 + "\n".join(f"  - {path}" for path in unresolved)
             )
 
-    _restore_downstream_paths(repo, expected_target_sha, policy["downstream"])
+    try:
+        _restore_downstream_paths(repo, expected_target_sha, policy["downstream"])
+    except SyncError:
+        git(repo, "merge", "--abort", check=False)
+        raise
     remaining = git(repo, "diff", "--name-only", "--diff-filter=U", check=False).stdout.splitlines()
     if remaining:
         git(repo, "merge", "--abort", check=False)
@@ -252,15 +256,19 @@ def synchronize(
     git(repo, "commit", "--no-edit")
     parents = git(repo, "rev-list", "--parents", "-n", "1", "HEAD").stdout.split()
     if len(parents) != 3 or parents[1] != expected_target_sha or parents[2] != upstream_sha:
+        git(repo, "reset", "--hard", expected_target_sha, check=False)
         raise SyncError("Result is not the expected two-parent merge commit")
     if git(repo, "diff", "--quiet", expected_target_sha, "HEAD", "--", *policy["downstream"], check=False).returncode:
+        git(repo, "reset", "--hard", expected_target_sha, check=False)
         raise SyncError("Downstream-owned paths changed in the resulting merge; refusing to push")
     if git(repo, "diff", "--quiet", upstream_sha, "HEAD", "--", *policy["upstream"], check=False).returncode:
+        git(repo, "reset", "--hard", expected_target_sha, check=False)
         raise SyncError("Upstream-owned paths differ from upstream after conflict resolution; refusing to push")
 
     final_sha = git(repo, "rev-parse", "HEAD").stdout.strip()
     if push:
         if not token:
+            git(repo, "reset", "--hard", expected_target_sha, check=False)
             raise SyncError("GH_TOKEN is required for the non-force push")
         auth = base64.b64encode(f"x-access-token:{token}".encode()).decode()
         env = os.environ.copy()
@@ -269,7 +277,11 @@ def synchronize(
         env["GIT_CONFIG_VALUE_0"] = f"AUTHORIZATION: basic {auth}"
         env["GIT_TERMINAL_PROMPT"] = "0"
         # No force option: a concurrent target update rejects this push safely.
-        git(repo, "push", "origin", f"HEAD:refs/heads/{target_branch}", env=env)
+        try:
+            git(repo, "push", "origin", f"HEAD:refs/heads/{target_branch}", env=env)
+        except SyncError:
+            git(repo, "reset", "--hard", expected_target_sha, check=False)
+            raise
 
     return {
         "status": "merged", "changed": True, "target_sha": expected_target_sha,

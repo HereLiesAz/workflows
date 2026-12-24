@@ -39,7 +39,7 @@ compiled = compile_central(
     'release',
 )
 _version_action = _version_contract_job()["steps"][-1]["uses"]
-assert _version_action == "HereLiesAz/workflows/.github/actions/version-contract@f01c0902febcb1cd136117992d986021c1f87006", _version_action
+assert _version_action == "HereLiesAz/workflows/.github/actions/version-contract@c2b86200a261e0158e42dcaaf3fd504d1acb2a8e", _version_action
 
 doc = load_yaml(compiled)
 start_job = doc["jobs"]["central_check_start"]

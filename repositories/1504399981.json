@@ -4,7 +4,7 @@
     "id": 1504399981,
     "full_name": "HereLiesAz/lunchheir"
   },
-  "updated_at": "2026-12-24T17:28:31.623Z",
+  "updated_at": "2026-12-24T17:28:32.971Z",
   "workflows": {
     ".github/workflows/ci.yml": {
       "name": "Lunch Heir CI",
@@ -134,15 +134,22 @@
           "jobs": {
             "verify": {
               "run_attempt": 1,
-              "status": "in_progress",
-              "conclusion": null,
+              "status": "completed",
+              "conclusion": "failure",
               "html_url": "https://github.com/HereLiesAz/lunchheir/actions/runs/51633029245/job/159596794316",
               "started_at": "2026-12-24T17:18:59Z",
-              "completed_at": null,
-              "steps_completed": 0,
-              "steps_total": 1,
-              "current_step": "Set up job",
-              "failed_steps": []
+              "completed_at": "2026-12-24T17:28:30Z",
+              "steps_completed": 8,
+              "steps_total": 8,
+              "current_step": null,
+              "failed_steps": [
+                {
+                  "name": "Verify style, unit tests and the GitHub debug build",
+                  "conclusion": "failure",
+                  "number": 4,
+                  "completed_at": "2026-12-24T17:28:25Z"
+                }
+              ]
             }
           },
           "reports": {
@@ -158,7 +165,7 @@
           "sha": "09421cb1c83e98f19a2a042ac235cdbc8a6b6099",
           "branch": "fix/collection-uninstall-spotless",
           "status": "in_progress",
-          "updated_at": "2026-12-24T17:28:26.503Z",
+          "updated_at": "2026-12-24T17:28:32.971Z",
           "source_updated_at": "2026-12-24T17:19:00Z",
           "run_number": 354,
           "run_attempt": 1,

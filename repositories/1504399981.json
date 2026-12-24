@@ -4,11 +4,34 @@
     "id": 1504399981,
     "full_name": "HereLiesAz/lunchheir"
   },
-  "updated_at": "2026-12-24T10:58:52.835Z",
+  "updated_at": "2026-12-24T10:59:48.903Z",
   "workflows": {
     ".github/workflows/ci.yml": {
       "name": "Lunch Heir CI",
       "runs": [
+        {
+          "run_id": 51570763969,
+          "jobs": {
+            "verify": {
+              "run_attempt": 1,
+              "status": "queued",
+              "conclusion": null,
+              "html_url": "https://github.com/HereLiesAz/lunchheir/actions/runs/51570763969/job/159388676017",
+              "started_at": "2026-12-24T10:59:48Z",
+              "completed_at": null,
+              "steps_completed": 0,
+              "steps_total": 0,
+              "current_step": null,
+              "failed_steps": []
+            }
+          },
+          "reports": {},
+          "created_at": "2026-12-24T10:59:48.903Z",
+          "sha": "b9d6b808d607f0249e7c9f8cc1f3d077b09a7503",
+          "branch": "docs/unified-collection-model-spec",
+          "status": "queued",
+          "updated_at": "2026-12-24T10:59:48.903Z"
+        },
         {
           "run_id": 51570578647,
           "jobs": {
@@ -699,51 +722,6 @@
           "html_url": "https://github.com/HereLiesAz/lunchheir/actions/runs/51564527090",
           "started_at": "2026-12-24T10:21:14Z",
           "updated_at": "2026-12-24T10:32:11Z"
-        },
-        {
-          "run_id": 51563671589,
-          "jobs": {
-            "verify": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "failure",
-              "html_url": "https://github.com/HereLiesAz/lunchheir/actions/runs/51563671589/job/159364813622",
-              "started_at": "2026-12-24T10:16:25Z",
-              "completed_at": "2026-12-24T10:18:26Z",
-              "steps_completed": 8,
-              "steps_total": 8,
-              "current_step": null,
-              "failed_steps": [
-                {
-                  "name": "Verify style, unit tests and the GitHub debug build",
-                  "conclusion": "failure",
-                  "number": 4,
-                  "completed_at": "2026-12-24T10:18:21Z"
-                }
-              ]
-            }
-          },
-          "reports": {
-            "verify": {
-              "status": "failure",
-              "summary": "failure",
-              "data": null,
-              "run_attempt": "1",
-              "reported_at": "2026-12-24T10:18:22.244Z"
-            }
-          },
-          "created_at": "2026-12-24T10:16:03.817Z",
-          "source_updated_at": "2026-12-24T10:18:27Z",
-          "run_number": 81,
-          "run_attempt": 1,
-          "event": "pull_request",
-          "branch": "fix/atomic-group-promotion",
-          "sha": "1fb4762f6813c1e5f208d9767b2fe8450c416a6c",
-          "status": "completed",
-          "conclusion": "failure",
-          "html_url": "https://github.com/HereLiesAz/lunchheir/actions/runs/51563671589",
-          "started_at": "2026-12-24T10:16:02Z",
-          "updated_at": "2026-12-24T10:18:27Z"
         }
       ]
     }

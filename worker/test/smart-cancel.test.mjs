@@ -197,21 +197,23 @@ test("bound central identities distinguish two source workflows sharing a deploy
   assert.equal(await boundCentralIdentity(central, workflow, registered, async () => null), null);
 });
 
-test("central push and pull_request runs on one branch share an identity, whatever the action or base", async () => {
+test("central action identity ignores ref, event, action metadata and base", async () => {
   const { boundCentralIdentity } = await import("../src/smart-cancel.js");
   const workflow = { id: 100, workflow_id: 14, path: ".github/workflows/cloudflare-worker-deploy.yml" };
   const binding = { central_run_id: "100", repository_id: "42", repository: "HereLiesAz/demo",
     central_workflow: workflow.path, workflow_path: ".github/workflows/ci.yml",
     target_event_name: "push", cancellation_ref: "refs/heads/feature", target_action: "", target_base_ref: "" };
-  const id = async b => boundCentralIdentity(central, workflow, registered, async () => b);
+  const id = async (b, r=workflow) => boundCentralIdentity(central, r, registered, async () => b);
   const key = await id(binding);
   for (const variant of [
     { target_event_name: "pull_request", target_action: "opened", target_base_ref: "main" },
     { target_event_name: "pull_request", target_action: "synchronize", target_base_ref: "main" },
     { target_event_name: "pull_request_target", target_action: "reopened", target_base_ref: "develop" },
   ]) assert.equal(await id({ ...binding, ...variant }), key);
-  assert.notEqual(await id({ ...binding, target_event_name: "pull_request", cancellation_ref: "refs/heads/other" }), key);
-  assert.equal(await id({ ...binding, target_event_name: "workflow_dispatch" }), null);
+  assert.notEqual(await id({ ...binding, central_run_id: "101", cancellation_ref: "refs/heads/other" },
+    { ...workflow, id: 101 }), key);
+  assert.equal(await id({ ...binding, central_run_id: "102", target_event_name: "workflow_dispatch" },
+    { ...workflow, id: 102 }), null);
 });
 
 test("a newer pull_request run cancels an older queued push run of the same branch, and not another branch's", async () => {
@@ -271,14 +273,14 @@ test("central action identity spans refs, commits, events and executor pools onl
   const { boundCentralIdentity } = await import("../src/smart-cancel.js");
   const path = ".github/workflows/android-play-release.yml";
   const current = {...run(300,"queued"), workflow_id:14, path:".github/workflows/ci-validation.yml", created_at:stamp(0)};
-  const binding = (repository_id, repository, cancellation_ref, target_event_name, workflow_path=path) => ({
-    central_run_id: "300", repository_id, repository, central_workflow: current.path,
+  const binding = (r, repository_id, repository, cancellation_ref, target_event_name, workflow_path=path) => ({
+    central_run_id: String(r.id), repository_id, repository, central_workflow: current.path,
     workflow_path, target_event_name, target_ref: "main", cancellation_ref
   });
-  const key = await boundCentralIdentity(central,current,registered,async()=>binding("42","HereLiesAz/demo","refs/heads/main","push"));
-  const sameRepoOtherRef = await boundCentralIdentity(central,{...current,id:301},registered,async()=>binding("42","HereLiesAz/demo","refs/heads/release","pull_request"));
-  const otherRepo = await boundCentralIdentity(central,{...current,id:302},registered,async()=>binding("43","HereLiesAz/other","refs/heads/main","push"));
-  const otherAction = await boundCentralIdentity(central,{...current,id:303},registered,async()=>binding("42","HereLiesAz/demo","refs/heads/main","push",".github/workflows/rust.yml"));
+  const key = await boundCentralIdentity(central,current,registered,async()=>binding(current,"42","HereLiesAz/demo","refs/heads/main","push"));
+  const sameRepoOtherRef = await boundCentralIdentity(central,{...current,id:301},registered,async()=>binding({...current,id:301},"42","HereLiesAz/demo","refs/heads/release","pull_request"));
+  const otherRepo = await boundCentralIdentity(central,{...current,id:302},registered,async()=>binding({...current,id:302},"43","HereLiesAz/other","refs/heads/main","push"));
+  const otherAction = await boundCentralIdentity(central,{...current,id:303},registered,async()=>binding({...current,id:303},"42","HereLiesAz/demo","refs/heads/main","push",".github/workflows/rust.yml"));
   assert.equal(key, JSON.stringify(["42",path]));
   assert.equal(sameRepoOtherRef,key,"same repo/action must collide across refs and events");
   assert.notEqual(otherRepo,key,"different originating repos must never collide");

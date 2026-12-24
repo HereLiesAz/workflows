@@ -4,7 +4,7 @@
     "id": 1467921409,
     "full_name": "HereLiesAz/stencil-artist"
   },
-  "updated_at": "2026-12-24T14:35:41.569Z",
+  "updated_at": "2026-12-24T14:35:57.958Z",
   "workflows": {
     ".github/workflows/ci.yml": {
       "name": "CI",
@@ -38,15 +38,22 @@
             },
             "Android artist workflow (emulator)": {
               "run_attempt": 1,
-              "status": "in_progress",
-              "conclusion": null,
+              "status": "completed",
+              "conclusion": "failure",
               "html_url": "https://github.com/HereLiesAz/stencil-artist/actions/runs/51604613142/job/159501526698",
               "started_at": "2026-12-24T14:27:31Z",
-              "completed_at": null,
-              "steps_completed": 0,
-              "steps_total": 1,
-              "current_step": "Set up job",
-              "failed_steps": []
+              "completed_at": "2026-12-24T14:35:56Z",
+              "steps_completed": 14,
+              "steps_total": 14,
+              "current_step": null,
+              "failed_steps": [
+                {
+                  "name": "Boot Android and execute real stencil workflow",
+                  "conclusion": "failure",
+                  "number": 8,
+                  "completed_at": "2026-12-24T14:35:39Z"
+                }
+              ]
             },
             "Android build and lint": {
               "run_attempt": 1,
@@ -95,7 +102,7 @@
           "sha": "479eb26b58dadefa6f7f370d6cd8da6c3658c3d4",
           "branch": "main",
           "status": "in_progress",
-          "updated_at": "2026-12-24T14:35:41.569Z",
+          "updated_at": "2026-12-24T14:35:57.958Z",
           "source_updated_at": "2026-12-24T14:27:51Z",
           "run_number": 472,
           "run_attempt": 1,

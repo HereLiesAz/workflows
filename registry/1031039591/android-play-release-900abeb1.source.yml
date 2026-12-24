@@ -1,10 +1,38 @@
 # Built, signed and published by HereLiesAz/workflows (.github/workflows/android-play-release.yml):
-# Google Play internal track, on every push to main (manual runs publish only with publish_play).
+# Google Play internal track, on Android-relevant pushes to main (manual runs publish only with publish_play).
 # This file is the trigger contract; the central sync replaces it with a tracker.
 name: Android Play Release
 on:
   push:
     branches: [main]
+    # The Play publisher is expensive; do not rebuild for connector/relay/desktop,
+    # documentation, orchestration, or workflow-only changes.
+    paths-ignore:
+      - '.github/**'
+      - 'connector/**'
+      - 'relay/**'
+      - 'desktopApp/**'
+      - 'cliApp/**'
+      - 'computeRelay/**'
+      - 'site/**'
+      - 'docs/**'
+      - 'tasks/**'
+      - '.orchestration-training-run'
+      - '.agents/**'
+      - '.claude/**'
+      - '.claude-plugin/**'
+      - '.codex/**'
+      - '.cursor/**'
+      - '.factory/**'
+      - '.opencode/**'
+      - '.pi/**'
+      - '*.ipynb'
+      - 'README.md'
+      - 'CHANGELOG.md'
+      - 'LICENSE'
+      - 'LICENSING'
+      - 'NOTICE'
+      - 'THIRD_PARTY_NOTICES.md'
 
 jobs:
   hand-off:

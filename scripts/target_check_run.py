@@ -35,7 +35,7 @@ warn() { echo "::warning::Target check run skipped: $1"; exit 0; }
 title="$CHECK_NAME"
 text=""
 if [[ "$CHECK_PHASE" == "start" ]]; then
-  body="$(jq -n --arg name "$CHECK_NAME" --arg sha "$TARGET_CHECK_SHA" --arg url "$DETAILS_URL" --arg ext "$GITHUB_RUN_ID" \
+  body="$(jq -n --arg name "$CHECK_NAME" --arg sha "$TARGET_CHECK_SHA" --arg url "$DETAILS_URL" --arg ext "$TARGET_RUN_ID" \
     '{name:$name,head_sha:$sha,status:"in_progress",details_url:$url,external_id:$ext,output:{title:$name,summary:("Running in HereLiesAz/workflows: " + $url)}}')"
 else
   if [[ "$FAILED" == "true" ]]; then
@@ -57,7 +57,7 @@ else
     conclusion="success"
     summary="Central run succeeded: $DETAILS_URL"
   fi
-  body="$(jq -n --arg name "$CHECK_NAME" --arg sha "$TARGET_CHECK_SHA" --arg url "$DETAILS_URL" --arg ext "$GITHUB_RUN_ID" \
+  body="$(jq -n --arg name "$CHECK_NAME" --arg sha "$TARGET_CHECK_SHA" --arg url "$DETAILS_URL" --arg ext "$TARGET_RUN_ID" \
     --arg conclusion "$conclusion" --arg title "$title" --arg summary "${summary:0:65000}" --arg text "$text" \
     '{name:$name,head_sha:$sha,status:"completed",conclusion:$conclusion,details_url:$url,external_id:$ext,output:({title:$title,summary:$summary} + (if $text == "" then {} else {text:$text} end))}')"
 fi

@@ -925,7 +925,7 @@ gh_api_json_with_retry() {
     fi
   done
 }
-payload="$(jq -n --arg name "$CHECK_NAME" --arg sha "$TARGET_CHECK_SHA" --arg details "$DETAILS_URL" '{name:$name,head_sha:$sha,status:"in_progress",details_url:$details,output:{title:$name,summary:"Running from the shared workflow catalog."}}')"
+payload="$(jq -n --arg name "$CHECK_NAME" --arg sha "$TARGET_CHECK_SHA" --arg details "$DETAILS_URL" --arg external_id "$TARGET_RUN_ID" '{name:$name,head_sha:$sha,status:"in_progress",details_url:$details,external_id:$external_id,output:{title:$name,summary:"Running from the shared workflow catalog."}}')"
 if response="$(gh_api_json_with_retry POST "repos/${TARGET_REPOSITORY}/check-runs" "$payload")"; then
   echo "check_id=$(jq -r '.id' <<<"$response")" >> "$GITHUB_OUTPUT"
 else

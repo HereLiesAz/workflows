@@ -46,6 +46,18 @@ test("PR aliases and default action types are authoritative", () => {
   assert.equal(eventTrigger({pull_request:{types:["closed"]}},"pull_request",{action:"closed"},[]),"pull_request");
   assert.equal(eventTrigger({pull_request:{},pull_request_target:{types:["closed"]}},"pull_request",{action:"closed"},[]),null);
 });
+test("workflow_run requires an exact matching upstream name, activity and branch", () => {
+  const on = {workflow_run:{workflows:["Build*","!Build nightly"],types:["requested"],branches:["release/**"]}};
+  const requested = {action:"requested",workflow_run:{name:"Build API",head_branch:"release/1"}};
+  assert.equal(eventTrigger(on,"workflow_run",requested,[]),"workflow_run");
+  assert.equal(eventTrigger(on,"workflow_run",{...requested,workflow_run:{name:"Deploy",head_branch:"release/1"}},[]),null);
+  assert.equal(eventTrigger(on,"workflow_run",{...requested,workflow_run:{name:"Build nightly",head_branch:"release/1"}},[]),null);
+  assert.equal(eventTrigger(on,"workflow_run",{...requested,action:"completed"},[]),null);
+  assert.equal(eventTrigger(on,"workflow_run",{...requested,workflow_run:{name:"Build API",head_branch:"main"}},[]),null);
+  assert.equal(eventTrigger(on,"workflow_run",{...requested,workflow_run:{head_branch:"release/1"}},[]),null);
+  assert.equal(eventTrigger({workflow_run:{types:["requested"]}},"workflow_run",requested,[]),null);
+});
+
 test("verified webhook directly plans a single actual executor with only declared inputs", async () => {
   const {api,calls} = apiFor();
   const [action] = await planDirect(request,api,consumers);
@@ -58,6 +70,18 @@ test("verified webhook directly plans a single actual executor with only declare
     target_sha:"a".repeat(40),target_ref:"main",target_event_name:"push",target_action:"",target_base_ref:"",cancellation_ref:"refs/heads/main"});
   assert.equal(calls.some(([,method]) => method === "POST"),false);
 });
+test("workflow_run requested dispatches only when its upstream workflow matches", async () => {
+  const upstream = {...contract,on:{workflow_run:{workflows:["Build*"],types:["requested"],branches:["release/**"]}}};
+  const map = {[id]:{...consumers[id],dispatch:[upstream]}};
+  const event = {action:"requested",workflow_run:{name:"Build API",head_branch:"release/1"}};
+  const [action] = await planDirect({...request,event_name:"workflow_run",event},apiFor().api,map);
+  assert.equal(action.binding.target_event_name,"workflow_run");
+  assert.equal(action.body.inputs.target_event_json,JSON.stringify(event));
+  assert.deepEqual(await planDirect({...request,event_name:"workflow_run",event:{
+    ...event,workflow_run:{name:"Unrelated",head_branch:"release/1"}
+  }},apiFor().api,map),[]);
+});
+
 test("stale deployments fall back instead of authorizing removed bindings",async()=>{
   const stale=structuredClone(manifest);stale.workflows[path].status="local";
   assert.equal(await planDirect(request,apiFor(stale).api,consumers),null);

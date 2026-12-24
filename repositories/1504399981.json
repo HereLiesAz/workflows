@@ -4,7 +4,7 @@
     "id": 1504399981,
     "full_name": "HereLiesAz/lunchheir"
   },
-  "updated_at": "2026-12-24T17:25:29.338Z",
+  "updated_at": "2026-12-24T17:25:31.331Z",
   "workflows": {
     ".github/workflows/ci.yml": {
       "name": "Lunch Heir CI",
@@ -74,15 +74,22 @@
           "jobs": {
             "verify": {
               "run_attempt": 1,
-              "status": "in_progress",
-              "conclusion": null,
+              "status": "completed",
+              "conclusion": "failure",
               "html_url": "https://github.com/HereLiesAz/lunchheir/actions/runs/51633041021/job/159596833630",
               "started_at": "2026-12-24T17:19:06Z",
-              "completed_at": null,
-              "steps_completed": 1,
-              "steps_total": 6,
-              "current_step": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
-              "failed_steps": []
+              "completed_at": "2026-12-24T17:25:28Z",
+              "steps_completed": 8,
+              "steps_total": 8,
+              "current_step": null,
+              "failed_steps": [
+                {
+                  "name": "Verify style, unit tests and the GitHub debug build",
+                  "conclusion": "failure",
+                  "number": 4,
+                  "completed_at": "2026-12-24T17:25:24Z"
+                }
+              ]
             }
           },
           "reports": {
@@ -105,7 +112,7 @@
           "conclusion": null,
           "html_url": "https://github.com/HereLiesAz/lunchheir/actions/runs/51633041021",
           "started_at": "2026-12-24T17:18:56Z",
-          "updated_at": "2026-12-24T17:25:24.984Z"
+          "updated_at": "2026-12-24T17:25:31.331Z"
         },
         {
           "run_id": 51633029245,

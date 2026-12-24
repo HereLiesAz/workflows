@@ -455,6 +455,15 @@ SEMANTIC_WORKFLOWS: Final[dict[str, dict[str, object]]] = {
             "ca4010a07b5d7174fde62c877348cb59078b105cf81964a57c1463983eed68c4",
         },
     },
+    ".github/workflows/upstream-sync.yml": {
+        "name": "Upstream Sync",
+        "canonical_hash": "9c18b4ee550bfa782109be54e56ce328da4aed3d6b1e0e2c5531d30d0299f2c2",
+        "generalized": True,
+        "source_hashes": {
+            # Reviewed scheduled trigger contract for HereLiesAz/lunchheir.
+            "9c18b4ee550bfa782109be54e56ce328da4aed3d6b1e0e2c5531d30d0299f2c2",
+        },
+    },
 }
 
 # Every Play app on android-release: internal and closed testing go live, open testing goes
@@ -1284,6 +1293,19 @@ PURPOSE_PROFILES: Final[dict[str, dict[str, object]]] = {
           },
         ],
       },
+    },
+    # Lunch Heir follows Lawnchair's 16-dev nightly source while keeping its
+    # repository-owned automation, request contract and four-part version state.
+    "9c18b4ee550bfa782109be54e56ce328da4aed3d6b1e0e2c5531d30d0299f2c2": {
+        "upstream_repository": "LawnchairLauncher/lawnchair",
+        "upstream_branch": "16-dev",
+        "target_branch": "16-dev",
+        "preserve_paths": [
+            ".github/workflows",
+            ".github/workflow-request.yml",
+            "version.properties",
+            ".version-state.json",
+        ],
     },
 }
 

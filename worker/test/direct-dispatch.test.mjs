@@ -46,6 +46,18 @@ test("PR aliases and default action types are authoritative", () => {
   assert.equal(eventTrigger({pull_request:{types:["closed"]}},"pull_request",{action:"closed"},[]),"pull_request");
   assert.equal(eventTrigger({pull_request:{},pull_request_target:{types:["closed"]}},"pull_request",{action:"closed"},[]),null);
 });
+test("workflow_run requires an exact matching upstream name, activity and branch", () => {
+  const on = {workflow_run:{workflows:["Build*","!Build nightly"],types:["requested"],branches:["release/**"]}};
+  const requested = {action:"requested",workflow_run:{name:"Build API",head_branch:"release/1"}};
+  assert.equal(eventTrigger(on,"workflow_run",requested,[]),"workflow_run");
+  assert.equal(eventTrigger(on,"workflow_run",{...requested,workflow_run:{name:"Deploy",head_branch:"release/1"}},[]),null);
+  assert.equal(eventTrigger(on,"workflow_run",{...requested,workflow_run:{name:"Build nightly",head_branch:"release/1"}},[]),null);
+  assert.equal(eventTrigger(on,"workflow_run",{...requested,action:"completed"},[]),null);
+  assert.equal(eventTrigger(on,"workflow_run",{...requested,workflow_run:{name:"Build API",head_branch:"main"}},[]),null);
+  assert.equal(eventTrigger(on,"workflow_run",{...requested,workflow_run:{head_branch:"release/1"}},[]),null);
+  assert.equal(eventTrigger({workflow_run:{types:["requested"]}},"workflow_run",requested,[]),null);
+});
+
 test("verified webhook directly plans a single actual executor with only declared inputs", async () => {
   const {api,calls} = apiFor();
   const [action] = await planDirect(request,api,consumers);

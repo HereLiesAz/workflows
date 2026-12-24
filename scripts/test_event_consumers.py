@@ -96,7 +96,8 @@ sources = {
     "c.yml": "on: [issues, issue_comment, label]\n",
     "d.yml": "on: create\n",
     "e.yml": "on:\n  delete:\n  workflow_call:\n",
-    "f.yml": "on:\n  workflow_run:\n    workflows: [CI]\n",
+    "f.yml": "on:\n  workflow_run:\n    workflows: [CI]\n    types: [requested]\n",
+    "g.yml": "on:\n  workflow_run:\n    types: [requested]\n",
 }
 manifest = {"workflows": {
     "a": {"status": "active", "registry_source": "a.yml"},

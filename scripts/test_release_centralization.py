@@ -106,16 +106,20 @@ assert TRACKER_MARKER in tracker
 assert tracker_doc['name'] == 'Release AAB to Play'
 assert 'push' in tracker_doc['on']
 assert 'workflow_dispatch' in tracker_doc['on']
-assert tracker_doc['permissions'] == {}
+assert tracker_doc['permissions'] == {'checks': 'read', 'statuses': 'read'}
 assert 'central-dispatch' not in tracker_doc['jobs']
-# One short hand-off job: never polls, never holds a runner while the central run waits.
+# One short hand-off job polls only for the exact central run link, then exits.
 assert list(tracker_doc['jobs']) == ['central'], list(tracker_doc['jobs'])
 handoff = tracker_doc['jobs']['central']
 assert handoff['timeout-minutes'] <= 2
 handoff_run = handoff['steps'][0]['run']
-assert 'sleep' not in handoff_run and 'gh api' not in handoff_run
+assert 'gh api' in handoff_run and '/check-runs?per_page=100' in handoff_run
+assert 'external_id' in handoff_run and 'GITHUB_RUN_ID' in handoff_run
+assert 'sleep 2' in handoff_run
 assert 'curl ' not in handoff_run and 'dispatches' not in handoff_run
+assert handoff['steps'][0]['env']['GH_TOKEN'] == expression('github.token')
 assert handoff['steps'][0]['env']['STATUS_CONTEXT'] == '.github/workflows/release-aab.yml', handoff['steps'][0]['env']
+assert handoff['steps'][0]['env']['TARGET_WORKFLOW_NAME'] == 'Release AAB to Play'
 
 # The Play publisher is inline in the one central workflow; mapping resolution is the shared action it calls.
 # There is no second publisher: the old google-play-publish action duplicated this workflow.
@@ -132,6 +136,14 @@ play_contract = "\n".join(
 assert re.search(r"uses: HereLiesAz/workflows/\.github/actions/resolve-android-mapping@[0-9a-f]{40} # main", play_contract)
 assert "google-play-publish" not in play_workflow
 assert "Publish bundle to configured Play tracks" in play_workflow
+assert "Central run for target workflow run $target_run_id." in play_workflow
+_cloudflare_worker_workflow = Path(".github/workflows/cloudflare-worker-deploy.yml").read_text(encoding="utf-8")
+assert "run-name: ${{ inputs.target_repository_name }} · ${{ inputs.target_workflow_name }}" in _cloudflare_worker_workflow
+
+assert '--arg ext \\"$TARGET_RUN_ID\\"' in play_workflow
+desktop_workflow = Path('.github/workflows/mcpserved-desktop.yml').read_text(encoding='utf-8')
+assert '--arg ext \\"$TARGET_RUN_ID\\"' in desktop_workflow
+assert "Central run for target workflow run $target_run_id." in desktop_workflow
 
 # A job's repository-named environment can override GH_TOKEN, even when the reusable
 # version-contract job successfully checks out exactly the same commit. The build job
@@ -539,7 +551,7 @@ for _step in _bake_steps:
 print('bake publish contract ok')
 
 # The target version catalog, not the central repository, owns dependency versions.
-_aive_play_profile = _PURPOSE_PROFILES["241b4583d7885007973042f4012d5599162d3846fda0fe5daf018446ab496e76"]
+_aive_play_profile = _PURPOSE_PROFILES["bdfa49a8a3a9c74c8b5337e343c8c230034dbc16cb0a46e7d7a70649171ab5a7"]
 assert {item["repository"]: item["catalog_version"] for item in _aive_play_profile["extra_checkouts"]} == {
     "HereLiesAz/conveyance-h2g2": "conveyance-h2g2",
     "HereLiesAz/Conveyance": "conveyance",
@@ -750,7 +762,20 @@ print("Changesets no-pending-changes regression ok")
 # The central Play build must use Aive's approved vendor pair, not an older API.
 from semantic_catalog import purpose_profile_for_source
 
-aive_profile = purpose_profile_for_source("241b4583d7885007973042f4012d5599162d3846fda0fe5daf018446ab496e76")
+aive_profile = purpose_profile_for_source("bdfa49a8a3a9c74c8b5337e343c8c230034dbc16cb0a46e7d7a70649171ab5a7")
+from semantic_catalog import reviewed_override_for_source
+_aive_source_hash = "bdfa49a8a3a9c74c8b5337e343c8c230034dbc16cb0a46e7d7a70649171ab5a7"
+assert reviewed_override_for_source(_aive_source_hash) == ".github/workflows/android-play-release.yml"
+_aive_entry = _json.loads(Path("registry/1031039591/manifest.json").read_text(encoding="utf-8"))["workflows"][".github/workflows/android-play-release.yml"]
+assert _aive_entry["binding"] == "curated"
+assert _aive_entry["central_workflow"] == ".github/workflows/android-play-release.yml"
+assert _aive_entry["source_sha256"] == _aive_source_hash
+
+_aive_source = Path("registry/1031039591/android-play-release-900abeb1.source.yml").read_text(encoding="utf-8")
+assert "paths-ignore:" in _aive_source
+for ignored_path in (".github/**", "connector/**", "relay/**", "desktopApp/**", "docs/**", ".orchestration-training-run"):
+    assert f"      - '{ignored_path}'" in _aive_source, ignored_path
+
 assert {item["repository"]: item["catalog_version"] for item in aive_profile["extra_checkouts"]} == {
     "HereLiesAz/conveyance-h2g2": "conveyance-h2g2",
     "HereLiesAz/Conveyance": "conveyance",

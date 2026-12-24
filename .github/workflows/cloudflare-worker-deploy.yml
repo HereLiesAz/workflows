@@ -20,7 +20,7 @@
 # forwarded below are allowed), verify_command (run last, with DEPLOYMENT_URL set to Wrangler's
 # deployment URL; a failure fails the run).
 name: Cloudflare Worker Deploy
-run-name: ${{ inputs.target_repository_name }} · Cloudflare Worker Deploy
+run-name: ${{ inputs.target_repository_name }} · ${{ inputs.target_workflow_name }}
 on:
   workflow_dispatch:
     inputs:

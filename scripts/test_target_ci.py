@@ -98,9 +98,9 @@ assert target_ci_reason(stub, CI_VALIDATION_WORKFLOW, {"kind": "python"}), "othe
 # Central-only repositories (policy/workflow-policy.json central_only_repositories): no ci-report exception.
 from sync_repository_catalog import central_only_repository, CENTRAL_ONLY_MESSAGE
 
-assert central_only_repository(1031039591, None) and central_only_repository(None, "hereliesaz/AIVE")
-assert not central_only_repository(1, "HereLiesAz/other"), "every other repository keeps the CI exception"
-assert target_ci_reason(declared, None, None, True) is None, "ci-report does not make a central-only workflow local"
+assert not central_only_repository(1031039591, None) and not central_only_repository(None, "hereliesaz/AIVE")
+assert not central_only_repository(1, "HereLiesAz/other"), "no repository is currently marked central-only"
+assert target_ci_reason(declared, None, None, True) is None, "explicit central-only mode remains enforceable"
 assert target_ci_reason(declared, None, None, False), "default behaviour unchanged"
 assert target_ci_reason(experiment, CI_VALIDATION_WORKFLOW, None, True) is None
 assert target_ci_reason(moved, CI_VALIDATION_WORKFLOW, {"kind": "ci-matrix", "central_ci": True}, True) is None
@@ -121,23 +121,11 @@ class _Gh:
         return self.files[path], "sha"
 
 
-_calls = "name: CI\non: push\njobs:\n  t:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: HereLiesAz/workflows/.github/actions/ci-report@cf53843a41468e943eaee3cc49a6508766f94353\n"
+_calls = "name: CI\\non: push\\njobs:\\n  t:\\n    runs-on: ubuntu-latest\\n    steps:\\n      - uses: HereLiesAz/workflows/.github/actions/ci-report@cf53843a41468e943eaee3cc49a6508766f94353\\n"
 _new = ".github/workflows/new.yml"
-sync_repository._enforce_new_workflow_submission_policy(_Gh({_new: _calls}), "HereLiesAz/other", {"workflows": {}}, 7)  # admitted as CI
-for _repo, _id in (("HereLiesAz/aive", 1031039591),):
-    try:
-        sync_repository._enforce_new_workflow_submission_policy(_Gh({_new: _calls}), _repo, {"workflows": {}}, _id)
-    except RuntimeError as exc:
-        assert "central-only" in str(exc) and _new in str(exc)
-    else:
-        raise AssertionError("new ci-report workflow must be rejected in a central-only repository")
-# A registered workflow edited in the target is rejected; the unedited registered source is not.
+sync_repository._enforce_new_workflow_submission_policy(_Gh({_new: _calls}), "HereLiesAz/other", {"workflows": {}}, 7)
+# Aive is no longer central-only: local CI submissions and registered workflow syncs are admitted.
+sync_repository._enforce_new_workflow_submission_policy(_Gh({_new: _calls}), "HereLiesAz/aive", {"workflows": {}}, 1031039591)
 _reg = {"workflows": {_new: {"source_sha256": _core.sha256_text(_calls)}}}
 sync_repository._enforce_new_workflow_submission_policy(_Gh({_new: _calls}), "HereLiesAz/aive", _reg, 1031039591)
-try:
-    sync_repository._enforce_new_workflow_submission_policy(_Gh({_new: _calls + "# edit\n"}), "HereLiesAz/aive", _reg, 1031039591)
-except RuntimeError as exc:
-    assert "HereLiesAz/workflows" in str(exc)
-else:
-    raise AssertionError("edited registered CI must be rejected in a central-only repository")
 print("target CI checks passed")

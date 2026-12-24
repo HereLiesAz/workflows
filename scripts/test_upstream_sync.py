@@ -6,7 +6,9 @@ import hashlib
 import subprocess
 import tempfile
 from pathlib import Path
+from unittest.mock import patch
 
+import upstream_sync
 from upstream_sync import SyncError, _validate_paths, _validate_policy, synchronize
 
 

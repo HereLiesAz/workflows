@@ -121,7 +121,7 @@ class _Gh:
         return self.files[path], "sha"
 
 
-_calls = "name: CI\\non: push\\njobs:\\n  t:\\n    runs-on: ubuntu-latest\\n    steps:\\n      - uses: HereLiesAz/workflows/.github/actions/ci-report@cf53843a41468e943eaee3cc49a6508766f94353\\n"
+_calls = "name: CI\non: push\njobs:\n  t:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: HereLiesAz/workflows/.github/actions/ci-report@cf53843a41468e943eaee3cc49a6508766f94353\n"
 _new = ".github/workflows/new.yml"
 sync_repository._enforce_new_workflow_submission_policy(_Gh({_new: _calls}), "HereLiesAz/other", {"workflows": {}}, 7)
 # Aive is no longer central-only: local CI submissions and registered workflow syncs are admitted.

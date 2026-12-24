@@ -473,6 +473,39 @@ jobs:
             fi
           done
 
+
+  cleanup:
+    # Always remove only this run's sixteen deterministic shard branches. This
+    # job is independent of the report result so failed shards cannot leak branches.
+    needs: [sync, commit-central]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Mint GitHub App installation token
+        id: app-token
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        with:
+          app-id: ${{ secrets.GH_APP_ID }}
+          private-key: ${{ secrets.GH_PRIVATE_KEY }}
+          owner: HereLiesAz
+
+      - name: Remove only this run's temporary shard branches
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          BRANCH_PREFIX: sync-all-${{ github.run_id }}-${{ github.run_attempt }}-
+        shell: bash
+        run: |
+          set -euo pipefail
+          for shard in {0..15}; do
+            branch="${BRANCH_PREFIX}${shard}"
+            if git ls-remote --exit-code --heads "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "refs/heads/${branch}" >/dev/null 2>&1; then
+              git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" --delete "${branch}"
+            fi
+          done
+
+
   report:
     needs: [sync, commit-central]
     if: ${{ always() }}

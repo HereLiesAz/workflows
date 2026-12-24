@@ -77,6 +77,29 @@ def main() -> int:
     )
     expect((version, bump), (Version(3, 4, 6, 10), "patch"))
 
+    # An owner-managed major/minor edit is authoritative even when it lowers
+    # the numeric line; preserve the edited patch and lifetime build floor.
+    version, bump = classify_next(
+        Version(1, 0, 12, 87572),
+        "old",
+        "new",
+        Version(0, 3, 1, 5),
+        "Owner resets product version line",
+        explicit_line_change=True,
+    )
+    expect((version, bump), (Version(0, 3, 2, 87573), "major"))
+
+    # The same lower source line without proof of an explicit edit remains stale
+    # input and cannot roll the allocator backwards.
+    version, bump = classify_next(
+        Version(1, 0, 12, 87572),
+        "old",
+        "new",
+        Version(0, 3, 1, 5),
+        "stale source",
+    )
+    expect((version, bump), (Version(1, 0, 13, 87573), "patch"))
+
     version, bump = classify_next(
         previous,
         "old",

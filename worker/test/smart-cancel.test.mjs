@@ -189,29 +189,31 @@ test("bound central identities distinguish two source workflows sharing a deploy
     central_workflow: workflow.path, workflow_path: ".github/workflows/connector.yml",
     target_event_name: "push", target_ref: "main", cancellation_ref: "refs/heads/main", target_action: "", target_base_ref: "" };
   const key = await boundCentralIdentity(central, workflow, registered, async () => binding);
-  assert.equal(key, '["42",14,".github/workflows/connector.yml","change","refs/heads/main","",""]');
+  assert.equal(key, '["42",".github/workflows/connector.yml"]');
   assert.notEqual(key, await boundCentralIdentity(central, workflow, registered,
     async () => ({...binding, workflow_path:".github/workflows/relay.yml"})));
-  assert.notEqual(key, await boundCentralIdentity(central, workflow, registered,
+  assert.equal(key, await boundCentralIdentity(central, workflow, registered,
     async () => ({...binding, cancellation_ref:"refs/heads/feature"})));
   assert.equal(await boundCentralIdentity(central, workflow, registered, async () => null), null);
 });
 
-test("central push and pull_request runs on one branch share an identity, whatever the action or base", async () => {
+test("central action identity ignores ref, event, action metadata and base", async () => {
   const { boundCentralIdentity } = await import("../src/smart-cancel.js");
   const workflow = { id: 100, workflow_id: 14, path: ".github/workflows/cloudflare-worker-deploy.yml" };
   const binding = { central_run_id: "100", repository_id: "42", repository: "HereLiesAz/demo",
     central_workflow: workflow.path, workflow_path: ".github/workflows/ci.yml",
     target_event_name: "push", cancellation_ref: "refs/heads/feature", target_action: "", target_base_ref: "" };
-  const id = async b => boundCentralIdentity(central, workflow, registered, async () => b);
+  const id = async (b, r=workflow) => boundCentralIdentity(central, r, registered, async () => b);
   const key = await id(binding);
   for (const variant of [
     { target_event_name: "pull_request", target_action: "opened", target_base_ref: "main" },
     { target_event_name: "pull_request", target_action: "synchronize", target_base_ref: "main" },
     { target_event_name: "pull_request_target", target_action: "reopened", target_base_ref: "develop" },
   ]) assert.equal(await id({ ...binding, ...variant }), key);
-  assert.notEqual(await id({ ...binding, target_event_name: "pull_request", cancellation_ref: "refs/heads/other" }), key);
-  assert.equal(await id({ ...binding, target_event_name: "workflow_dispatch" }), null);
+  assert.notEqual(await id({ ...binding, central_run_id: "101", cancellation_ref: "refs/heads/other" },
+    { ...workflow, id: 101 }), key);
+  assert.equal(await id({ ...binding, central_run_id: "102", target_event_name: "workflow_dispatch" },
+    { ...workflow, id: 102 }), null);
 });
 
 test("a newer pull_request run cancels an older queued push run of the same branch, and not another branch's", async () => {
@@ -264,4 +266,52 @@ test("shared CodeQL identity cancels only the older exact source across differen
     (r,repo)=>boundCentralIdentity(repo,r,registered,async()=>binding(r,repo)),true,[secondary]);
   assert.deepEqual(calls,["/repos/Azcamehere/workflows-overflow/actions/runs/200/force-cancel"]);
   assert.equal(result.cancelled.length,1);
+});
+
+
+test("central action identity spans refs, commits, events and executor pools only within the originating repo", async () => {
+  const { boundCentralIdentity } = await import("../src/smart-cancel.js");
+  const path = ".github/workflows/android-play-release.yml";
+  const current = {...run(300,"queued"), workflow_id:14, path:".github/workflows/ci-validation.yml", created_at:stamp(0)};
+  const binding = (r, repository_id, repository, cancellation_ref, target_event_name, workflow_path=path) => ({
+    central_run_id: String(r.id), repository_id, repository, central_workflow: current.path,
+    workflow_path, target_event_name, target_ref: "main", cancellation_ref
+  });
+  const key = await boundCentralIdentity(central,current,registered,async()=>binding(current,"42","HereLiesAz/demo","refs/heads/main","push"));
+  const sameRepoOtherRef = await boundCentralIdentity(central,{...current,id:301},registered,async()=>binding({...current,id:301},"42","HereLiesAz/demo","refs/heads/release","pull_request"));
+  const otherRepo = await boundCentralIdentity(central,{...current,id:302},registered,async()=>binding({...current,id:302},"43","HereLiesAz/other","refs/heads/main","push"));
+  const otherAction = await boundCentralIdentity(central,{...current,id:303},registered,async()=>binding({...current,id:303},"42","HereLiesAz/demo","refs/heads/main","push",".github/workflows/rust.yml"));
+  assert.equal(key, JSON.stringify(["42",path]));
+  assert.equal(sameRepoOtherRef,key,"same repo/action must collide across refs and events");
+  assert.notEqual(otherRepo,key,"different originating repos must never collide");
+  assert.notEqual(otherAction,key,"different workflow actions remain independent");
+});
+
+test("same originating repo action cancels under-halfway duplicates across executor pools, but not another repo", async () => {
+  const { boundCentralIdentity } = await import("../src/smart-cancel.js");
+  const action = ".github/workflows/android-play-release.yml";
+  const current = {...run(500,"queued"), workflow_id:14, path:".github/workflows/ci-validation.yml", created_at:stamp(0)};
+  const old = {...run(499,"in_progress",9), workflow_id:14, path:current.path, created_at:stamp(-1)};
+  const otherRepoOld = {...run(498,"queued"), workflow_id:14, path:current.path, created_at:stamp(-2)};
+  const binding = (r, repository_id, repository) => ({
+    central_run_id:String(r.id), repository_id:String(repository_id), repository,
+    central_workflow:current.path, workflow_path:action, target_event_name:"push",
+    cancellation_ref:"refs/heads/main"
+  });
+  const cancelled=[];
+  const secondary={id:1504479950,full_name:"Azcamehere/workflows-overflow"};
+  const api=async(path,method)=>{
+    if(method==="POST"){cancelled.push(path);return {};}
+    if(path.includes("Azcamehere")&&path.endsWith("?per_page=100"))return {workflow_runs:[old,otherRepoOld]};
+    if(path.includes("Azcamehere")&&path.includes("status="))return {workflow_runs:[old,otherRepoOld]};
+    if(path.includes("/runs/499"))return old;
+    if(path.includes("/runs/498"))return otherRepoOld;
+    if(path.includes("/workflows/14/runs"))return {workflow_runs:[]};
+    return {workflow_runs:[]};
+  };
+  const result=await cancelOlderDuplicates(central,current,api,registered,Date.parse(stamp(0)),
+    (r,repo)=>boundCentralIdentity(repo,r,registered,async()=>binding(r,
+      r.id===498?"43":"42",r.id===498?"HereLiesAz/other":"HereLiesAz/demo")),true,[secondary]);
+  assert.deepEqual(cancelled,["/repos/Azcamehere/workflows-overflow/actions/runs/499/force-cancel"]);
+  assert.deepEqual(result.cancelled,[{id:499,reason:"under-halfway"}]);
 });

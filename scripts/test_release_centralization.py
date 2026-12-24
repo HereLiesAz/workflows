@@ -1226,18 +1226,16 @@ import tempfile as _LH_TMP
 _LH_PROFILE = _LH_PROFILES["2e0dbfd3bdf85dc17d80ad765ab390f518c724cca7a4e6b5680ff91a1f384948"]
 _LH_COMMAND = _LH_PROFILE["build_command"]
 assert '-PversionNameOverride="$VERSION"' in _LH_COMMAND
-assert chr(92) + '"' not in _LH_COMMAND, repr(_LH_COMMAND)
+assert chr(92) + chr(34) not in _LH_COMMAND, repr(_LH_COMMAND)
 with _LH_TMP.TemporaryDirectory() as _LH_DIR:
-    _LH_BIN = Path(_LH_DIR) / "bin"
-    _LH_BIN.mkdir()
     _LH_CAPTURE = Path(_LH_DIR) / "args"
-    (_LH_BIN / "gradlew").write_text("""#!/bin/sh
+    _LH_GRADLE = Path(_LH_DIR) / "gradlew"
+    _LH_GRADLE.write_text("""#!/bin/sh
 printf '%s\\n' "$@" > "$ARG_CAPTURE"
 """, encoding="utf-8")
-    (_LH_BIN / "gradlew").chmod(0o755)
-    _LH_ENV = dict(_LH_OS.environ, PATH=f"{_LH_BIN}:{_LH_OS.environ['PATH']}",
-                   ARG_CAPTURE=str(_LH_CAPTURE), VERSION="0.3.9.13")
-    _LH_RUN = _LH_SUB.run(["bash", "-c", _LH_COMMAND], env=_LH_ENV, capture_output=True, text=True)
+    _LH_GRADLE.chmod(0o755)
+    _LH_ENV = dict(_LH_OS.environ, ARG_CAPTURE=str(_LH_CAPTURE), VERSION="0.3.9.13")
+    _LH_RUN = _LH_SUB.run(["bash", "-c", _LH_COMMAND], cwd=_LH_DIR, env=_LH_ENV, capture_output=True, text=True)
     assert _LH_RUN.returncode == 0, _LH_RUN.stderr
     _LH_ARGS = _LH_CAPTURE.read_text(encoding="utf-8").splitlines()
     assert "-PversionNameOverride=0.3.9.13" in _LH_ARGS, _LH_ARGS

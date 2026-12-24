@@ -183,6 +183,8 @@ def synchronize(
     upstream_branch = _valid_ref(repo, upstream_branch, "upstream branch")
     if git(repo, "rev-parse", "--is-inside-work-tree").stdout.strip() != "true":
         raise SyncError("Target checkout is not a working tree")
+    if git(repo, "status", "--porcelain").stdout.strip():
+        raise SyncError("Target checkout is not clean; refusing to merge over local changes")
     if git(repo, "rev-parse", "HEAD").stdout.strip() != expected_target_sha:
         raise SyncError(f"Checkout SHA changed: expected {expected_target_sha}, got {git(repo, 'rev-parse', 'HEAD').stdout.strip()}")
 
@@ -251,9 +253,9 @@ def synchronize(
     parents = git(repo, "rev-list", "--parents", "-n", "1", "HEAD").stdout.split()
     if len(parents) != 3 or parents[1] != expected_target_sha or parents[2] != upstream_sha:
         raise SyncError("Result is not the expected two-parent merge commit")
-    if git(repo, "diff", "--quiet", expected_target_sha, "HEAD", "--", *policy["downstream"]).returncode:
+    if git(repo, "diff", "--quiet", expected_target_sha, "HEAD", "--", *policy["downstream"], check=False).returncode:
         raise SyncError("Downstream-owned paths changed in the resulting merge; refusing to push")
-    if git(repo, "diff", "--quiet", upstream_sha, "HEAD", "--", *policy["upstream"]).returncode:
+    if git(repo, "diff", "--quiet", upstream_sha, "HEAD", "--", *policy["upstream"], check=False).returncode:
         raise SyncError("Upstream-owned paths differ from upstream after conflict resolution; refusing to push")
 
     final_sha = git(repo, "rev-parse", "HEAD").stdout.strip()

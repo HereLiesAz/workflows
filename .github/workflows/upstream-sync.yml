@@ -5,7 +5,7 @@
 # required-secret: GH_PRIVATE_KEY | Private key of that GitHub App, used to mint its installation token for target Check Runs.
 #
 # GENERALIZATION CONTRACT
-# - This implementation lives in HereLiesAz/workflows, not a target repository.
+# - This implementation lives in the central controller repository, not a target repository.
 # - Its primary-only secret preflight does not authorize secondary execution.
 # - Upstream repository, branches and preserved paths are purpose-profile data.
 # - Reuse existing secret names from policy/workflow-policy.json#secret_catalog.

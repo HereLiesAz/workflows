@@ -25,6 +25,14 @@ gateway, sync-*, validate-controller, ci-validation (OIDC check at index.js:864)
 - Release workflows on the fork: ambiguous dispatch POST is not retried on the other account (existing rule), so a lost POST stalls a release until manual rerun.
 
 
+## Controller validation and webhook follow-ups
+
+- [x] Audit duplicate `validate-controller` runs. PR #396's timeline shows four close/reopen cycles; each `reopened` event triggered validation alongside `synchronize` events for branch commits. `concurrency.cancel-in-progress: true` cancelled the redundant run before any steps (run 51571465014 had no steps). No workflow code change is required.
+- [x] Verify repository-sync batching and no-op behavior. `IdempotentGitHub.flush_central_batch` publishes central registry changes in one atomic commit; `sync-all-repositories.yml` folds shard branches into one commit and skips an empty tree; `scripts/test_repository_sync_batch.py` covers both. No additional batching change is required.
+- [x] Distinguish target CI events from controller validation. A target workflow that subscribes to both `push` and `pull_request` may receive both for one SHA; the PR event can cancel the push run through target-workflow concurrency. Do not globally deduplicate without workflow-specific trigger semantics.
+- [ ] Operational rule: batch PR edits into one tree/commit and never close/reopen a PR to force validation. Use `rerun_failed_jobs` for failed checks.
+- [ ] Audit webhook registrations and subscribed event types for target repositories and the overflow executor; verify target SHA and event type on every dispatched run.
+
 # Automatic upstream synchronization
 
 - [x] Inspect synchronization implementation, Lunch Heir registration, workflow trigger and prior branch divergence.

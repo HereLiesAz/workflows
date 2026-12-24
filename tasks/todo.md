@@ -31,7 +31,9 @@ gateway, sync-*, validate-controller, ci-validation (OIDC check at index.js:864)
 - [x] Verify repository-sync batching and no-op behavior. `IdempotentGitHub.flush_central_batch` publishes central registry changes in one atomic commit; `sync-all-repositories.yml` folds shard branches into one commit and skips an empty tree; `scripts/test_repository_sync_batch.py` covers both. No additional batching change is required.
 - [x] Distinguish target CI events from controller validation. A target workflow that subscribes to both `push` and `pull_request` may receive both for one SHA; the PR event can cancel the push run through target-workflow concurrency. Do not globally deduplicate without workflow-specific trigger semantics.
 
-- [x] Audit target-repository webhook registrations and subscribed event types: the scheduled sync run `51599525352` configured 15/16 manifests. Stencil Artist is registered with hook `715483504` for `push`, `workflow_job`, and `workflow_run`. The remaining `HereLiesAz/onwordly` repository is archived and intentionally skipped. Audit the separate overflow executor route and verify its next Android Play dispatch.
+- [x] Audit target-repository webhook registrations and subscribed event types: the scheduled sync run `51599525352` configured 15/16 manifests. Stencil Artist is registered with hook `715483504` for `push`, `workflow_job`, and `workflow_run`. The remaining `HereLiesAz/onwordly` repository is archived and intentionally skipped.
+- [x] Align the overflow Android Play workflow with the controller after fixing status initialization.
+- [ ] Trigger a fresh Android Play Release on the overflow executor.
 
 # Automatic upstream synchronization
 

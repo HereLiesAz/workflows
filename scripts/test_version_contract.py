@@ -89,6 +89,35 @@ def main() -> int:
     )
     expect((version, bump), (Version(0, 3, 2, 87573), "major"))
 
+    # Explicit line-change detection requires an ancestor and compares the source
+    # properties at that prior processed revision, not release tags or the current state.
+    with patch.object(
+        version_contract.subprocess,
+        "run",
+        return_value=SimpleNamespace(returncode=0, stdout="", stderr=""),
+    ), patch.object(
+        version_contract,
+        "git_show",
+        return_value="versionMajor=1\nversionMinor=0\nversionPatch=12\nversionBuild=87572\n",
+    ):
+        expect(
+            version_contract.source_version_line_changed(
+                "prior-sha", "new-sha", Version(0, 3, 1, 5)
+            ),
+            True,
+        )
+    with patch.object(
+        version_contract.subprocess,
+        "run",
+        return_value=SimpleNamespace(returncode=1, stdout="", stderr=""),
+    ):
+        expect(
+            version_contract.source_version_line_changed(
+                "unrelated-sha", "new-sha", Version(0, 3, 1, 5)
+            ),
+            False,
+        )
+
     # The same lower source line without proof of an explicit edit remains stale
     # input and cannot roll the allocator backwards.
     version, bump = classify_next(

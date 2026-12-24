@@ -122,7 +122,7 @@ jobs:
       - name: Allocate shared version
         id: canonical
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        uses: HereLiesAz/workflows/.github/actions/version-contract@f12fd96c62a0992db774a3c6e94c3999ac616469
+        uses: HereLiesAz/workflows/.github/actions/version-contract@f01c0902febcb1cd136117992d986021c1f87006
         with:
           target_repository: ${{ github.repository }}
           target_sha: ${{ github.sha }}

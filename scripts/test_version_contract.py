@@ -77,6 +77,58 @@ def main() -> int:
     )
     expect((version, bump), (Version(3, 4, 6, 10), "patch"))
 
+    # An owner-managed major/minor edit is authoritative even when it lowers
+    # the numeric line; preserve the edited patch and lifetime build floor.
+    version, bump = classify_next(
+        Version(1, 0, 12, 87572),
+        "old",
+        "new",
+        Version(0, 3, 1, 5),
+        "Owner resets product version line",
+        explicit_line_change=True,
+    )
+    expect((version, bump), (Version(0, 3, 2, 87573), "major"))
+
+    # Explicit line-change detection requires an ancestor and compares the source
+    # properties at that prior processed revision, not release tags or the current state.
+    with patch.object(
+        version_contract.subprocess,
+        "run",
+        return_value=SimpleNamespace(returncode=0, stdout="", stderr=""),
+    ), patch.object(
+        version_contract,
+        "git_show",
+        return_value="versionMajor=1\nversionMinor=0\nversionPatch=12\nversionBuild=87572\n",
+    ):
+        expect(
+            version_contract.source_version_line_changed(
+                "prior-sha", "new-sha", Version(0, 3, 1, 5)
+            ),
+            True,
+        )
+    with patch.object(
+        version_contract.subprocess,
+        "run",
+        return_value=SimpleNamespace(returncode=1, stdout="", stderr=""),
+    ):
+        expect(
+            version_contract.source_version_line_changed(
+                "unrelated-sha", "new-sha", Version(0, 3, 1, 5)
+            ),
+            False,
+        )
+
+    # The same lower source line without proof of an explicit edit remains stale
+    # input and cannot roll the allocator backwards.
+    version, bump = classify_next(
+        Version(1, 0, 12, 87572),
+        "old",
+        "new",
+        Version(0, 3, 1, 5),
+        "stale source",
+    )
+    expect((version, bump), (Version(1, 0, 13, 87573), "patch"))
+
     version, bump = classify_next(
         previous,
         "old",

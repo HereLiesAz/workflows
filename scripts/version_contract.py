@@ -291,10 +291,22 @@ def classify_next(
     target_sha: str,
     source_version: Version | None,
     message: str,
+    *,
+    explicit_line_change: bool = False,
 ) -> tuple[Version, str]:
-    """Retain automatic feature classification, but share continuous counter allocation."""
+    """Allocate the next version without overriding an explicit owner-managed line edit."""
     source = source_version
     floor = max(previous.build, source.build if source else 0)
+    if (
+        explicit_line_change
+        and source is not None
+        and (source.major, source.minor) < (previous.major, previous.minor)
+    ):
+        bump = "major" if source.major != previous.major else "minor"
+        return (
+            Version(source.major, source.minor, source.patch + 1, floor + 1),
+            bump,
+        )
     if source is not None and source.major > previous.major:
         return advance_continuous(previous, Version(source.major, 0, 0, floor))
     if source is not None and (source.major, source.minor) > (previous.major, previous.minor):
@@ -302,6 +314,26 @@ def classify_next(
     if previous_source_sha != target_sha and FEATURE_RE.search(message):
         return advance_continuous(previous, Version(previous.major, previous.minor + 1, 0, floor))
     return advance_continuous(previous, source)
+
+
+def source_version_line_changed(
+    previous_source_sha: str, target_sha: str, source_version: Version | None
+) -> bool:
+    """True only when an in-order source commit explicitly changes major/minor."""
+    if not previous_source_sha or previous_source_sha == target_sha or source_version is None:
+        return False
+    ancestor = subprocess.run(
+        ["git", "merge-base", "--is-ancestor", previous_source_sha, target_sha],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    if ancestor.returncode != 0:
+        # A stale or unrelated build must never roll persisted version state backwards.
+        return False
+    prior_source = version_from_properties(git_show(previous_source_sha, "version.properties"))
+    return prior_source is not None and (
+        source_version.major, source_version.minor
+    ) != (prior_source.major, prior_source.minor)
 
 
 def advance_continuous(previous: Version, source: Version | None) -> tuple[Version, str]:
@@ -392,6 +424,13 @@ def apply_contract(
         if not state_source:
             state_source = target_sha
 
+        # Owner-managed major/minor edits are authoritative, including intentional
+        # downgrades such as 1.0 -> 0.3. Only accept them from a descendant of the
+        # previously processed source commit; stale builds cannot roll the line back.
+        explicit_line_change = source_version_line_changed(
+            state_source, target_sha, source_version
+        )
+
         # Migrate old counters before allocating the first new version. Some old
         # publishers reset build on every patch or only stored it in release assets.
         # Read actual publication evidence once; a failure must not allocate a lower build.
@@ -399,7 +438,7 @@ def apply_contract(
             migrated = json.loads(persisted_state).get("schema") == 2
         except (ValueError, AttributeError):
             migrated = False
-        if recorded is None and not migrated:
+        if recorded is None and not migrated and not explicit_line_change:
             floor = published_version_floor(
                 previous,
                 run("git", "tag", "--list"),
@@ -414,6 +453,12 @@ def apply_contract(
 
         if recorded is not None:
             version, bump = recorded, "reuse"
+        elif explicit_line_change and source_version is not None and (
+            source_version.major, source_version.minor
+        ) < (previous.major, previous.minor):
+            version, bump = classify_next(
+                previous, state_source, target_sha, source_version, "", explicit_line_change=True
+            )
         elif continuous:
             if on_default_branch and state_source != target_sha and state_version is not None and subprocess.run(
                 ["git", "merge-base", "--is-ancestor", target_sha, state_source],
@@ -428,6 +473,7 @@ def apply_contract(
                 target_sha,
                 source_version,
                 commit_messages(state_source, target_sha),
+                explicit_line_change=explicit_line_change,
             )
 
         # Fail early if this build may need an Android versionCode.

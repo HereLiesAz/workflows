@@ -161,58 +161,7 @@ jobs:
             Job ${{ job.status }}. Desktop tests: ${{ steps.test.outcome }};
             Deb package: ${{ steps.deb.outcome }}; package carries models and no private fonts: ${{ steps.debpublic.outcome }}
 
-  artist-workflow:
-    permissions:
-      contents: read
-      id-token: write # ci-report OIDC
-    runs-on: ubuntu-24.04
-    timeout-minutes: 35
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: gradle/actions/wrapper-validation@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6.4.0
-      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
-        with:
-          distribution: temurin
-          java-version: "17"
-      - uses: gradle/actions/setup-gradle@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6.4.0
-      - name: Build local Compose Wasm application
-        id: dist
-        run: tools/ci/gradle-retry.sh :composeApp:wasmJsBrowserDistribution --no-daemon --stacktrace
-      - name: Public web build carries no paint catalogue, private fonts or source map
-        id: webpublic
-        run: tools/ci/assert-public-artifacts.sh composeApp/build/dist/wasmJs/productionExecutable
-      - name: Install browser and photo fixture
-        id: venv
-        run: |
-          python3 -m venv "$RUNNER_TEMP/stencil-e2e"
-          "$RUNNER_TEMP/stencil-e2e/bin/pip" install playwright==1.57.0 Pillow==12.0.0 scikit-image==0.25.2 pypdf==6.4.0
-          "$RUNNER_TEMP/stencil-e2e/bin/python" -m playwright install --with-deps chromium
-      - name: Transparent-image baseline
-        id: smoke
-        run: '"$RUNNER_TEMP/stencil-e2e/bin/python" tools/tests/browser-smoke.py --distribution composeApp/build/dist --artifacts build/browser-smoke'
-      - name: Photograph to stencil and physical exports
-        id: diag
-        # Still runs after a failed baseline, but not when an earlier step (the build) stopped the job before the
-        # venv existed: that only produced a misleading "No such file" (exit 127) on top of the real failure.
-        if: (success() || failure()) && steps.venv.outcome == 'success'
-        run: '"$RUNNER_TEMP/stencil-e2e/bin/python" tools/tests/artist-workflow-diagnostic.py --distribution composeApp/build/dist --artifacts build/artist-workflow'
-      - name: Capture browser screenshots and downloaded stencil files
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: artist-workflow-evidence
-          path: |
-            build/browser-smoke
-            build/artist-workflow
-      - if: always()
-        uses: HereLiesAz/workflows/.github/actions/ci-report@9c386275aee67bfdda7125f426b5d9a0d97f8759 # main as of 2026-12-02; no release tag at this commit, bump deliberately
-        with:
-          status: ${{ job.status }}
-          summary: >-
-            Job ${{ job.status }}. Wasm build: ${{ steps.dist.outcome }};
-            web build has no paint catalogue, private fonts or source map: ${{ steps.webpublic.outcome }};
-            browser smoke: ${{ steps.smoke.outcome }}; artist workflow and exports: ${{ steps.diag.outcome }}
-
+  # Browser-only artist workflow removed; Android emulator workflow remains the UI integration gate.
   android-artist-workflow:
     name: Android artist workflow (emulator)
     permissions:

@@ -4,7 +4,7 @@
     "id": 1467921409,
     "full_name": "HereLiesAz/stencil-artist"
   },
-  "updated_at": "2026-12-24T11:34:48.700Z",
+  "updated_at": "2026-12-24T11:34:52.557Z",
   "workflows": {
     ".github/workflows/ci.yml": {
       "name": "CI",
@@ -67,15 +67,22 @@
             },
             "Android build and lint": {
               "run_attempt": 1,
-              "status": "in_progress",
-              "conclusion": null,
+              "status": "completed",
+              "conclusion": "failure",
               "html_url": "https://github.com/HereLiesAz/stencil-artist/actions/runs/51575678372/job/159406302851",
               "started_at": "2026-12-24T11:32:24Z",
-              "completed_at": null,
-              "steps_completed": 0,
-              "steps_total": 1,
-              "current_step": "Set up job",
-              "failed_steps": []
+              "completed_at": "2026-12-24T11:34:51Z",
+              "steps_completed": 16,
+              "steps_total": 16,
+              "current_step": null,
+              "failed_steps": [
+                {
+                  "name": "App unit tests",
+                  "conclusion": "failure",
+                  "number": 7,
+                  "completed_at": "2026-12-24T11:34:45Z"
+                }
+              ]
             },
             "Android artist workflow (emulator)": {
               "run_attempt": 1,
@@ -124,7 +131,7 @@
           "conclusion": null,
           "html_url": "https://github.com/HereLiesAz/stencil-artist/actions/runs/51575678372",
           "started_at": "2026-12-24T11:29:53Z",
-          "updated_at": "2026-12-24T11:34:48.700Z"
+          "updated_at": "2026-12-24T11:34:52.557Z"
         },
         {
           "run_id": 51575062244,

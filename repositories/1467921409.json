@@ -4,7 +4,7 @@
     "id": 1467921409,
     "full_name": "HereLiesAz/stencil-artist"
   },
-  "updated_at": "2026-12-24T14:22:50.973Z",
+  "updated_at": "2026-12-24T14:22:56.678Z",
   "workflows": {
     ".github/workflows/ci.yml": {
       "name": "CI",
@@ -26,15 +26,22 @@
             },
             "Android artist workflow (emulator)": {
               "run_attempt": 1,
-              "status": "in_progress",
-              "conclusion": null,
+              "status": "completed",
+              "conclusion": "failure",
               "html_url": "https://github.com/HereLiesAz/stencil-artist/actions/runs/51601740544/job/159491931597",
               "started_at": "2026-12-24T14:11:30Z",
-              "completed_at": null,
-              "steps_completed": 0,
-              "steps_total": 1,
-              "current_step": "Set up job",
-              "failed_steps": []
+              "completed_at": "2026-12-24T14:22:55Z",
+              "steps_completed": 14,
+              "steps_total": 14,
+              "current_step": null,
+              "failed_steps": [
+                {
+                  "name": "Boot Android and execute real stencil workflow",
+                  "conclusion": "failure",
+                  "number": 8,
+                  "completed_at": "2026-12-24T14:22:49Z"
+                }
+              ]
             },
             "Desktop build and package": {
               "run_attempt": 1,
@@ -121,7 +128,7 @@
           "sha": "57644276b1a542a047f721f6ea80b3ce56c4da45",
           "branch": "fix/mobile-progression-toggle-smoke",
           "status": "in_progress",
-          "updated_at": "2026-12-24T14:22:50.973Z",
+          "updated_at": "2026-12-24T14:22:56.678Z",
           "source_updated_at": "2026-12-24T14:12:17Z",
           "run_number": 470,
           "run_attempt": 1,

@@ -4,7 +4,7 @@
     "id": 1504399981,
     "full_name": "HereLiesAz/lunchheir"
   },
-  "updated_at": "2026-12-24T18:25:28.001Z",
+  "updated_at": "2026-12-24T18:25:32.332Z",
   "workflows": {
     ".github/workflows/ci.yml": {
       "name": "Lunch Heir CI",
@@ -91,15 +91,22 @@
           "jobs": {
             "verify": {
               "run_attempt": 1,
-              "status": "in_progress",
-              "conclusion": null,
+              "status": "completed",
+              "conclusion": "failure",
               "html_url": "https://github.com/HereLiesAz/lunchheir/actions/runs/51642401102/job/159628035299",
               "started_at": "2026-12-24T18:18:43Z",
-              "completed_at": null,
-              "steps_completed": 0,
-              "steps_total": 1,
-              "current_step": "Set up job",
-              "failed_steps": []
+              "completed_at": "2026-12-24T18:25:30Z",
+              "steps_completed": 8,
+              "steps_total": 8,
+              "current_step": null,
+              "failed_steps": [
+                {
+                  "name": "Verify style, unit tests and the GitHub debug build",
+                  "conclusion": "failure",
+                  "number": 4,
+                  "completed_at": "2026-12-24T18:25:27Z"
+                }
+              ]
             }
           },
           "reports": {
@@ -115,7 +122,7 @@
           "sha": "192583cefbbfcae5ff9eb8a36ef8c00618abbe4e",
           "branch": "fix/widget-restore-folder-grid-bounds",
           "status": "in_progress",
-          "updated_at": "2026-12-24T18:25:28.001Z",
+          "updated_at": "2026-12-24T18:25:32.332Z",
           "source_updated_at": "2026-12-24T18:18:44Z",
           "run_number": 386,
           "run_attempt": 1,

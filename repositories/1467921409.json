@@ -4,7 +4,7 @@
     "id": 1467921409,
     "full_name": "HereLiesAz/stencil-artist"
   },
-  "updated_at": "2026-12-24T13:12:33.530Z",
+  "updated_at": "2026-12-24T13:12:39.877Z",
   "workflows": {
     ".github/workflows/ci.yml": {
       "name": "CI",
@@ -50,15 +50,22 @@
             },
             "artist-workflow": {
               "run_attempt": 1,
-              "status": "in_progress",
-              "conclusion": null,
+              "status": "completed",
+              "conclusion": "failure",
               "html_url": "https://github.com/HereLiesAz/stencil-artist/actions/runs/51590600929/job/159454716562",
               "started_at": "2026-12-24T13:02:53Z",
-              "completed_at": null,
-              "steps_completed": 0,
-              "steps_total": 0,
+              "completed_at": "2026-12-24T13:12:38Z",
+              "steps_completed": 16,
+              "steps_total": 16,
               "current_step": null,
-              "failed_steps": []
+              "failed_steps": [
+                {
+                  "name": "Transparent-image baseline",
+                  "conclusion": "failure",
+                  "number": 9,
+                  "completed_at": "2026-12-24T13:11:10Z"
+                }
+              ]
             },
             "Desktop build and package": {
               "run_attempt": 1,
@@ -114,7 +121,7 @@
           "sha": "dc00ddb507a01e715ebfdfa7478e917418718697",
           "branch": "fix/stencil-fux-host-tests-and-views-smoke",
           "status": "in_progress",
-          "updated_at": "2026-12-24T13:12:33.530Z",
+          "updated_at": "2026-12-24T13:12:39.877Z",
           "source_updated_at": "2026-12-24T13:02:57Z",
           "run_number": 463,
           "run_attempt": 1,

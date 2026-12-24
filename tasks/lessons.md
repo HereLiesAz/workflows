@@ -22,3 +22,10 @@ Rules written after corrections. Read before changing controller workflows or re
 - Every PR commit can trigger a `synchronize` validation. Closing and reopening the PR triggers another `reopened` validation even when the head SHA is unchanged.
 - PR #396 had four close/reopen cycles; duplicate `validate-controller` runs were cancelled before their steps by the existing concurrency rule. Do not change the workflow to hide this; batch edits and use the failed-job rerun action when a check needs repeating.
 - Repository sync already batches central writes into one atomic commit and skips no-op writes. Keep its regression test; do not add another write layer.
+
+
+## 2026-12-24 — Keep local Git test setup separate from Git commands
+
+- The upstream-sync test helper `run()` always executes `git`; use `Path.mkdir()` for filesystem setup instead of passing shell utilities such as `mkdir` through it.
+- Model the upstream and downstream branches with separate bare remotes. If both worktrees push to one bare remote, the target's test commit advances the upstream remote and makes the later upstream push non-fast-forward; the test no longer represents two independent branches.
+- When a local merge regression fails, inspect the exact command and remote topology before changing the production merge policy.

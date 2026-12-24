@@ -29,3 +29,10 @@ Rules written after corrections. Read before changing controller workflows or re
 - The upstream-sync test helper `run()` always executes `git`; use `Path.mkdir()` for filesystem setup instead of passing shell utilities such as `mkdir` through it.
 - Model the upstream and downstream branches with separate bare remotes. If both worktrees push to one bare remote, the target's test commit advances the upstream remote and makes the later upstream push non-fast-forward; the test no longer represents two independent branches.
 - When a local merge regression fails, inspect the exact command and remote topology before changing the production merge policy.
+
+
+## 2026-12-24 — Recheck webhook state before changing the Worker
+
+- A prior generic registration failure is not proof that every target still needs diagnostics. Re-read manifests after the next scheduled sync and inspect archived status before planning a production Worker change.
+- Treat archived repositories as intentionally excluded from webhook registration; do not try to repair a stale `worker_url_configured=false` flag on an archived repository.
+- Verify the registered event set and a real gateway dispatch for the target repository before calling webhook onboarding complete.

@@ -189,10 +189,10 @@ test("bound central identities distinguish two source workflows sharing a deploy
     central_workflow: workflow.path, workflow_path: ".github/workflows/connector.yml",
     target_event_name: "push", target_ref: "main", cancellation_ref: "refs/heads/main", target_action: "", target_base_ref: "" };
   const key = await boundCentralIdentity(central, workflow, registered, async () => binding);
-  assert.equal(key, '["42",14,".github/workflows/connector.yml","change","refs/heads/main","",""]');
+  assert.equal(key, '["42",".github/workflows/connector.yml"]');
   assert.notEqual(key, await boundCentralIdentity(central, workflow, registered,
     async () => ({...binding, workflow_path:".github/workflows/relay.yml"})));
-  assert.notEqual(key, await boundCentralIdentity(central, workflow, registered,
+  assert.equal(key, await boundCentralIdentity(central, workflow, registered,
     async () => ({...binding, cancellation_ref:"refs/heads/feature"})));
   assert.equal(await boundCentralIdentity(central, workflow, registered, async () => null), null);
 });
@@ -270,8 +270,7 @@ test("shared CodeQL identity cancels only the older exact source across differen
 test("central action identity spans refs, commits, events and executor pools only within the originating repo", async () => {
   const { boundCentralIdentity } = await import("../src/smart-cancel.js");
   const path = ".github/workflows/android-play-release.yml";
-  const current = { id: 300, workflow_id: 14, path: ".github/workflows/ci-validation.yml",
-    created_at: stamp(0), status: "queued" };
+  const current = {...run(300,"queued"), workflow_id:14, path:".github/workflows/ci-validation.yml", created_at:stamp(0)};
   const binding = (repository_id, repository, cancellation_ref, target_event_name, workflow_path=path) => ({
     central_run_id: "300", repository_id, repository, central_workflow: current.path,
     workflow_path, target_event_name, target_ref: "main", cancellation_ref
@@ -289,9 +288,9 @@ test("central action identity spans refs, commits, events and executor pools onl
 test("same originating repo action cancels under-halfway duplicates across executor pools, but not another repo", async () => {
   const { boundCentralIdentity } = await import("../src/smart-cancel.js");
   const action = ".github/workflows/android-play-release.yml";
-  const current = {...run(500,"queued"), path:".github/workflows/ci-validation.yml", created_at:stamp(0)};
-  const old = {...run(499,"in_progress",9), path:current.path, created_at:stamp(-1)};
-  const otherRepoOld = {...run(498,"queued"), path:current.path, created_at:stamp(-2)};
+  const current = {...run(500,"queued"), workflow_id:14, path:".github/workflows/ci-validation.yml", created_at:stamp(0)};
+  const old = {...run(499,"in_progress",9), workflow_id:14, path:current.path, created_at:stamp(-1)};
+  const otherRepoOld = {...run(498,"queued"), workflow_id:14, path:current.path, created_at:stamp(-2)};
   const binding = (r, repository_id, repository) => ({
     central_run_id:String(r.id), repository_id:String(repository_id), repository,
     central_workflow:current.path, workflow_path:action, target_event_name:"push",

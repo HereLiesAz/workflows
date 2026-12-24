@@ -23,13 +23,28 @@ test("drops events with no consumer", () => {
   assert.ok(webhookDropReason(2, "pull_request", consumers));
 });
 
+test("workflow_run prefilter strictly matches the named upstream workflow", () => {
+  const map = {"1": {repository:"HereLiesAz/one",events:["workflow_run"],routing:{workflow_run:[
+    {workflows:["Build*","!Build nightly"],types:["requested"],branches:["release/**"]},
+  ]}}};
+  const requested = {action:"requested",workflow_run:{name:"Build API",head_branch:"release/1"}};
+  assert.equal(webhookDropReason(1,"workflow_run",map),null);
+  assert.equal(routingDropReason(1,"workflow_run",requested,map),null);
+  assert.ok(routingDropReason(1,"workflow_run",{...requested,workflow_run:{name:"Deploy",head_branch:"release/1"}},map));
+  assert.ok(routingDropReason(1,"workflow_run",{...requested,workflow_run:{name:"Build nightly",head_branch:"release/1"}},map));
+  assert.ok(routingDropReason(1,"workflow_run",{...requested,action:"completed"},map));
+  assert.ok(routingDropReason(1,"workflow_run",{...requested,workflow_run:{name:"Build API",head_branch:"main"}},map));
+  assert.ok(routingDropReason(1,"workflow_run",{...requested,workflow_run:{head_branch:"release/1"}},map));
+  assert.ok(routingDropReason(1,"workflow_run",requested,{"1":{events:["workflow_run"],routing:{workflow_run:[{}]}}}));
+});
+
 test("drops repositories that are not registered", () => {
   assert.match(webhookDropReason(3, "push", consumers), /not registered/);
   assert.ok(webhookDropReason("__proto__", "push", consumers));
   assert.ok(webhookDropReason("toString", "push", consumers));
 });
 
-test("generated map: every registered repository forwards push, never workflow_run", () => {
+test("generated map: every registered repository forwards push and only registered event consumers", () => {
   const ids = Object.keys(EVENT_CONSUMERS);
   assert.ok(ids.length > 0);
   for (const id of ids) {

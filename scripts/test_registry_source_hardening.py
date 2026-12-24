@@ -148,6 +148,8 @@ class ManifestHashes(unittest.TestCase):
     """An edited source must carry its new hash in the manifest and in the semantic catalog."""
 
     def test_manifest_hash_matches_registered_source(self):
+        # The registry digest covers the complete immutable workflow snapshot, including
+        # centralized action pins; update the manifest whenever that snapshot changes.
         checked = 0
         for manifest_path in sorted((ROOT / "registry").glob("*/manifest.json")):
             manifest = json.loads(manifest_path.read_text(encoding="utf-8"))

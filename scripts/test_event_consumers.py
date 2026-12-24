@@ -104,16 +104,17 @@ manifest = {"workflows": {
     "c": {"status": "active", "registry_source": "c.yml"},
     "d": {"status": "active", "registry_source": "d.yml"},
     "e": {"status": "active", "registry_source": "e.yml"},
-    "f": {"status": "local", "registry_source": "f.yml"},
+    "f": {"status": "active", "registry_source": "f.yml"},
+    "g": {"status": "active", "registry_source": "g.yml"},
 }}
 events = repository_events(manifest, sources.__getitem__)
-assert events == ["create", "delete", "issue_comment", "issues", "label", "pull_request", "push"], events
+assert events == ["create", "delete", "issue_comment", "issues", "label", "pull_request", "push", "workflow_run"], events
 assert repository_events({"workflows": {}}, sources.__getitem__) == ["push"]
 rules = repository_routing_rules(manifest, sources.__getitem__)
 assert rules["pull_request"] == [{"types": ["opened"]}]
 assert rules["push"] == [{"branches": ["release/*"]}]
 assert rules["issues"] == [{}]
-assert "workflow_run" not in rules
+assert rules["workflow_run"] == [{"workflows": ["CI"], "types": ["requested"]}]
 assert "schedule" not in rules
 assert "pull_request_target" not in rules
 

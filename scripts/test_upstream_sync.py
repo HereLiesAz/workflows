@@ -184,7 +184,7 @@ def test_directory_rename_keeps_downstream_additions_in_original_package_path(ro
     write(target, "downstream-marker.txt", "must survive\\n")
     target_sha = commit(target, "downstream adds folder feature")
     run(target, "push", "origin", "16-dev")
-    run(upstream, "mkdir", "-p", "lawnchair/src/app/lawnchair/gestures/folder")
+    (upstream / "lawnchair/src/app/lawnchair/gestures/folder").mkdir(parents=True, exist_ok=True)
     for name in ("FolderA.kt", "FolderB.kt", "FolderC.kt"):
         run(upstream, "mv", f"lawnchair/src/app/lawnchair/folder/{name}", f"lawnchair/src/app/lawnchair/gestures/folder/{name}")
     upstream_sha = commit(upstream, "upstream moves folder gesture sources")

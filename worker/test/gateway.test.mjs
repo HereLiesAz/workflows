@@ -17,6 +17,7 @@ register(
 const { default: worker } = await import("../src/index.js");
 const { createRemoteRunToken } = await import("../src/remote-run.js");
 const { RemoteRunRegistryStore } = await import("../src/remote-run-registry.js");
+const { webhookEvents } = await import("../src/webhook-events.js");
 const { forgetReleaseLookups, RELEASE_LOOKUP_TTL_SECONDS } = await import("../src/release-lookup.js");
 
 // /download/<repository> keeps a successful release lookup for a minute; each test starts cold.
@@ -682,4 +683,11 @@ test("secondary has a separate signing key and cannot issue an origin push",asyn
   assert.equal((await worker.fetch(make("workflow_job",{...secondary,id:123}),ENV)).status,403);
   assert.equal((await worker.fetch(make("workflow_job",secondary,webhookSecret()),ENV)).status,401);
   assert.equal((await worker.fetch(make("workflow_job",secondary,webhookSecret(),"/webhook"),ENV)).status,403);
+});
+
+
+test("webhook subscriptions exclude Actions-only workflow_dispatch triggers", () => {
+  assert.deepEqual(webhookEvents(["push", "workflow_dispatch", "workflow_run", "workflow_job"]), ["push", "workflow_job", "workflow_run"]);
+  assert.deepEqual(webhookEvents(["workflow_dispatch"]), []);
+  assert.deepEqual(webhookEvents(["push", "push"]), ["push"]);
 });

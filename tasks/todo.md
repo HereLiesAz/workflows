@@ -40,7 +40,9 @@ gateway, sync-*, validate-controller, ci-validation (OIDC check at index.js:864)
 - [x] Preserve Lunch Heir automation, four-part version state, branding, backup, Folder/Group and smart-folder feature files.
 - [x] Verify merge parents, owned paths, stale-event handling, idempotency and non-force push ordering in integration tests.
 - [x] Document the operational contract in `docs/UPSTREAM_SYNC.md`.
-- [ ] Run the full controller validation suite and merge the feature PR after required checks pass.
-- [ ] Trigger Lunch Heir synchronization; verify build/CI outcome and exact upstream/downstream ancestry.
+- [x] Run the full controller validation suite and merge the feature PR: PR #400 merged at `fbe78b674d8dec3de58162a5dfaf8d2c34349ad1`; `Validate controller` passed on run `51599073537`. The separate Cloudflare Workers Builds check reported failure on the PR, but no Worker source changed.
+- [ ] Trigger Lunch Heir synchronization; verify build/CI outcome and exact upstream/downstream ancestry. The target tracker supports `workflow_dispatch`, but no workflow-dispatch action is exposed by the connected GitHub tools; do not claim a dispatch. The daily tracker schedule remains the next automatic attempt.
+- [x] Re-audit webhook registration state: 16 repository manifests still have `worker_url_configured=false`, including Stencil Artist; Stencil has no gateway events. Registration attempts still return a generic GitHub API 422.
+- [ ] Add sanitized registration diagnostics to the OIDC-protected Worker `/register` response, add tests, deploy, and retry the 16 registrations. This changes the production Worker response and remains held pending explicit approval.
 - [x] Diagnose the 2026-12-24 folder conflicts: upstream moved common gesture sources into `gestures/folder`; Git's directory-rename detection tried to relocate fork-added Kotlin files into that path. Add a Lunch Heir-only profile switch that keeps those downstream additions at their existing package path, with a local-Git regression test. Preserve the Lunch Heir README explicitly.
 - [ ] Manually integrate the remaining shared `LawnchairBackup.kt` conflict. Upstream's staged, rollback-safe restore pipeline supersedes the fork's in-process preference reload; retain the independent Lunch Heir backup creation improvements only where compatible. Do not blanket-preserve this file.

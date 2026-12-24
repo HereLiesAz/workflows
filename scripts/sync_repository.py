@@ -404,7 +404,7 @@ fi""",
             },
             "shell": "bash",
             "run": '''set -euo pipefail
-payload="$(jq -n --arg state "pending" --arg context "$STATUS_CONTEXT" --arg description "Running from HereLiesAz/workflows." --arg target_url "$DETAILS_URL" '{state:$state,context:$context,description:$description,target_url:$target_url}')"
+payload="$(jq -n --arg state "pending" --arg context "$STATUS_CONTEXT" --arg target_run_id "$TARGET_RUN_ID" --arg description "Central run for target workflow run $target_run_id." --arg target_url "$DETAILS_URL" '{state:$state,context:$context,description:$description,target_url:$target_url}')"
 if ! output="$(gh api --method POST "repos/${TARGET_REPOSITORY}/statuses/${TARGET_CHECK_SHA}" --input - <<<"$payload" 2>&1)"; then
   echo "::warning::Could not post target status: $output"
 fi''',
@@ -425,10 +425,10 @@ fi''',
             "run": '''set -euo pipefail
 if [[ "$FAILED" == "true" ]]; then
   state="failure"
-  description="Central workflow failed."
+  description="Central workflow failed for target workflow run $TARGET_RUN_ID."
 else
   state="success"
-  description="Central workflow completed successfully."
+  description="Central workflow completed successfully for target workflow run $TARGET_RUN_ID."
 fi
 payload="$(jq -n --arg state "$state" --arg context "$STATUS_CONTEXT" --arg description "$description" --arg target_url "$DETAILS_URL" '{state:$state,context:$context,description:$description,target_url:$target_url}')"
 # The final status is what the target repository sees, so a rate-limited or
@@ -559,34 +559,54 @@ def build_proxy(source_text: str, source_path: str, source_hash: str, workflow_n
 _TRACKER_BOOKKEEPING_JOBS = {"central_check_start", "central_check_finish"}
 
 _HANDOFF_SCRIPT = r"""set -euo pipefail
-# The build runs in HereLiesAz/workflows. Its result is reported on this commit as the
-# commit status named below: pending when the central run starts, then success or
-# failure. This job only points there and ends, so it never holds a runner while the
-# central run waits for one. (Trackers that followed the central run job-by-job held a
-# runner each for the whole build; under the account's concurrent-job limit they
-# starved the very runs they were waiting on: 2026-10-01, illumera waited 3h to start.)
-# No status at all means the gateway intentionally skipped this event.
-{
-  echo "### Runs in HereLiesAz/workflows"
-  echo
-  echo "Result: commit status \`$STATUS_CONTEXT\` on \`$TARGET_SHA\`."
-  echo "Central runs: $GITHUB_SERVER_URL/HereLiesAz/workflows/actions"
-} >> "$GITHUB_STEP_SUMMARY"
-echo "Result is reported as commit status '$STATUS_CONTEXT' on $TARGET_SHA."
+# Prefer the central check run's details_url, correlated by this exact target run ID.
+# Legacy central workflows also publish a commit status with the same run ID in its description.
+central_url=""
+for attempt in {1..10}; do
+  checks="$(gh api "repos/${GITHUB_REPOSITORY}/commits/${TARGET_SHA}/check-runs?per_page=100" 2>/dev/null || true)"
+  if [[ -n "$checks" ]]; then
+    central_url="$(jq -r --arg name "$TARGET_WORKFLOW_NAME" --arg run_id "$GITHUB_RUN_ID" '
+      [.check_runs[]? | select(.name == $name and .external_id == $run_id and .details_url != null)]
+      | sort_by(.created_at) | last | .details_url // empty' <<<"$checks")"
+  fi
+  if [[ -z "$central_url" ]]; then
+    statuses="$(gh api "repos/${GITHUB_REPOSITORY}/commits/${TARGET_SHA}/statuses?per_page=100" 2>/dev/null || true)"
+    if [[ -n "$statuses" ]]; then
+      central_url="$(jq -r --arg context "$STATUS_CONTEXT" --arg expected "target workflow run $GITHUB_RUN_ID." '
+        [.[] | select(.context == $context and (.description | contains($expected)) and .target_url != null)]
+        | sort_by(.created_at) | last | .target_url // empty' <<<"$statuses")"
+      if [[ -z "$central_url" ]]; then
+        central_url="$(jq -r --arg context "$STATUS_CONTEXT" '
+          [.[] | select(.context == $context and .target_url != null)]
+          | sort_by(.created_at) | last | .target_url // empty' <<<"$statuses")"
+      fi
+    fi
+  fi
+  if [[ -n "$central_url" ]]; then
+    echo "Central run: $central_url"
+    echo "Central run: [$central_url]($central_url)" >> "$GITHUB_STEP_SUMMARY"
+    echo "Central run URL: $central_url"
+    exit 0
+  fi
+  sleep 2
+done
+echo "::warning::No central run URL found yet for target workflow run $GITHUB_RUN_ID."
+echo "Central runs: $GITHUB_SERVER_URL/HereLiesAz/workflows/actions" >> "$GITHUB_STEP_SUMMARY"
+echo "Central run URL is not available yet; see $GITHUB_SERVER_URL/HereLiesAz/workflows/actions."
 """
 
 
 def _build_target_run_tracker(proxy: str, source_path: str, central_text: str) -> str:
-    """Point the target repository at its centralized run, without waiting on it.
+    """Point the target repository at its exact centralized run.
 
     The tracker keeps the source workflow's name and triggers, so the repository's
-    workflow list still shows what it runs. It has one short job that names the commit
-    status carrying the central run's result and ends. It never dispatches, builds or
-    polls: the central run's own commit status (pending, then success/failure) is the
-    only result, so a tracker can never report a build that did not happen.
+    workflow list still shows what it runs. Its single short job resolves the central
+    run URL from the correlated check run (or legacy commit status), polls for at most
+    twenty seconds, then exits. It never dispatches, builds, or waits for the build.
     """
 
     header, doc = _proxy_doc(proxy)
+    workflow_name = str(doc.get("name") or source_path)
     if TRACKER_MARKER not in header:
         header += TRACKER_MARKER
 
@@ -595,7 +615,7 @@ def _build_target_run_tracker(proxy: str, source_path: str, central_text: str) -
     if not [job_id for job_id in central_jobs if job_id not in _TRACKER_BOOKKEEPING_JOBS]:
         raise ValueError(f"central workflow for {source_path} has no jobs to mirror")
 
-    doc["permissions"] = {}
+    doc["permissions"] = {"checks": "read", "statuses": "read"}
     doc["jobs"] = {
         "central": {
             "name": "Hand-off",
@@ -604,8 +624,10 @@ def _build_target_run_tracker(proxy: str, source_path: str, central_text: str) -
             "steps": [{
                 "name": "Point to central result",
                 "env": {
+                    "GH_TOKEN": "${{ github.token }}",
                     "STATUS_CONTEXT": source_path,
                     "TARGET_SHA": "${{ github.event.pull_request.head.sha || github.sha }}",
+                    "TARGET_WORKFLOW_NAME": workflow_name,
                 },
                 "shell": "bash",
                 "run": _HANDOFF_SCRIPT,

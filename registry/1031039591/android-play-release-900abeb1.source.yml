@@ -5,12 +5,7 @@ name: Android Play Release
 on:
   push:
     branches: [main]
-  workflow_dispatch:
-    inputs:
-      publish_play:
-        description: "Publish the Android bundle to the Google Play internal track"
-        type: boolean
-        default: false
+
 jobs:
   hand-off:
     runs-on: ubuntu-latest

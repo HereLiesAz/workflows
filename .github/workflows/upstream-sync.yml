@@ -151,7 +151,7 @@ jobs:
         run: |
           set -euo pipefail
           payload="$(jq -n --arg name "$CHECK_NAME" --arg sha "$TARGET_CHECK_SHA" --arg url "$DETAILS_URL" \
-            '{name:$name,head_sha:$sha,status:"in_progress",details_url:$url,output:{title:$name,summary:"Running in HereLiesAz/workflows."}}')"
+            '{name:$name,head_sha:$sha,status:"in_progress",details_url:$url,output:{title:$name,summary:"Running in the central workflow controller."}}')"
           response="$(gh api --method POST "repos/${TARGET_REPOSITORY}/check-runs" --input - <<<"$payload")"
           echo "check_id=$(jq -r '.id' <<<"$response")" >> "$GITHUB_OUTPUT"
 

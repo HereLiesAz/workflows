@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone, timedelta
 
-from replay_failed_play import recovery_candidate, failed_checkout_run
+from replay_failed_play import recovery_candidate, failed_checkout_run, RECOVERY_CONTEXT_SUFFIX
 
 NOW = datetime(2026, 10, 14, 3, 0, tzinfo=timezone.utc)
 REPO = "HereLiesAz/CueDetat"
@@ -16,27 +16,43 @@ URL = "https://github.com/HereLiesAz/workflows/actions/runs/38494133156"
 
 class FakeGitHub:
     def __init__(self, *, changed=False, state="failure", failing_step="Checkout repository",
-                 timestamp="2026-10-14T01:10:25Z", newer_status=None):
+                 timestamp="2026-10-14T01:10:25Z", newer_status=None, replay_marker=None):
         self.changed = changed
         self.state = state
         self.failing_step = failing_step
         self.timestamp = timestamp
         self.newer_status = newer_status
+        self.replay_marker = replay_marker
+        self.statuses_by_sha = {}
+        self.posted_statuses = []
         self.calls = []
 
     def json(self, method, path, body=None):
         self.calls.append((method, path))
+        if method == "POST" and path.startswith(f"/repos/{REPO}/statuses/"):
+            sha = path.rsplit("/", 1)[-1]
+            status = {**body, "updated_at": NOW.isoformat().replace("+00:00", "Z")}
+            self.statuses_by_sha.setdefault(sha, [])
+            self.statuses_by_sha[sha] = [
+                item for item in self.statuses_by_sha[sha]
+                if item.get("context") != status.get("context")
+            ] + [status]
+            self.posted_statuses.append((sha, status))
+            return None
         if path == f"/repos/{REPO}/commits?sha=main&per_page=15":
             return [
                 {"sha": HEAD_SHA, "commit": {"message": "chore(version): 1.10.23.1 (patch) [skip ci]"}},
                 {"sha": FAILED_SHA, "commit": {"message": "Merge pull request #283"}},
             ]
         if path == f"/repos/{REPO}/commits/{HEAD_SHA}/status":
+            statuses = list(self.statuses_by_sha.get(HEAD_SHA, []))
             if self.newer_status is not None:
-                return {"statuses": [{"context": PATH, "state": self.newer_status}]}
-            return {"statuses": []}
+                statuses.append({"context": PATH, "state": self.newer_status})
+            if self.replay_marker is not None:
+                statuses.append(self.replay_marker)
+            return {"statuses": statuses}
         if path == f"/repos/{REPO}/commits/{FAILED_SHA}/status":
-            return {"statuses": [{
+            return {"statuses": list(self.statuses_by_sha.get(FAILED_SHA, [])) + [{
                 "context": PATH, "state": self.state,
                 "target_url": URL, "updated_at": self.timestamp,
             }]}
@@ -55,6 +71,21 @@ class FakeGitHub:
 
 gh = FakeGitHub()
 assert recovery_candidate(gh, gh, REPO, "main", PATH, NOW) == HEAD_SHA
+for marker_state, marker_age, expected in (
+    ("success", timedelta(days=1), None),
+    ("pending", timedelta(minutes=20), None),
+    ("success", timedelta(days=8), HEAD_SHA),
+    ("pending", timedelta(hours=2), HEAD_SHA),
+):
+    marker = {
+        "context": PATH + RECOVERY_CONTEXT_SUFFIX,
+        "state": marker_state,
+        "updated_at": (NOW - marker_age).isoformat().replace("+00:00", "Z"),
+    }
+    assert recovery_candidate(
+        FakeGitHub(replay_marker=marker), FakeGitHub(), REPO, "main", PATH, NOW
+    ) == expected
+
 assert ("GET", f"/repos/{REPO}/commits/{FAILED_SHA}/status") in gh.calls
 assert gh.calls[-1] == ("GET", "/repos/HereLiesAz/workflows/actions/runs/38494133156/jobs?per_page=100")
 
@@ -137,7 +168,9 @@ with tempfile.TemporaryDirectory() as scratch:
             }},
         }), encoding="utf-8")
         central = Central()
-        results = replay_module.replay(RegistryTarget(), central, NOW)
+        target = RegistryTarget()
+        recovery_url = "https://github.com/HereLiesAz/workflows/actions/runs/555"
+        results = replay_module.replay(target, central, NOW, recovery_url)
         assert results == [{"repository": REPO, "source": PATH, "sha": HEAD_SHA}]
         assert central.dispatched == [(
             "/repos/HereLiesAz/workflows/actions/workflows/gateway.yml/dispatches",
@@ -149,6 +182,15 @@ with tempfile.TemporaryDirectory() as scratch:
                 },
             },
         )]
+        assert [status["state"] for _, status in target.posted_statuses] == ["pending", "success"]
+        assert all(
+            status["context"] == PATH + RECOVERY_CONTEXT_SUFFIX
+            and status["target_url"] == recovery_url
+            for _, status in target.posted_statuses
+        )
+        # A second publisher repair cannot redispatch the same failed checkout.
+        assert replay_module.replay(target, central, NOW, recovery_url) == []
+        assert len(central.dispatched) == 1
 
         # An already-successful release must never dispatch a new Play upload.
         central = Central()

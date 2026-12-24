@@ -3,7 +3,8 @@
 
 A green target-repository hand-off is not evidence of publication. This recovery
 runs only after a validated central publisher change. It never changes target
-repositories and never retries a build that reached publishing.
+source files or workflows; it writes a separate commit-status marker to prevent
+replaying the same checkout failure. It never retries a build that reached publishing.
 """
 from __future__ import annotations
 
@@ -29,6 +30,8 @@ FAILURE_URL = re.compile(
     re.IGNORECASE,
 )
 RECOVERY_WINDOW = timedelta(days=7)
+PENDING_RECOVERY_TTL = timedelta(hours=1)
+RECOVERY_CONTEXT_SUFFIX = ":play-checkout-recovery"
 
 
 def failed_checkout_run(central_gh: GitHub, target_url: str) -> bool:
@@ -69,6 +72,7 @@ def recovery_candidate(
 
     Ignore a newer generated version bump, never a newer untested code change.
     A newer successful/pending release status always wins over an older failure.
+    A recent recovery marker suppresses repeated dispatches for the same workflow.
     """
     commits = gh.json(
         "GET", f"/repos/{repository}/commits?sha={default_branch}&per_page=15"
@@ -76,11 +80,32 @@ def recovery_candidate(
     if not commits:
         return None
     head_sha = str(commits[0]["sha"])
+    recovery_context = source_path + RECOVERY_CONTEXT_SUFFIX
     for commit in commits:
         sha = str(commit["sha"])
         statuses = gh.json("GET", f"/repos/{repository}/commits/{sha}/status")
+        status_list = statuses.get("statuses", [])
+        replay_marker = next(
+            (s for s in status_list if s.get("context") == recovery_context),
+            None,
+        )
+        if replay_marker is not None:
+            modified = datetime.fromisoformat(
+                str(replay_marker["updated_at"]).replace("Z", "+00:00")
+            )
+            age = now - modified
+            if timedelta(0) <= age <= RECOVERY_WINDOW and (
+                replay_marker.get("state") == "success"
+                or (
+                    replay_marker.get("state") == "pending"
+                    and age <= PENDING_RECOVERY_TTL
+                )
+            ):
+                # One accepted recovery per target workflow/SHA window. A fresh
+                # pending marker also serializes overlapping controller pushes.
+                return None
         matching = next(
-            (s for s in statuses.get("statuses", []) if s.get("context") == source_path),
+            (s for s in status_list if s.get("context") == source_path),
             None,
         )
         if matching is not None:
@@ -102,7 +127,12 @@ def recovery_candidate(
     return None
 
 
-def replay(gh: GitHub, central_gh: GitHub, now: datetime) -> list[dict[str, str]]:
+def replay(
+    gh: GitHub,
+    central_gh: GitHub,
+    now: datetime,
+    recovery_url: str = "",
+) -> list[dict[str, str]]:
     """Recover active Play bindings, not an invented hard-coded list of projects."""
     dispatched = []
     for manifest_path in sorted((ROOT / "registry").glob("*/manifest.json")):
@@ -139,6 +169,18 @@ def replay(gh: GitHub, central_gh: GitHub, now: datetime) -> list[dict[str, str]
             if head_sha is None:
                 continue
 
+            # Mark the target SHA before dispatch so a later publisher repair cannot
+            # replay the same checkout failure again. A stale pending marker expires in
+            # one hour; an accepted dispatch suppresses repeats for the recovery window.
+            recovery_context = source_path + RECOVERY_CONTEXT_SUFFIX
+            recovery_url = recovery_url or f"https://github.com/{CENTRAL_REPOSITORY}/actions"
+            marker = {
+                "state": "pending",
+                "context": recovery_context,
+                "description": "One Play checkout recovery dispatch is being submitted; this is not the release result.",
+                "target_url": recovery_url,
+            }
+            gh.json("POST", f"/repos/{repository}/statuses/{head_sha}", marker)
             # Dispatch through the existing gateway; it revalidates registry, profile,
             # owner and source SHA. This creates a *new* run using the fixed publisher.
             inputs = {
@@ -147,10 +189,31 @@ def replay(gh: GitHub, central_gh: GitHub, now: datetime) -> list[dict[str, str]
                 "target_ref": head_sha,
                 "inputs_json": '{"dry_run":false}',
             }
-            central_gh.json(
+            try:
+                central_gh.json(
+                    "POST",
+                    f"/repos/{CENTRAL_REPOSITORY}/actions/workflows/gateway.yml/dispatches",
+                    {"ref": "main", "inputs": inputs},
+                )
+            except Exception:
+                gh.json(
+                    "POST",
+                    f"/repos/{repository}/statuses/{head_sha}",
+                    {
+                        **marker,
+                        "state": "failure",
+                        "description": "Play checkout recovery dispatch failed; a later repair may retry.",
+                    },
+                )
+                raise
+            gh.json(
                 "POST",
-                f"/repos/{CENTRAL_REPOSITORY}/actions/workflows/gateway.yml/dispatches",
-                {"ref": "main", "inputs": inputs},
+                f"/repos/{repository}/statuses/{head_sha}",
+                {
+                    **marker,
+                    "state": "success",
+                    "description": "Play checkout recovery dispatch accepted; inspect the linked central run for the release result.",
+                },
             )
             dispatched.append({"repository": repository, "source": source_path, "sha": head_sha})
             print(f"Replaying {repository}:{source_path} at {head_sha}")
@@ -160,7 +223,15 @@ def replay(gh: GitHub, central_gh: GitHub, now: datetime) -> list[dict[str, str]
 def main() -> int:
     target_gh = GitHub(os.environ.get("GH_TOKEN", ""))
     central_gh = GitHub(os.environ.get("CENTRAL_GITHUB_TOKEN", ""))
-    dispatched = replay(target_gh, central_gh, datetime.now(timezone.utc))
+    server = os.environ.get("GITHUB_SERVER_URL", "https://github.com")
+    workflow_run = os.environ.get("GITHUB_RUN_ID", "")
+    recovery_url = (
+        f"{server}/{CENTRAL_REPOSITORY}/actions/runs/{workflow_run}"
+        if workflow_run else f"{server}/{CENTRAL_REPOSITORY}/actions"
+    )
+    dispatched = replay(
+        target_gh, central_gh, datetime.now(timezone.utc), recovery_url
+    )
     print(json.dumps({"replayed": dispatched}, indent=2))
     return 0
 

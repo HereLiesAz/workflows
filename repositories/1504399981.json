@@ -4,7 +4,7 @@
     "id": 1504399981,
     "full_name": "HereLiesAz/lunchheir"
   },
-  "updated_at": "2026-12-24T12:55:50.674Z",
+  "updated_at": "2026-12-24T12:55:55.566Z",
   "workflows": {
     ".github/workflows/ci.yml": {
       "name": "Lunch Heir CI",
@@ -91,15 +91,22 @@
           "jobs": {
             "verify": {
               "run_attempt": 1,
-              "status": "in_progress",
-              "conclusion": null,
+              "status": "completed",
+              "conclusion": "failure",
               "html_url": "https://github.com/HereLiesAz/lunchheir/actions/runs/51589130425/job/159449838403",
               "started_at": "2026-12-24T12:53:44Z",
-              "completed_at": null,
-              "steps_completed": 0,
-              "steps_total": 1,
-              "current_step": "Set up job",
-              "failed_steps": []
+              "completed_at": "2026-12-24T12:55:53Z",
+              "steps_completed": 8,
+              "steps_total": 8,
+              "current_step": null,
+              "failed_steps": [
+                {
+                  "name": "Verify style, unit tests and the GitHub debug build",
+                  "conclusion": "failure",
+                  "number": 4,
+                  "completed_at": "2026-12-24T12:55:49Z"
+                }
+              ]
             }
           },
           "reports": {
@@ -115,7 +122,7 @@
           "sha": "ee5402a97359a423b479794b9e1709135eb51696",
           "branch": "fix/nesting-rules-spotless",
           "status": "in_progress",
-          "updated_at": "2026-12-24T12:55:50.674Z",
+          "updated_at": "2026-12-24T12:55:55.566Z",
           "source_updated_at": "2026-12-24T12:53:45Z",
           "run_number": 155,
           "run_attempt": 1,

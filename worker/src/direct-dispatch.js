@@ -58,12 +58,22 @@ export function eventTrigger(on, eventName, event, files) {
   }
   if (!Object.hasOwn(on, trigger)) return null;
   const spec = on[trigger] ?? {};
-  if (!isObject(spec)) return trigger;
+  if (!isObject(spec)) return trigger === "workflow_run" ? null : trigger;
   const action = str(event.action);
   const types = patterns(spec.types);
   if (types.length && !types.includes(action)) return null;
   if (!types.length && ["pull_request", "pull_request_target"].includes(trigger) &&
       action && !["opened", "synchronize", "reopened"].includes(action)) return null;
+  if (eventName === "workflow_run") {
+    const upstream = isObject(event.workflow_run) ? event.workflow_run : {};
+    const names = patterns(spec.workflows);
+    const upstreamName = str(upstream.name);
+    if (!names.length || !upstreamName || !orderedMatch(upstreamName, names)) return null;
+    const branch = str(upstream.head_branch);
+    const branches = patterns(spec.branches);
+    if (branches.length && (!branch || !orderedMatch(branch, branches))) return null;
+    if (branch && anyMatch(branch, patterns(spec["branches-ignore"]))) return null;
+  }
   if (eventName === "push") {
     const ref = str(event.ref);
     const tag = ref.startsWith("refs/tags/");
@@ -80,7 +90,8 @@ export function eventTrigger(on, eventName, event, files) {
     if (branches.length && !orderedMatch(base, branches)) return null;
     if (anyMatch(base, patterns(spec["branches-ignore"]))) return null;
   }
-  if (!(eventName === "push" && str(event.ref).startsWith("refs/tags/")) && files !== null) {
+  if (["push", "pull_request"].includes(eventName) &&
+      !(eventName === "push" && str(event.ref).startsWith("refs/tags/")) && files !== null) {
     const include = patterns(spec.paths);
     const ignore = patterns(spec["paths-ignore"]);
     if (include.length && !files.some(path => orderedMatch(path, include))) return null;

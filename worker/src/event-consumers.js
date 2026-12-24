@@ -134,8 +134,23 @@ export const EVENT_CONSUMERS = {
   "1031039591": {
     "repository": "HereLiesAz/aive",
     "events": [
+      "pull_request",
       "push",
       "workflow_dispatch"
+    ],
+    "ci": [
+      {
+        "path": ".github/workflows/bitcos-engine.yml",
+        "name": "BITCOS Engine"
+      },
+      {
+        "path": ".github/workflows/dependency-submission.yml",
+        "name": "Dependency Submission"
+      },
+      {
+        "path": ".github/workflows/termux-proot-watch.yml",
+        "name": "Termux proot watch"
+      }
     ]
   },
   "1033739213": {

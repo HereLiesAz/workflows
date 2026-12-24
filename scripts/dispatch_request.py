@@ -460,7 +460,7 @@ def _event_trigger(
     if spec is None:
         spec = {}
     if not isinstance(spec, dict):
-        return trigger_name
+        return None if trigger_name == "workflow_run" else trigger_name
 
     action = str(event.get("action") or "")
     action_types = _patterns(spec.get("types"))
@@ -473,6 +473,22 @@ def _event_trigger(
         # synchronize, and reopened; metadata edits, labels, assignments, etc.
         # must not restart CI unless the source explicitly opted into them.
         if action not in {"opened", "synchronize", "reopened"}:
+            return None
+
+    if event_name == "workflow_run":
+        upstream = event.get("workflow_run") if isinstance(event.get("workflow_run"), dict) else {}
+        names = _patterns(spec.get("workflows"))
+        upstream_name = str(upstream.get("name") or "")
+        # The upstream workflow name is mandatory: a missing name or an empty filter
+        # must never turn workflow_run into a repository-wide trigger.
+        if not names or not upstream_name or not _ordered_match(upstream_name, names):
+            return None
+        branch = str(upstream.get("head_branch") or "")
+        branches = _patterns(spec.get("branches"))
+        branch_ignores = _patterns(spec.get("branches-ignore"))
+        if branches and (not branch or not _ordered_match(branch, branches)):
+            return None
+        if branch and branch_ignores and _any_match(branch, branch_ignores):
             return None
 
     if event_name == "push":
@@ -508,17 +524,18 @@ def _event_trigger(
         if branch_ignores and _any_match(base_ref, branch_ignores):
             return None
 
-    paths = _patterns(spec.get("paths"))
-    paths_ignore = _patterns(spec.get("paths-ignore"))
-    # GitHub does not evaluate `paths` for a tag push; the filter only narrows branch pushes.
-    tag_push = event_name == "push" and str(event.get("ref") or "").startswith("refs/tags/")
-    if tag_push:
-        paths, paths_ignore = [], []
-    if paths and changed_files is not None:
-        if not changed_files or not any(_ordered_match(path, paths) for path in changed_files):
+    if event_name in {"push", "pull_request"}:
+        paths = _patterns(spec.get("paths"))
+        paths_ignore = _patterns(spec.get("paths-ignore"))
+        # GitHub does not evaluate `paths` for a tag push; the filter only narrows branch pushes.
+        tag_push = event_name == "push" and str(event.get("ref") or "").startswith("refs/tags/")
+        if tag_push:
+            paths, paths_ignore = [], []
+        if paths and changed_files is not None:
+            if not changed_files or not any(_ordered_match(path, paths) for path in changed_files):
+                return None
+        if paths_ignore and changed_files is not None and changed_files and all(_any_match(path, paths_ignore) for path in changed_files):
             return None
-    if paths_ignore and changed_files is not None and changed_files and all(_any_match(path, paths_ignore) for path in changed_files):
-        return None
 
     return trigger_name
 

@@ -98,8 +98,10 @@ export async function boundCentralIdentity(repository, run, registered, readBind
       !binding.cancellation_ref || !binding.workflow_path) return null;
   // push and pull_request share a branch ref, so both collapse into one "change" identity;
   // action and base ref only distinguish events that are not branch changes.
-  return JSON.stringify([binding.repository_id, eligibleWorkflow(path)?path:run.workflow_id, binding.workflow_path,
-    eventClass(binding.target_event_name), binding.cancellation_ref, "", ""]);
+  // Global action-level arbitration: the source workflow path is the action identity.
+  // Repository, commit, branch, event, and executor pool deliberately do not partition it.
+  // Every repository using the central system competes for one slot per action.
+  return JSON.stringify(["global-action", binding.workflow_path]);
 }
 
 export function historicalAverageMs(runs) {

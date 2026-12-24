@@ -2,7 +2,7 @@
 
 Central shared workflow catalog and secure execution gateway for repositories owned by `HereLiesAz`.
 
-This repository exists to reuse **workflow implementations as well as credentials**. Target repositories retain short central hand-off trackers, their own CI, and any explicitly approved local workflows. Signed repository webhooks reach the Worker, which matches registered original `on:` contracts and dispatches canonical implementations directly. The primary repository owns the controller and releases; the dedicated secondary account can run reviewed CodeQL work.
+This repository exists to reuse **workflow implementations as well as credentials**. Target repositories retain short central hand-off trackers, their own CI, and any explicitly approved local workflows. Signed repository webhooks reach the Worker, which matches registered original `on:` contracts and dispatches canonical implementations directly. The primary repository owns the controller and release authority; the dedicated secondary account is an overflow execution pool for eligible registered target workflows.
 
 ## Architecture
 
@@ -37,7 +37,7 @@ The Cloudflare Worker can send registered target workflows, releases included, t
 `Azcamehere/workflows-overflow`; the primary remains the only registry and controller, and controller operations always run there.
 The selected executor is persisted before dispatch, and its exact execution repository is included
 in outcome and progress records. The two accounts share the original repository's duplicate-run
-identity and reporting stream. The pool is enabled; the [activation deployment](https://github.com/HereLiesAz/workflows/actions/runs/50673861583) completed including secondary webhook registration. A cross-account execution has not yet been verified end to end. See [secondary executor setup](docs/SECONDARY_EXECUTOR.md).
+identity and reporting stream. The pool is enabled; the [activation deployment](https://github.com/HereLiesAz/workflows/actions/runs/50673861583) completed including secondary webhook registration. Cross-account execution is verified end to end: Aive Android Play Release run [51011144497](https://github.com/Azcamehere/workflows-overflow/actions/runs/51011144497) ran in the secondary repository, posted the successful status and Check Run to the original Aive commit, and archived its outcome under `runs/1504479950/51011144497/1`. See [secondary executor setup](docs/SECONDARY_EXECUTOR.md).
 
 ## Repository workflow outcomes
 

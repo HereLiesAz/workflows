@@ -144,6 +144,17 @@ function completePushFiles(event) {
   return files.size ? [...files] : null;
 }
 
+function orderedGlobMatch(value, patterns = []) {
+  const positive = patterns.filter(pattern => typeof pattern === "string" && pattern && !pattern.startsWith("!"));
+  let matched = positive.length === 0;
+  for (const raw of patterns) {
+    if (typeof raw !== "string" || !raw) continue;
+    const negative = raw.startsWith("!");
+    if (globMatch(value, negative ? raw.slice(1) : raw)) matched = !negative;
+  }
+  return matched;
+}
+
 function ruleMayMatch(rule, eventName, event, files) {
   if (event.action && rule.types?.length && !rule.types.includes(event.action)) return false;
   if (eventName === "push") {
@@ -160,6 +171,16 @@ function ruleMayMatch(rule, eventName, event, files) {
   if (eventName === "pull_request") {
     const base = event.pull_request?.base?.ref;
     if (typeof base === "string" && (!orderedMayMatch(base, rule.branches) || definitelyIgnored(base, rule["branches-ignore"]))) return false;
+  }
+  if (eventName === "workflow_run") {
+    const upstream = event.workflow_run && typeof event.workflow_run === "object" ? event.workflow_run : {};
+    const names = rule.workflows || [];
+    const name = typeof upstream.name === "string" ? upstream.name : "";
+    // Strict by design: workflow_run without an explicit source-name filter is not a consumer.
+    if (!names.length || !name || !orderedGlobMatch(name, names)) return false;
+    const branch = upstream.head_branch;
+    if (typeof branch === "string" &&
+        (!orderedMayMatch(branch, rule.branches) || definitelyIgnored(branch, rule["branches-ignore"]))) return false;
   }
   if (files !== null) {
     if (rule.paths?.length && !files.some(path => orderedMayMatch(path, rule.paths))) return false;

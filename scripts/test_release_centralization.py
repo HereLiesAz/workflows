@@ -1235,7 +1235,7 @@ with _LH_TMP.TemporaryDirectory() as _LH_DIR:
 printf '%s\\n' "$@" > "$ARG_CAPTURE"
 """, encoding="utf-8")
     (_LH_BIN / "gradlew").chmod(0o755)
-    _LH_ENV = dict(_LH_OS.environ, PATH=f"{_LH_BIN}:{_LH_OS['PATH']}",
+    _LH_ENV = dict(_LH_OS.environ, PATH=f"{_LH_BIN}:{_LH_OS.environ['PATH']}",
                    ARG_CAPTURE=str(_LH_CAPTURE), VERSION="0.3.9.13")
     _LH_RUN = _LH_SUB.run(["bash", "-c", _LH_COMMAND], env=_LH_ENV, capture_output=True, text=True)
     assert _LH_RUN.returncode == 0, _LH_RUN.stderr

@@ -1,8 +1,5 @@
 name: Rust workspace
 
-# Target-local CI under HereLiesAz/workflows policy: each job ends with the central
-# ci-report action, which registers this workflow `local`, `ci: true`.
-
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
@@ -36,7 +33,6 @@ jobs:
     timeout-minutes: 45
     permissions:
       contents: read
-      id-token: write
     defaults:
       run:
         working-directory: rust
@@ -113,9 +109,7 @@ jobs:
         run: ../scripts/generate-ffi-bindings.sh --check
       - name: No OpenSSL or native-tls (rustls only)
         run: '! cargo tree --workspace -e normal --all-features | grep -E "(^|[^a-z])(openssl|openssl-sys|native-tls) v[0-9]"'
-      - name: Report CI
-        if: always()
-        uses: HereLiesAz/workflows/.github/actions/ci-report@main
+
 
   android-check:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
@@ -125,7 +119,6 @@ jobs:
     timeout-minutes: 45
     permissions:
       contents: read
-      id-token: write
     defaults:
       run:
         working-directory: rust
@@ -142,9 +135,7 @@ jobs:
           tool: cargo-ndk
       # rusqlite's bundled SQLite compiles C, so even `check` needs the NDK's clang for the target; cargo-ndk puts it in place.
       - run: cargo ndk -t arm64-v8a check -p aive-core -p aive-ascii -p aive-cli -p aive-rules -p aive-runtime -p aive-ffi
-      - name: Report CI
-        if: always()
-        uses: HereLiesAz/workflows/.github/actions/ci-report@main
+
 
   android-ffi:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
@@ -153,7 +144,6 @@ jobs:
     timeout-minutes: 45
     permissions:
       contents: read
-      id-token: write
     defaults:
       run:
         working-directory: rust
@@ -180,9 +170,7 @@ jobs:
               test $((align)) -ge 16384 || { echo "::error::$lib has a LOAD segment aligned to $align"; exit 1; }
             done
           done
-      - name: Report CI
-        if: always()
-        uses: HereLiesAz/workflows/.github/actions/ci-report@main
+
 
   windows-check:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
@@ -192,7 +180,6 @@ jobs:
     timeout-minutes: 45
     permissions:
       contents: read
-      id-token: write
     defaults:
       run:
         working-directory: rust
@@ -203,6 +190,4 @@ jobs:
         with:
           workspaces: rust
       - run: cargo check --workspace --all-targets
-      - name: Report CI
-        if: always()
-        uses: HereLiesAz/workflows/.github/actions/ci-report@main
+

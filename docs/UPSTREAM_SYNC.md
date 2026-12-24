@@ -9,8 +9,9 @@ scheduled daily at `23 5 * * *` and targets `HereLiesAz/lunchheir:16-dev` from
 ## Merge contract
 
 1. Check out the target at the exact event SHA and require a clean worktree.
-2. Fetch the current target branch and reject a stale queued event SHA. A later scheduled
-   run retries against the new head; no stale checkout is ever pushed.
+2. Fetch the current target branch and refresh a stale queued event only when its SHA is an ancestor of the current target
+   head. The checkout fast-forwards to that head before merging; rewritten/diverged target
+   history is rejected. No target work is discarded.
 3. Fetch the configured upstream branch and calculate the merge base from the two fetched
    tips. Unrelated histories are rejected.
 4. Ask Git for a genuine `--no-ff` three-way merge. Clean merges, including independent

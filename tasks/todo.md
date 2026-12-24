@@ -7,7 +7,7 @@ Decision (Az): fork `Azcamehere/workflows-overflow` already holds repo-level sec
 Eligible = any action with a binding whose `central_workflow` is a `.github/workflows/*.yml` path and whose `guard[central_workflow]` is a 40-hex blob SHA. Replace every use of the constant `OVERFLOW_PATH` with `binding.central_workflow`.
 
 Out of scope, always primary (they authenticate to the Worker via primary-only OIDC or are the controller itself):
-gateway, sync-*, validate-controller, ci-validation (OIDC check at index.js:864), remote-run-result, cancel-runs, ci-status-dashboard, clear-cache, workflow-hygiene-audit, cloudflare-worker-deploy.
+gateway, sync-*, validate-controller, ci-validation (OIDC check at index.js:864), remote-run-result, cancel-runs, ci-status-dashboard, clear-cache, workflow-hygiene-audit, cloudflare-worker-deploy, version-contract-sync, kaggle-session-diagnostics.
 
 ## Steps
 
@@ -17,7 +17,7 @@ gateway, sync-*, validate-controller, ci-validation (OIDC check at index.js:864)
 - [x] 4. Review outcome-events.js:340-446, workflow-progress.js:70, smart-cancel.js:86 for hardcoded codeql assumptions.
 - [x] 5. Tests: execution-pools, workflow-progress, smart-cancel, outcome-events. Regression: controller-only paths stay primary; ambiguous POST never retried on other account.
 - [x] 6. Docs: SECONDARY_EXECUTOR.md, README.md:37, drop "no secrets / only codeql" language.
-- [ ] 7. Fork (needs `add_repo` access:"push"): restore workflows from `.github/disabled-workflows/`, byte-identical to primary blobs. Separate from the Worker change; Worker change is inert while the fork has them disabled.
+- [x] 7. Audit and align the fork. All 14 files in `.github/disabled-workflows/` are controller-only and stay disabled; restoring them would violate the routing contract. The five active target workflows and reusable `version-contract.yml` now match primary byte-for-byte. Android Play had drifted and was synced by [fork PR #11](https://github.com/Azcamehere/workflows-overflow/pull/11), merged at `4840d4f4298f4497bb9c158573d7f0619e854bc4`. Historical fork runs exist for all five active workflows; the first post-sync Android Play run remains pending.
 
 ## Risks to verify before step 7
 

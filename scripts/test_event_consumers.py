@@ -82,7 +82,10 @@ for manifest_file in sorted((ROOT / "registry").glob("*/manifest.json")):
         doc = YAML(typ="safe").load((ROOT / entry["registry_source"]).read_text(encoding="utf-8")) or {}
         stripped = copy.deepcopy(doc)
         if isinstance(stripped.get("on"), dict):
-            stripped["on"] = {key: None for key in stripped["on"]}
+            stripped["on"] = {
+                key: ({"workflows": spec.get("workflows")} if key == "workflow_run" and isinstance(spec, dict) else None)
+                for key, spec in stripped["on"].items()
+            }
         for event_name in universe:
             if _event_trigger(stripped, event_name, {}, None):
                 assert event_name in forwarded, (manifest_file, source_path, event_name)
@@ -96,7 +99,8 @@ sources = {
     "c.yml": "on: [issues, issue_comment, label]\n",
     "d.yml": "on: create\n",
     "e.yml": "on:\n  delete:\n  workflow_call:\n",
-    "f.yml": "on:\n  workflow_run:\n    workflows: [CI]\n",
+    "f.yml": "on:\n  workflow_run:\n    workflows: [CI]\n    types: [requested]\n",
+    "g.yml": "on:\n  workflow_run:\n    types: [requested]\n",
 }
 manifest = {"workflows": {
     "a": {"status": "active", "registry_source": "a.yml"},
@@ -104,16 +108,27 @@ manifest = {"workflows": {
     "c": {"status": "active", "registry_source": "c.yml"},
     "d": {"status": "active", "registry_source": "d.yml"},
     "e": {"status": "active", "registry_source": "e.yml"},
-    "f": {"status": "local", "registry_source": "f.yml"},
+    "f": {"status": "active", "registry_source": "f.yml"},
+    "g": {"status": "active", "registry_source": "g.yml"},
 }}
 events = repository_events(manifest, sources.__getitem__)
-assert events == ["create", "delete", "issue_comment", "issues", "label", "pull_request", "push"], events
+assert events == ["create", "delete", "issue_comment", "issues", "label", "pull_request", "push", "workflow_run"], events
 assert repository_events({"workflows": {}}, sources.__getitem__) == ["push"]
 rules = repository_routing_rules(manifest, sources.__getitem__)
 assert rules["pull_request"] == [{"types": ["opened"]}]
 assert rules["push"] == [{"branches": ["release/*"]}]
 assert rules["issues"] == [{}]
-assert "workflow_run" not in rules
+assert rules["workflow_run"] == [{"workflows": ["CI"], "types": ["requested"]}]
+assert repository_events({"workflows": {
+    "unfiltered": {"status": "active", "registry_source": "g.yml"},
+}}, sources.__getitem__) == ["push"], "workflow_run without named upstream workflows is not a consumer"
+workflow_run_doc = YAML(typ="safe").load(sources["f.yml"])
+assert _event_trigger(workflow_run_doc, "workflow_run", {
+    "action": "requested", "workflow_run": {"name": "CI", "head_branch": "main"}
+}, None) == "workflow_run"
+assert _event_trigger(workflow_run_doc, "workflow_run", {
+    "action": "requested", "workflow_run": {"name": "unrelated", "head_branch": "main"}
+}, None) is None
 assert "schedule" not in rules
 assert "pull_request_target" not in rules
 

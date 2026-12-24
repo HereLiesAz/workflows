@@ -294,7 +294,7 @@ test("same originating repo action cancels under-halfway duplicates across execu
   const secondaryRun = {head_sha:executorSha,head_branch:"main",event:"workflow_dispatch"};
   const current = {...run(500,"queued"), workflow_id:14, path:action, created_at:stamp(0)};
   const old = {...run(499,"in_progress",9,{...secondaryRun}), workflow_id:14, path:action, created_at:stamp(-1)};
-  const otherRepoOld = {...run(498,"queued",{...secondaryRun}), workflow_id:14, path:action, created_at:stamp(-2)};
+  const otherRepoOld = {...run(498,"queued",null,{...secondaryRun}), workflow_id:14, path:action, created_at:stamp(-2)};
   const successful = [passed(497,100),passed(496,100),passed(495,100)].map((item,index)=>({
     ...item,...secondaryRun,path:action,created_at:stamp(-100-index)
   }));

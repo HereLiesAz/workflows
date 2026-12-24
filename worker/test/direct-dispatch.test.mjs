@@ -70,6 +70,18 @@ test("verified webhook directly plans a single actual executor with only declare
     target_sha:"a".repeat(40),target_ref:"main",target_event_name:"push",target_action:"",target_base_ref:"",cancellation_ref:"refs/heads/main"});
   assert.equal(calls.some(([,method]) => method === "POST"),false);
 });
+test("workflow_run requested dispatches only when its upstream workflow matches", async () => {
+  const upstream = {...contract,on:{workflow_run:{workflows:["Build*"],types:["requested"],branches:["release/**"]}}};
+  const map = {[id]:{...consumers[id],dispatch:[upstream]}};
+  const event = {action:"requested",workflow_run:{name:"Build API",head_branch:"release/1"}};
+  const [action] = await planDirect({...request,event_name:"workflow_run",event},apiFor().api,map);
+  assert.equal(action.binding.target_event_name,"workflow_run");
+  assert.equal(action.body.inputs.target_event_json,JSON.stringify(event));
+  assert.deepEqual(await planDirect({...request,event_name:"workflow_run",event:{
+    ...event,workflow_run:{name:"Unrelated",head_branch:"release/1"}
+  }},apiFor().api,map),[]);
+});
+
 test("stale deployments fall back instead of authorizing removed bindings",async()=>{
   const stale=structuredClone(manifest);stale.workflows[path].status="local";
   assert.equal(await planDirect(request,apiFor(stale).api,consumers),null);

@@ -2,6 +2,7 @@
 """Integration tests for safe upstream merging using temporary local Git repositories."""
 from __future__ import annotations
 
+import hashlib
 import subprocess
 import tempfile
 from pathlib import Path
@@ -136,6 +137,23 @@ def test_preserved_paths_are_literal() -> None:
             raise AssertionError(f"unsafe preserve path accepted: {bad}")
 
 
+def test_reviewed_binding() -> None:
+    root = Path(__file__).resolve().parents[1]
+    source = root / "docs" / "reviewed-sources" / "lunchheir-upstream-sync.yml"
+    digest = hashlib.sha256(source.read_bytes()).hexdigest()
+    expected = "9c18b4ee550bfa782109be54e56ce328da4aed3d6b1e0e2c5531d30d0299f2c2"
+    assert digest == expected, f"reviewed target source hash changed: {digest}"
+    catalog = (root / "scripts" / "semantic_catalog.py").read_text(encoding="utf-8")
+    assert expected in catalog, "reviewed source hash is missing from semantic catalog"
+    assert '"upstream_repository": "LawnchairLauncher/lawnchair"' in catalog
+    assert '"upstream_branch": "16-dev"' in catalog
+    assert '"target_branch": "16-dev"' in catalog
+    assert '"app_name": "Lunch Heir", "prerelease": True' in catalog
+    workflow = (root / ".github" / "workflows" / "upstream-sync.yml").read_text(encoding="utf-8")
+    assert "# workflow-policy: generalized-v1" in workflow
+    assert "target_repository:" in workflow
+
+
 def main() -> int:
     with tempfile.TemporaryDirectory() as directory:
         root = Path(directory)
@@ -144,6 +162,7 @@ def main() -> int:
         run(root, "config", "user.email", "test@example.invalid")
         test_safe_merge_and_preservation(root)
     test_preserved_paths_are_literal()
+    test_reviewed_binding()
     print("upstream sync integration tests passed")
     return 0
 

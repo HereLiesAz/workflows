@@ -23,3 +23,14 @@ gateway, sync-*, validate-controller, ci-validation (OIDC check at index.js:864)
 
 - Central workflows call `github.repository`-dependent steps and `central_check_*` jobs that report to the Worker; each must be run once on the fork to confirm.
 - Release workflows on the fork: ambiguous dispatch POST is not retried on the other account (existing rule), so a lost POST stalls a release until manual rerun.
+
+
+# Automatic upstream synchronization
+
+- [x] Inspect synchronization implementation, Lunch Heir registration, workflow trigger and prior branch divergence.
+- [x] Replace blanket conflict aborts with tested path-aware downstream/upstream/append-only policy; reject unclassified semantic conflicts.
+- [x] Preserve Lunch Heir automation, four-part version state, branding, backup, Folder/Group and smart-folder feature files.
+- [x] Verify merge parents, owned paths, stale-event handling, idempotency and non-force push ordering in integration tests.
+- [x] Document the operational contract in `docs/UPSTREAM_SYNC.md`.
+- [ ] Run the full controller validation suite and merge the feature PR after required checks pass.
+- [ ] Trigger Lunch Heir synchronization; verify build/CI outcome and exact upstream/downstream ancestry.

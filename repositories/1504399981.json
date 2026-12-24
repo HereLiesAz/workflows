@@ -4,7 +4,7 @@
     "id": 1504399981,
     "full_name": "HereLiesAz/lunchheir"
   },
-  "updated_at": "2026-12-24T12:12:21.115Z",
+  "updated_at": "2026-12-24T12:12:25.091Z",
   "workflows": {
     ".github/workflows/ci.yml": {
       "name": "Lunch Heir CI",
@@ -31,15 +31,22 @@
           "jobs": {
             "verify": {
               "run_attempt": 1,
-              "status": "in_progress",
-              "conclusion": null,
+              "status": "completed",
+              "conclusion": "failure",
               "html_url": "https://github.com/HereLiesAz/lunchheir/actions/runs/51582033551/job/159426214513",
               "started_at": "2026-12-24T12:09:59Z",
-              "completed_at": null,
-              "steps_completed": 1,
-              "steps_total": 6,
-              "current_step": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
-              "failed_steps": []
+              "completed_at": "2026-12-24T12:12:23Z",
+              "steps_completed": 8,
+              "steps_total": 8,
+              "current_step": null,
+              "failed_steps": [
+                {
+                  "name": "Verify style, unit tests and the GitHub debug build",
+                  "conclusion": "failure",
+                  "number": 4,
+                  "completed_at": "2026-12-24T12:12:20Z"
+                }
+              ]
             }
           },
           "reports": {
@@ -55,7 +62,7 @@
           "sha": "52d633dba22b6715bf1e103af3d295761b86dfbc",
           "branch": "impl/nested-folder-safety",
           "status": "in_progress",
-          "updated_at": "2026-12-24T12:12:21.115Z",
+          "updated_at": "2026-12-24T12:12:25.091Z",
           "source_updated_at": "2026-12-24T12:10:00Z",
           "run_number": 143,
           "run_attempt": 1,

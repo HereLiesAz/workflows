@@ -14,6 +14,7 @@ import { GatewayQueue } from "./gateway-queue.js";
 import { planDirect, verifyDispatchGuard } from "./direct-dispatch.js";
 import { lifecycleRecord, validOrigin, ProgressInbox, ProgressStream } from "./workflow-progress.js";
 import { latestPublicRelease } from "./release-lookup.js";
+import { webhookEvents } from "./webhook-events.js";
 import { readCentralBinding, recordDirectBinding, reportCompletedRun, reportCentralAttempt, retryPendingOutcomes, isOutcomeStorageEvent, outcomeBadge } from "./outcome-events.js";
 
 const GITHUB_ISSUER = "https://token.actions.githubusercontent.com";
@@ -495,11 +496,11 @@ async function registerRepositoryWebhook(request, env, url) {
   const consumer = EVENT_CONSUMERS[String(repo.id)];
   const events = secondary
     ? ["workflow_run", "workflow_job"]
-    : [...new Set([
+    : webhookEvents([
         ...(Array.isArray(consumer?.events) ? consumer.events : ["push"]),
         ...(Array.isArray(consumer?.ci) && consumer.ci.length ? ["workflow_run", "workflow_job"] : []),
         ...(repository.toLowerCase() === CENTRAL_REPOSITORY.toLowerCase() ? ["workflow_run"] : []),
-      ])].sort();
+      ]);
   const hooks = await githubApi(env, `/repos/${repository}/hooks?per_page=100`);
   const existing = Array.isArray(hooks)
     ? hooks.find((hook) => String(hook?.config?.url || "") === webhookUrl)

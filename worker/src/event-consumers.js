@@ -136,6 +136,20 @@ export const EVENT_CONSUMERS = {
     "events": [
       "push",
       "workflow_dispatch"
+    ],
+    "ci": [
+      {
+        "path": ".github/workflows/bitcos-engine.yml",
+        "name": "BITCOS Engine"
+      },
+      {
+        "path": ".github/workflows/dependency-submission.yml",
+        "name": "Dependency Submission"
+      },
+      {
+        "path": ".github/workflows/termux-proot-watch.yml",
+        "name": "Termux proot watch"
+      }
     ]
   },
   "1033739213": {

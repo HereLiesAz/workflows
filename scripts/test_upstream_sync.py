@@ -141,28 +141,25 @@ def test_semantic_conflict_aborts_without_push_and_can_retry(root: Path) -> None
     assert run(target, "rev-list", "--parents", "-n", "1", "HEAD").split()[2:] == [target_sha, upstream_sha]
 
 
-def test_stale_event_rejected_then_retry_with_current_sha(root: Path) -> None:
+def test_stale_event_refreshes_to_current_fast_forward_head(root: Path) -> None:
     upstream_bare, upstream, _, target, _, stale_sha = pair(root)
     write(target, "local.txt", "newer downstream commit\n")
     current_sha = commit(target, "new target commit")
     run(target, "push", "origin", "16-dev")
-    try:
-        synchronize(
-            target, upstream_url=str(upstream_bare), upstream_branch="16-dev",
-            target_branch="16-dev", expected_target_sha=stale_sha,
-            push=False, **policy(),
-        )
-    except SyncError as exc:
-        assert "Target branch moved" in str(exc)
-    else:
-        raise AssertionError("stale event SHA was accepted")
-    assert run(target, "rev-parse", "HEAD") == current_sha
+    write(upstream, "src/new-upstream.txt", "upstream change after queued event\n")
+    upstream_sha = commit(upstream, "new upstream commit")
+    run(upstream, "push", "origin", "16-dev")
+
     result = synchronize(
         target, upstream_url=str(upstream_bare), upstream_branch="16-dev",
-        target_branch="16-dev", expected_target_sha=current_sha,
+        target_branch="16-dev", expected_target_sha=stale_sha,
         push=False, **policy(),
     )
-    assert result["status"] == "up-to-date"
+    assert result["status"] == "merged"
+    parents = run(target, "rev-list", "--parents", "-n", "1", "HEAD").split()
+    assert parents[1:] == [current_sha, upstream_sha]
+    assert (target / "local.txt").read_text() == "newer downstream commit\n"
+    assert (target / "src/new-upstream.txt").read_text() == "upstream change after queued event\n"
 
 
 def test_policy_paths_are_literal_and_non_overlapping() -> None:
@@ -229,7 +226,7 @@ def main() -> int:
     for test in (
         test_three_way_policy_merge_and_idempotency,
         test_semantic_conflict_aborts_without_push_and_can_retry,
-        test_stale_event_rejected_then_retry_with_current_sha,
+        test_stale_event_refreshes_to_current_fast_forward_head,
     ):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

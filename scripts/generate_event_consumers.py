@@ -209,7 +209,7 @@ def repository_dispatch_contract(manifest: dict, read_source: Callable[[str], st
         # and cron metadata from the deployment artifact.
         if isinstance(trigger, dict):
             trigger = {str(key): ({filter_key: spec[filter_key] for filter_key in
-                       ("types", "branches", "branches-ignore", "tags", "tags-ignore", "paths", "paths-ignore")
+                       ("types", "branches", "branches-ignore", "tags", "tags-ignore", "paths", "paths-ignore", "workflows")
                        if filter_key in spec} if isinstance(spec, dict) else (None if spec is None else False))
                        for key, spec in trigger.items()}
         result.append({

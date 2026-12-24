@@ -42,3 +42,5 @@ gateway, sync-*, validate-controller, ci-validation (OIDC check at index.js:864)
 - [x] Document the operational contract in `docs/UPSTREAM_SYNC.md`.
 - [ ] Run the full controller validation suite and merge the feature PR after required checks pass.
 - [ ] Trigger Lunch Heir synchronization; verify build/CI outcome and exact upstream/downstream ancestry.
+- [x] Diagnose the 2026-12-24 folder conflicts: upstream moved common gesture sources into `gestures/folder`; Git's directory-rename detection tried to relocate fork-added Kotlin files into that path. Add a Lunch Heir-only profile switch that keeps those downstream additions at their existing package path, with a local-Git regression test. Preserve the Lunch Heir README explicitly.
+- [ ] Manually integrate the remaining shared `LawnchairBackup.kt` conflict. Upstream's staged, rollback-safe restore pipeline supersedes the fork's in-process preference reload; retain the independent Lunch Heir backup creation improvements only where compatible. Do not blanket-preserve this file.

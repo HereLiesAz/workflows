@@ -41,15 +41,17 @@ The purpose profile protects:
 - `.github/workflows/`, `.github/workflow-request.yml`, `version.properties` and
   `.version-state.json` (central automation, release configuration and version contract);
 - branding assets and launcher icon variants;
-- `docs/lunchheir/`;
+- `docs/lunchheir/` and the Lunch Heir `README.md`;
 - downstream-only daily backup, group/folder and smart-folder implementation files and
   their focused regression tests.
 
 Shared files such as `LawnchairBackup.kt`, `CreateBackupViewModel.kt`, launcher folder
 and database classes, and shared string resources are not blanket-preserved. Git merges
-them when edits do not overlap; unresolved overlaps stop synchronization. This is what
-prevents an apparently successful upstream update from silently erasing custom backup,
-Folder/Group, smart-folder or branding behavior.
+them when edits do not overlap; unresolved overlaps stop synchronization. Lunch Heir's
+profile disables Git directory-rename auto-relocation: when upstream moves its common
+folder gesture sources into `gestures/folder`, downstream-only Kotlin files remain under
+their original `folder` path (their declared package remains `app.lawnchair.folder`).
+This avoids false conflicts and does not choose either side for shared files.
 
 ## Tests and operations
 

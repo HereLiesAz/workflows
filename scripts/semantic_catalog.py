@@ -1305,7 +1305,11 @@ PURPOSE_PROFILES: Final[dict[str, dict[str, object]]] = {
         # Downstream-owned automation, release/version state, branding, docs and
         # feature-specific files. Shared source files are deliberately not blanket-
         # preserved: Git merges them normally and unresolved behavioral conflicts fail.
+        # Upstream moves its common folder gesture sources into gestures/folder.
+        # Keep downstream-only Kotlin additions at their existing package path.
+        "disable_directory_renames": True,
         "preserve_paths": [
+            "README.md",
             ".github/workflows",
             ".github/workflow-request.yml",
             "version.properties",

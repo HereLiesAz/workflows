@@ -165,6 +165,46 @@ def test_stale_event_refreshes_to_current_fast_forward_head(root: Path) -> None:
     assert (target / "src/new-upstream.txt").read_text() == "upstream change after queued event\n"
 
 
+
+def test_directory_rename_keeps_downstream_additions_in_original_package_path(root: Path) -> None:
+    upstream_bare = root / "rename-upstream.git"
+    target_bare = root / "rename-target.git"
+    upstream = root / "rename-upstream"
+    target = root / "rename-target"
+    run(root, "init", "--bare", str(upstream_bare))
+    run(root, "clone", str(upstream_bare), str(upstream))
+    run(upstream, "checkout", "-b", "16-dev")
+    for name in ("FolderA.kt", "FolderB.kt", "FolderC.kt"):
+        write(upstream, f"lawnchair/src/app/lawnchair/folder/{name}", f"package app.lawnchair.folder\\nclass {name[:-3]}\\n")
+    base = commit(upstream, "upstream folder base")
+    run(upstream, "push", "-u", "origin", "16-dev")
+    run(root, "clone", "--bare", str(upstream_bare), str(target_bare))
+    run(root, "clone", str(target_bare), str(target))
+    run(target, "checkout", "16-dev")
+    write(target, "lawnchair/src/app/lawnchair/folder/DownstreamOnly.kt", "package app.lawnchair.folder\\nclass DownstreamOnly\\n")
+    write(target, "downstream-marker.txt", "must survive\\n")
+    target_sha = commit(target, "downstream adds folder feature")
+    run(target, "push", "origin", "16-dev")
+    (upstream / "lawnchair/src/app/lawnchair/gestures/folder").mkdir(parents=True, exist_ok=True)
+    for name in ("FolderA.kt", "FolderB.kt", "FolderC.kt"):
+        run(upstream, "mv", f"lawnchair/src/app/lawnchair/folder/{name}", f"lawnchair/src/app/lawnchair/gestures/folder/{name}")
+    upstream_sha = commit(upstream, "upstream moves folder gesture sources")
+    run(upstream, "push", "origin", "16-dev")
+
+    result = synchronize(
+        target, upstream_url=str(upstream_bare), upstream_branch="16-dev",
+        target_branch="16-dev", expected_target_sha=target_sha,
+        preserve_paths=["downstream-marker.txt"],
+        disable_directory_renames=True, push=False,
+    )
+    assert result["status"] == "merged"
+    assert result["directory_renames_disabled"] is True
+    assert run(target, "rev-list", "--parents", "-n", "1", "HEAD").split()[1:] == [target_sha, upstream_sha]
+    assert (target / "lawnchair/src/app/lawnchair/folder/DownstreamOnly.kt").exists()
+    assert not (target / "lawnchair/src/app/lawnchair/gestures/folder/DownstreamOnly.kt").exists()
+    assert (target / "lawnchair/src/app/lawnchair/gestures/folder/FolderA.kt").exists()
+    assert (target / "downstream-marker.txt").read_text() == "must survive\\n"
+
 def test_policy_paths_are_literal_and_non_overlapping() -> None:
     assert _validate_paths([".github/workflows", "version.properties"], "preserve_paths") == [
         ".github/workflows", "version.properties",
@@ -198,9 +238,10 @@ def test_lunchheir_profile_and_reviewed_binding() -> None:
     assert '"upstream_repository": "LawnchairLauncher/lawnchair"' in catalog
     assert '"upstream_branch": "16-dev"' in catalog
     assert '"target_branch": "16-dev"' in catalog
+    assert '"disable_directory_renames": True' in catalog
     for protected in (
         '".github/workflows"', '".github/workflow-request.yml"',
-        '"version.properties"', '".version-state.json"', '"branding"',
+        '"version.properties"', '".version-state.json"', '"branding"', '"README.md"',
         '"lawnchair/src/app/lawnchair/backup/DailyBackupManager.kt"',
         '"lawnchair/src/app/lawnchair/backup/DailyBackupWorker.kt"',
         '"lawnchair/src/app/lawnchair/backup/SharedPrefsXml.kt"',
@@ -230,6 +271,7 @@ def main() -> int:
         test_three_way_policy_merge_and_idempotency,
         test_semantic_conflict_aborts_without_push_and_can_retry,
         test_stale_event_refreshes_to_current_fast_forward_head,
+        test_directory_rename_keeps_downstream_additions_in_original_package_path,
     ):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

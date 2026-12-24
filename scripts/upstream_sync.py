@@ -186,7 +186,7 @@ def synchronize(
     target_dir: str | Path, *, upstream_url: str, upstream_branch: str,
     target_branch: str, expected_target_sha: str, preserve_paths: list[str],
     upstream_paths: list[str] | None = None, append_only_paths: list[str] | None = None,
-    push: bool = False, token: str = "",
+    disable_directory_renames: bool = False, push: bool = False, token: str = "",
 ) -> dict[str, Any]:
     repo = Path(target_dir).resolve()
     if not (repo / ".git").exists():
@@ -239,12 +239,20 @@ def synchronize(
         return {
             "status": "up-to-date", "changed": False, "target_sha": expected_target_sha,
             "upstream_sha": upstream_sha, "merge_base": merge_base,
+            "directory_renames_disabled": disable_directory_renames,
             "preserve_paths": policy["downstream"],
         }
 
     git(repo, "config", "user.name", "github-actions[bot]")
     git(repo, "config", "user.email", "41898282+github-actions[bot]@users.noreply.github.com")
-    merge = git(repo, "merge", "--no-ff", "--no-commit", "--no-edit", upstream_sha, check=False)
+    merge_args = ["merge", "--no-ff", "--no-commit", "--no-edit", upstream_sha]
+    if disable_directory_renames:
+        # Keep fork-added source files in their original package directory when
+        # upstream relocates neighboring files. Kotlin package names do not
+        # depend on source-directory layout, and auto-relocation creates false
+        # semantic conflicts for downstream-only additions.
+        merge_args = ["-c", "merge.directoryRenames=false", *merge_args]
+    merge = git(repo, *merge_args, check=False)
     if merge.returncode:
         conflicts = git(repo, "diff", "--name-only", "--diff-filter=U", check=False).stdout.splitlines()
         if not conflicts:
@@ -315,7 +323,8 @@ def synchronize(
         "status": "merged", "changed": True, "target_sha": expected_target_sha,
         "upstream_sha": upstream_sha, "merge_base": merge_base, "merge_sha": final_sha,
         "preserve_paths": policy["downstream"], "upstream_paths": policy["upstream"],
-        "append_only_paths": policy["append_only"], "pushed": push,
+        "append_only_paths": policy["append_only"],
+        "directory_renames_disabled": disable_directory_renames, "pushed": push,
     }
 
 
@@ -375,6 +384,7 @@ def main() -> int:
         upstream_branch=upstream_branch, target_branch=target_branch,
         expected_target_sha=expected_sha, preserve_paths=policy["downstream"],
         upstream_paths=policy["upstream"], append_only_paths=policy["append_only"],
+        disable_directory_renames=profile.get("disable_directory_renames") is True,
         push=True, token=token,
     )
     print(json.dumps(result, indent=2, sort_keys=True))
@@ -391,6 +401,7 @@ def main() -> int:
             handle.write(f"- Downstream-owned paths: {', '.join(policy['downstream'])}\n")
             handle.write(f"- Upstream-owned paths: {', '.join(policy['upstream']) or '(none)'}\n")
             handle.write(f"- Append-only paths: {', '.join(policy['append_only']) or '(none)'}\n")
+            handle.write(f"- Directory rename detection disabled: {result['directory_renames_disabled']}\n")
     return 0
 
 

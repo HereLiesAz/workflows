@@ -12,6 +12,7 @@ Each file here is the exact text of a workflow a target repository installs so t
 | `aive-android-github-release.yml` | `HereLiesAz/aive` | `android-github-release.yml` |
 | `aive-desktop-release.yml` | `HereLiesAz/aive` | `multi-platform-app-release.yml` |
 | `lunchheir-upstream-sync.yml` | `HereLiesAz/lunchheir` | `upstream-sync.yml` |
+| `lunchheir-android-github-release.yml` | `HereLiesAz/lunchheir` | `android-github-release.yml` |
 
 Changing a file here changes its hash: update the catalog in the same pull request.
 
@@ -45,4 +46,4 @@ The reviewed trigger schedules a daily sync at 05:23 UTC and also supports manua
 
 The synchronizer preserves .github/workflows/, .github/workflow-request.yml, version.properties and .version-state.json. It never imports upstream workflow automation or overwrites Lunch Heir's version contract. Conflicts inside preserved paths resolve in favor of Lunch Heir; conflicts in application/source paths abort the merge and push nothing. The central commit status and Check Run report success or failure, so target Issues do not need to be enabled.
 
-A successful source merge pushes normally to 16-dev. The target's existing Android GitHub Release workflow remains the sole APK publisher and builds its configured assembleLawnWithQuickstepGithubRelease variant when app-source paths change. The Lunch Heir release purpose profile marks these versioned patch-grouped releases as prereleases, never as stable/latest releases. This sync does not create a competing release pipeline.
+A successful source merge pushes normally to 16-dev. The target's existing Android GitHub Release workflow remains the sole APK publisher and builds its configured assembleLawnWithQuickstepGithubRelease variant when any non-documentation source, resource or build file changes. The reviewed trigger excludes Markdown/docs, the fork's workflow handoffs and version-contract state, so registry updates and the publisher's own version commit cannot recursively trigger another build. The Lunch Heir release purpose profile marks versioned patch-grouped releases as prereleases, never as stable/latest releases. The app's existing updater checks its own repository releases and selects the newest four-part APK asset, including prereleases. This sync does not create a competing release pipeline.

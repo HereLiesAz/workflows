@@ -159,6 +159,8 @@ SEMANTIC_WORKFLOWS: Final[dict[str, dict[str, object]]] = {
             "e31ad06861f0a692bad1aaf298e903a49b296bdce51b64a1274e545304edaffd",
             # HereLiesAz/lunchheir: Lawnchair fork; GitHub-channel release APK.
             "2e0dbfd3bdf85dc17d80ad765ab390f518c724cca7a4e6b5680ff91a1f384948",
+            # Lunch Heir: trigger APK builds for all non-documentation source/resource/build changes.
+            "4e221871e3f6cbfb9946b3410bb350af49f3d43c603774cac0045f571b63f9c6",
             # HereLiesAz/camera-unroll:.github/workflows/android-github-release.yml
             "b34709045b554c7da6641350bf3161e94e4a0aa66f1bedb27ee084c24947a104",
             # HereLiesAz/stencil-artist:.github/workflows/android-github-release.yml
@@ -1311,6 +1313,7 @@ PURPOSE_PROFILES: Final[dict[str, dict[str, object]]] = {
 
 # The current registered source retains the reviewed nested-build profile.
 PURPOSE_PROFILES["dbc249a3b37c86235ed2cee281b8051ddb656124780c28ac529026f965e2852e"] = PURPOSE_PROFILES["6649c58e422ab9b7f0b9ffcd8063f5af06360d14d60d48a054e8668342379c1d"]
+PURPOSE_PROFILES["4e221871e3f6cbfb9946b3410bb350af49f3d43c603774cac0045f571b63f9c6"] = PURPOSE_PROFILES["2e0dbfd3bdf85dc17d80ad765ab390f518c724cca7a4e6b5680ff91a1f384948"]
 
 GENERAL_CURATED_NAMES: Final[dict[str, str]] = {
     ".github/workflows/jules-glee.yml": "Glee Audit",

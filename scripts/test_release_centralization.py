@@ -1215,3 +1215,29 @@ for _workflow_path in sorted(Path(".github/workflows").glob("*.yml")):
             _pin_problems.append(f"{_workflow_path}:{_line_number}: external action is not pinned to a full commit SHA: {_reference}")
 assert not _pin_problems, "\\n".join(_pin_problems)
 print("Central workflow third-party action pins ok")
+
+
+# Lunch Heir's command is shell source, not a string containing escaped quote characters.
+# The prior profile passed literal quotes through Gradle, producing VERSION_NAME = ""x.y.z.w"".
+from semantic_catalog import PURPOSE_PROFILES as _LH_PROFILES
+import os as _LH_OS
+import subprocess as _LH_SUB
+import tempfile as _LH_TMP
+_LH_PROFILE = _LH_PROFILES["2e0dbfd3bdf85dc17d80ad765ab390f518c724cca7a4e6b5680ff91a1f384948"]
+_LH_COMMAND = _LH_PROFILE["build_command"]
+assert '-PversionNameOverride="$VERSION"' in _LH_COMMAND
+assert chr(92) + chr(34) not in _LH_COMMAND, repr(_LH_COMMAND)
+with _LH_TMP.TemporaryDirectory() as _LH_DIR:
+    _LH_CAPTURE = Path(_LH_DIR) / "args"
+    _LH_GRADLE = Path(_LH_DIR) / "gradlew"
+    _LH_GRADLE.write_text("""#!/bin/sh
+printf '%s\\n' "$@" > "$ARG_CAPTURE"
+""", encoding="utf-8")
+    _LH_GRADLE.chmod(0o755)
+    _LH_ENV = dict(_LH_OS.environ, ARG_CAPTURE=str(_LH_CAPTURE), VERSION="0.3.9.13")
+    _LH_RUN = _LH_SUB.run(["bash", "-c", _LH_COMMAND], cwd=_LH_DIR, env=_LH_ENV, capture_output=True, text=True)
+    assert _LH_RUN.returncode == 0, _LH_RUN.stderr
+    _LH_ARGS = _LH_CAPTURE.read_text(encoding="utf-8").splitlines()
+    assert "-PversionNameOverride=0.3.9.13" in _LH_ARGS, _LH_ARGS
+    assert not any('"' in arg for arg in _LH_ARGS), _LH_ARGS
+print("Lunch Heir release version handoff quoting ok")

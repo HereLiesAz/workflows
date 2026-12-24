@@ -57,6 +57,10 @@ A workflow that combines `workflow_call` with real triggers such as `push` is no
 10. If the repository publishes releases, move shared version/tag/release semantics into the central release family/actions and verify the first grouped release.
 11. Only then remove duplicated target secrets that no remaining local workflow uses.
 
+## Upstream synchronization
+
+Configured forks use the central [automatic upstream synchronization contract](UPSTREAM_SYNC.md): a real three-way merge, explicit downstream/upstream path ownership, conservative semantic-conflict rejection, verified two-parent commits and non-force pushes. The Lunch Heir daily tracker retains its existing schedule and branch mapping.
+
 ## Release migration
 
 For repositories using four-part versions, onboarding includes release-history normalization.

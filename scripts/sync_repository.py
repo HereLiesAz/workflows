@@ -404,7 +404,7 @@ fi""",
             },
             "shell": "bash",
             "run": '''set -euo pipefail
-payload="$(jq -n --arg state "pending" --arg context "$STATUS_CONTEXT" --arg target_run_id "$TARGET_RUN_ID" --arg description "Central run for target workflow run $target_run_id." --arg target_url "$DETAILS_URL" '{state:$state,context:$context,description:$description,target_url:$target_url}')"
+payload="$(jq -n --arg state "pending" --arg context "$STATUS_CONTEXT" --arg target_run_id "$TARGET_RUN_ID" --arg description "Central run for target workflow run ${TARGET_RUN_ID}." --arg target_url "$DETAILS_URL" '{state:$state,context:$context,description:$description,target_url:$target_url}')"
 if ! output="$(gh api --method POST "repos/${TARGET_REPOSITORY}/statuses/${TARGET_CHECK_SHA}" --input - <<<"$payload" 2>&1)"; then
   echo "::warning::Could not post target status: $output"
 fi''',

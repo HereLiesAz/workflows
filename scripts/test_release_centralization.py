@@ -136,7 +136,11 @@ play_contract = "\n".join(
 assert re.search(r"uses: HereLiesAz/workflows/\.github/actions/resolve-android-mapping@[0-9a-f]{40} # main", play_contract)
 assert "google-play-publish" not in play_workflow
 assert "Publish bundle to configured Play tracks" in play_workflow
-assert "Central run for target workflow run $target_run_id." in play_workflow
+assert "Central run for target workflow run ${TARGET_RUN_ID}." in play_workflow
+assert "$target_run_id" not in play_workflow
+_sync_repository = Path("scripts/sync_repository.py").read_text(encoding="utf-8")
+assert 'Central run for target workflow run ${TARGET_RUN_ID}.' in _sync_repository
+assert "$target_run_id" not in _sync_repository
 _cloudflare_worker_workflow = Path(".github/workflows/cloudflare-worker-deploy.yml").read_text(encoding="utf-8")
 assert "run-name: ${{ inputs.target_repository_name }} · ${{ inputs.target_workflow_name }}" in _cloudflare_worker_workflow
 

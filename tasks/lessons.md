@@ -36,3 +36,10 @@ Rules written after corrections. Read before changing controller workflows or re
 - A prior generic registration failure is not proof that every target still needs diagnostics. Re-read manifests after the next scheduled sync and inspect archived status before planning a production Worker change.
 - Treat archived repositories as intentionally excluded from webhook registration; do not try to repair a stale `worker_url_configured=false` flag on an archived repository.
 - Verify the registered event set and a real gateway dispatch for the target repository before calling webhook onboarding complete.
+
+
+## 2026-12-24 — Keep shell and jq variable namespaces distinct
+
+- Inside a shell double-quoted argument, `$name` expands as a shell variable before `jq` runs. A `jq --arg name ...` declaration does not define that shell variable.
+- Use the actual environment variable (for example `"${TARGET_RUN_ID}"`) when constructing shell strings; never expand jq's variable name as though it were a shell variable.
+- Add regression assertions for generated shell steps that build status payloads; a successful workflow handoff is not proof the status-pending step ran.

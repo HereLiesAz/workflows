@@ -1232,6 +1232,7 @@ import subprocess as _LH_SUB
 import tempfile as _LH_TMP
 _LH_PROFILE = _LH_PROFILES["2e0dbfd3bdf85dc17d80ad765ab390f518c724cca7a4e6b5680ff91a1f384948"]
 _LH_COMMAND = _LH_PROFILE["build_command"]
+assert _LH_PROFILE["prerelease"] is False, "Lunch Heir releases are full releases, not prereleases"
 assert '-PversionNameOverride="$VERSION"' in _LH_COMMAND
 assert chr(92) + chr(34) not in _LH_COMMAND, repr(_LH_COMMAND)
 with _LH_TMP.TemporaryDirectory() as _LH_DIR:

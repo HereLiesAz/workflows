@@ -141,6 +141,8 @@ assert "$target_run_id" not in play_workflow
 _sync_repository = Path("scripts/sync_repository.py").read_text(encoding="utf-8")
 assert 'Central run for target workflow run ${TARGET_RUN_ID}.' in _sync_repository
 assert "$target_run_id" not in _sync_repository
+for _central in sorted(Path(".github/workflows").glob("*.yml")):
+    assert "$target_run_id" not in _central.read_text(encoding="utf-8"), f"{_central}: unbound shell variable $target_run_id (use ${{TARGET_RUN_ID}})"
 _cloudflare_worker_workflow = Path(".github/workflows/cloudflare-worker-deploy.yml").read_text(encoding="utf-8")
 assert "run-name: ${{ inputs.target_repository_name }} · ${{ inputs.target_workflow_name }}" in _cloudflare_worker_workflow
 

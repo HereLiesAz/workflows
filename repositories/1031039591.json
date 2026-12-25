@@ -4,7 +4,7 @@
     "id": 1031039591,
     "full_name": "HereLiesAz/aive"
   },
-  "updated_at": "2026-12-25T08:26:12.203Z",
+  "updated_at": "2026-12-25T08:41:51.820Z",
   "workflows": {
     ".github/workflows/bitcos-engine.yml": {
       "name": "BITCOS Engine",
@@ -2289,6 +2289,24 @@
       "name": "Android CI",
       "runs": [
         {
+          "run_id": 51755025029,
+          "jobs": {},
+          "reports": {
+            "unit-tests": {
+              "status": "success",
+              "summary": "Kotlin parity-oracle tests (informational): failure",
+              "data": null,
+              "run_attempt": "1",
+              "reported_at": "2026-12-25T08:41:51.820Z"
+            }
+          },
+          "created_at": "2026-12-25T08:41:51.820Z",
+          "sha": "a5b474de58b182108b449cc845a749c7a487adef",
+          "event": "push",
+          "branch": "main",
+          "updated_at": "2026-12-25T08:41:51.820Z"
+        },
+        {
           "run_id": 51753019210,
           "jobs": {},
           "reports": {
@@ -2892,54 +2910,6 @@
           "conclusion": "cancelled",
           "html_url": "https://github.com/HereLiesAz/aive/actions/runs/51011131029",
           "started_at": "2026-12-22T08:29:51Z"
-        },
-        {
-          "run_id": 51011117517,
-          "jobs": {
-            "unit-tests": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "cancelled",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/51011117517/job/157487490375",
-              "started_at": "2026-12-22T08:32:30Z",
-              "completed_at": "2026-12-22T09:12:52Z",
-              "steps_completed": 20,
-              "steps_total": 20,
-              "current_step": null
-            },
-            "build-and-release": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "skipped",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/51011117517/job/157514955514",
-              "started_at": "2026-12-22T09:12:53Z",
-              "completed_at": "2026-12-22T09:12:53Z",
-              "steps_completed": 0,
-              "steps_total": 0,
-              "current_step": null
-            }
-          },
-          "reports": {
-            "unit-tests": {
-              "status": "cancelled",
-              "summary": "Kotlin parity-oracle tests (informational, not gating): cancelled",
-              "data": null,
-              "run_attempt": "1",
-              "reported_at": "2026-12-22T09:12:48.289Z"
-            }
-          },
-          "created_at": "2026-12-22T08:29:49.470Z",
-          "source_updated_at": "2026-12-22T08:32:31Z",
-          "run_number": 5214,
-          "run_attempt": 1,
-          "event": "pull_request",
-          "branch": "feat/key-store-recall-policy-and-control-api-ui",
-          "sha": "cc20f15505fb771a8bfde83c5413a30e921874ea",
-          "status": "in_progress",
-          "conclusion": null,
-          "html_url": "https://github.com/HereLiesAz/aive/actions/runs/51011117517",
-          "started_at": "2026-12-22T08:29:47Z",
-          "updated_at": "2026-12-22T09:12:56.288Z"
         }
       ]
     },

@@ -4,7 +4,7 @@
     "id": 1467921409,
     "full_name": "HereLiesAz/stencil-artist"
   },
-  "updated_at": "2026-12-25T11:52:25.981Z",
+  "updated_at": "2026-12-25T11:52:31.655Z",
   "workflows": {
     ".github/workflows/ci.yml": {
       "name": "CI",
@@ -211,15 +211,28 @@
             },
             "Android artist workflow (emulator)": {
               "run_attempt": 1,
-              "status": "in_progress",
-              "conclusion": null,
+              "status": "completed",
+              "conclusion": "failure",
               "html_url": "https://github.com/HereLiesAz/stencil-artist/actions/runs/51780355165/job/160078151570",
               "started_at": "2026-12-25T11:51:14Z",
-              "completed_at": null,
-              "steps_completed": 0,
-              "steps_total": 0,
+              "completed_at": "2026-12-25T11:52:30Z",
+              "steps_completed": 14,
+              "steps_total": 14,
               "current_step": null,
-              "failed_steps": []
+              "failed_steps": [
+                {
+                  "name": "Build installable debug APK",
+                  "conclusion": "failure",
+                  "number": 6,
+                  "completed_at": "2026-12-25T11:52:24Z"
+                },
+                {
+                  "name": "Android screenshots and exported files",
+                  "conclusion": "failure",
+                  "number": 9,
+                  "completed_at": "2026-12-25T11:52:24Z"
+                }
+              ]
             },
             "Depth Anything vs MiDaS (CPU)": {
               "run_attempt": 1,
@@ -271,7 +284,7 @@
           "sha": "c6c9dd616dd45e83eda4758b2cecf3ff556cd00f",
           "branch": "fix/desktop-release-central-workflow-mapping",
           "status": "in_progress",
-          "updated_at": "2026-12-25T11:52:25.981Z",
+          "updated_at": "2026-12-25T11:52:31.655Z",
           "source_updated_at": "2026-12-25T11:51:44Z",
           "run_number": 482,
           "run_attempt": 1,

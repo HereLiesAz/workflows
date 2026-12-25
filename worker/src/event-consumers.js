@@ -140,6 +140,10 @@ export const EVENT_CONSUMERS = {
     ],
     "ci": [
       {
+        "path": ".github/workflows/android-ci.yml",
+        "name": "Android CI"
+      },
+      {
         "path": ".github/workflows/bitcos-engine.yml",
         "name": "BITCOS Engine"
       },
@@ -1598,10 +1602,6 @@ export const EVENT_CONSUMERS = {
       {
         "path": ".github/workflows/ci.yml",
         "name": "CI"
-      },
-      {
-        "path": ".github/workflows/depth-model-comparison.yml",
-        "name": "Depth model comparison"
       }
     ]
   },

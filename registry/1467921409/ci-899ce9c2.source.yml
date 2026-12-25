@@ -62,6 +62,12 @@ jobs:
       - name: Original MTN 94 packshot verification
         id: mtn
         run: node tools/tests/mtn94-original-packshot.mjs
+      - name: Web scanner and service worker resource tests
+        id: webres
+        run: node composeApp/src/wasmJsTest/js/web-resources.test.mjs
+      - name: CI script tests (public-artifact check, hashed Python installs)
+        id: ciscripts
+        run: bash tools/tests/ci-scripts-test.sh
       - name: Paint catalogue builder tests
         id: catalogue
         run: python3 -m unittest discover -s tools/catalogue
@@ -91,6 +97,7 @@ jobs:
           summary: >-
             Job ${{ job.status }}. Core tests on JVM and Wasm: ${{ steps.core.outcome }};
             service worker cache tests: ${{ steps.sw.outcome }}; MTN 94 packshot: ${{ steps.mtn.outcome }};
+            web resource tests: ${{ steps.webres.outcome }}; CI script tests: ${{ steps.ciscripts.outcome }};
             catalogue builder tests: ${{ steps.catalogue.outcome }}; web build: ${{ steps.web.outcome }};
             web build licences and private files: ${{ steps.webpublic.outcome }}; web CSP: ${{ steps.csp.outcome }}
 
@@ -128,6 +135,7 @@ jobs:
           apk=androidApp/build/outputs/apk/debug/androidApp-debug.apk
           tools/ci/assert-public-artifacts.sh "$apk"
           unzip -l "$apk" | grep -q 'assets/licenses/OnnxRuntime-MIT.txt'
+          unzip -l "$apk" | grep -q 'assets/licenses/Azrienoch-OFL.txt'
       - name: Play bundle and real R8 mapping (unsigned)
         id: play
         run: |
@@ -164,7 +172,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6.4.0
       - name: Compile and test (common code on the desktop JVM)
         id: test
-        run: tools/ci/gradle-retry.sh :composeApp:desktopTest --no-daemon --stacktrace
+        run: tools/ci/gradle-retry.sh :composeApp:desktopTest :desktopApp:desktopTest :desktopApp:verifyJdkGuard --no-daemon --stacktrace
       # Unsigned Linux package: proves the app and its runtime image build. Nothing here builds the Windows
       # or macOS installers; they need their own runners (the central desktop release).
       - name: Package (Deb, unsigned)
@@ -224,7 +232,7 @@ jobs:
           test -s "$ANDROID_AVD_HOME/stencil-ci.avd/config.ini"
           "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx stencil-ci
           python3 -m venv "$RUNNER_TEMP/stencil-android"
-          "$RUNNER_TEMP/stencil-android/bin/pip" install Pillow==12.0.0 scikit-image==0.25.2 pypdf==6.4.0
+          "$RUNNER_TEMP/stencil-android/bin/pip" install --require-hashes --only-binary=:all: -r tools/ci/requirements-android.txt
       - name: Boot Android and execute real stencil workflow
         id: workflow
         run: |

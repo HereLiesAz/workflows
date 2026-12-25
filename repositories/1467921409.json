@@ -4,7 +4,7 @@
     "id": 1467921409,
     "full_name": "HereLiesAz/stencil-artist"
   },
-  "updated_at": "2026-12-25T03:33:42.028Z",
+  "updated_at": "2026-12-25T03:33:48.932Z",
   "workflows": {
     ".github/workflows/ci.yml": {
       "name": "CI",
@@ -14,15 +14,22 @@
           "jobs": {
             "Desktop build and package": {
               "run_attempt": 1,
-              "status": "in_progress",
-              "conclusion": null,
+              "status": "completed",
+              "conclusion": "failure",
               "html_url": "https://github.com/HereLiesAz/stencil-artist/actions/runs/51717596057/job/159876268458",
               "started_at": "2026-12-25T03:32:00Z",
-              "completed_at": null,
-              "steps_completed": 2,
-              "steps_total": 10,
-              "current_step": "Run gradle/actions/wrapper-validation@3f5f9adaf7d9fecd50b5935e54106014257a94e6",
-              "failed_steps": []
+              "completed_at": "2026-12-25T03:33:47Z",
+              "steps_completed": 13,
+              "steps_total": 13,
+              "current_step": null,
+              "failed_steps": [
+                {
+                  "name": "Compile and test (common code on the desktop JVM)",
+                  "conclusion": "failure",
+                  "number": 6,
+                  "completed_at": "2026-12-25T03:33:41Z"
+                }
+              ]
             },
             "Android artist workflow (emulator)": {
               "run_attempt": 1,
@@ -105,7 +112,7 @@
           "sha": "249ce83eac2f5f62a36e6a7eff5332597257c1cb",
           "branch": "claude/vigilant-ramanujan-ea2rut",
           "status": "in_progress",
-          "updated_at": "2026-12-25T03:33:42.028Z",
+          "updated_at": "2026-12-25T03:33:48.932Z",
           "source_updated_at": "2026-12-25T03:32:22Z",
           "run_number": 473,
           "run_attempt": 1,

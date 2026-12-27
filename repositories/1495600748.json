@@ -4,7 +4,7 @@
     "id": 1495600748,
     "full_name": "HereLiesAz/rifling"
   },
-  "updated_at": "2026-12-27T20:25:38.902Z",
+  "updated_at": "2026-12-27T20:25:45.522Z",
   "workflows": {
     ".github/workflows/android-ci.yml": {
       "name": "Android CI",
@@ -204,15 +204,22 @@
             },
             "lint-and-release-build": {
               "run_attempt": 1,
-              "status": "in_progress",
-              "conclusion": null,
+              "status": "completed",
+              "conclusion": "failure",
               "html_url": "https://github.com/HereLiesAz/rifling/actions/runs/52165152777/job/161311048212",
               "started_at": "2026-12-27T20:23:58Z",
-              "completed_at": null,
-              "steps_completed": 0,
-              "steps_total": 1,
-              "current_step": "Set up job",
-              "failed_steps": []
+              "completed_at": "2026-12-27T20:25:44Z",
+              "steps_completed": 12,
+              "steps_total": 12,
+              "current_step": null,
+              "failed_steps": [
+                {
+                  "name": "Lint and assemble the release configuration",
+                  "conclusion": "failure",
+                  "number": 6,
+                  "completed_at": "2026-12-27T20:25:32Z"
+                }
+              ]
             }
           },
           "reports": {
@@ -242,7 +249,7 @@
           "conclusion": null,
           "html_url": "https://github.com/HereLiesAz/rifling/actions/runs/52165152777",
           "started_at": "2026-12-27T20:13:16Z",
-          "updated_at": "2026-12-27T20:25:38.902Z"
+          "updated_at": "2026-12-27T20:25:45.522Z"
         },
         {
           "run_id": 52165051822,

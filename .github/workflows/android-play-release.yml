@@ -495,6 +495,13 @@ jobs:
           native_debug_symbols="$(jq -r '.native_debug_symbols // "FULL"' <<<"$PROFILE_JSON")"
           case "$native_debug_symbols" in FULL|SYMBOL_TABLE|NONE) ;; *) echo "::error::native_debug_symbols must be FULL, SYMBOL_TABLE or NONE, not $native_debug_symbols" >&2; exit 1 ;; esac
           github_release_after_play="$(jq -r '.github_release_after_play // "never"' <<<"$PROFILE_JSON")"
+          # simple: <app>-<version>.apk; normalized: <app>-<version>-release.apk (what the separate GitHub
+          # release workflow publishes); app-v-version: <app>-v<version>.apk. A repository that moves its
+          # GitHub release here keeps its asset name, so updaters and download pages still find it.
+          release_asset_name_mode="$(jq -r '.github_release_asset_name_mode // "simple"' <<<"$PROFILE_JSON")"
+          case "$release_asset_name_mode" in simple|normalized|app-v-version) ;; *) echo "::error::github_release_asset_name_mode must be simple, normalized or app-v-version, not $release_asset_name_mode" >&2; exit 1 ;; esac
+          # true: a deferred Play save (daily quota) still publishes the GitHub release, so the release never waits on Play.
+          release_on_play_defer="$(jq -r '.github_release_on_play_defer // false' <<<"$PROFILE_JSON")"
           release_app_name="$(jq -r '.release_app_name // empty' <<<"$PROFILE_JSON")"
           release_notes_dir="$(jq -r '.release_notes_dir // empty' <<<"$PROFILE_JSON")"
           post_build_command="$(jq -r '.post_build_command // empty' <<<"$PROFILE_JSON")"
@@ -549,6 +556,8 @@ jobs:
             echo "MAPPING_FILE=$mapping_file"
             echo "NATIVE_DEBUG_SYMBOL_LEVEL=$native_debug_symbols"
             echo "GITHUB_RELEASE_AFTER_PLAY=$github_release_after_play"
+            echo "GITHUB_RELEASE_ASSET_NAME_MODE=$release_asset_name_mode"
+            echo "GITHUB_RELEASE_ON_PLAY_DEFER=$release_on_play_defer"
             echo "RELEASE_APP_NAME=$release_app_name"
             echo "RELEASE_NOTES_DIR=$release_notes_dir"
             echo "POST_BUILD_COMMAND=$post_build_command"
@@ -1240,7 +1249,7 @@ jobs:
               )
               print(f'::warning title=Play daily save quota exceeded::{message}', flush=True)
               for path, lines in (
-                  (os.environ.get('GITHUB_ENV'), ['PLAY_DEFERRED=true', f'PLAY_RETRY_AFTER={retry_at:%Y-%m-%dT%H:%M:%SZ}', 'PUBLISH_PLAY=false', 'PUBLISH_GITHUB_RELEASE=false', 'PUBLISH_BUILT_GITHUB_RELEASE=false']),
+                  (os.environ.get('GITHUB_ENV'), ['PLAY_DEFERRED=true', f'PLAY_RETRY_AFTER={retry_at:%Y-%m-%dT%H:%M:%SZ}', 'PUBLISH_PLAY=false', *([] if os.environ.get('GITHUB_RELEASE_ON_PLAY_DEFER') == 'true' else ['PUBLISH_GITHUB_RELEASE=false']), 'PUBLISH_BUILT_GITHUB_RELEASE=false']),
                   (os.environ.get('GITHUB_OUTPUT'), ['deferred=true', f'retry_after={retry_at:%Y-%m-%dT%H:%M:%SZ}']),
                   (os.environ.get('GITHUB_STEP_SUMMARY'), ['### Play publish deferred', '', message]),
               ):
@@ -1611,7 +1620,11 @@ jobs:
             app_name="$(sed -nE "s/.*rootProject\.name[[:space:]]*=[[:space:]]*['\"]([^'\"]+)['\"].*/\\1/p" settings.gradle | head -1)"
           fi
           app_name="${app_name:-${TARGET_REPOSITORY_NAME}}"
-          asset="$app_name-$version.apk"
+          case "${GITHUB_RELEASE_ASSET_NAME_MODE:-simple}" in
+            normalized) asset="$app_name-$version-release.apk" ;;
+            app-v-version) asset="$app_name-v$version.apk" ;;
+            *) asset="$app_name-$version.apk" ;;
+          esac
           rm -rf play-release-files
           mkdir -p play-release-files
           cp "$UNIVERSAL_APK" "play-release-files/$asset"
@@ -1619,7 +1632,11 @@ jobs:
           if [ "$(jq 'length' <<<"$TRACKS_JSON")" -eq 1 ] && [ "$(jq -r '.[0].track' <<<"$TRACKS_JSON")" = production ] && [ "$(jq -r '.[0].status' <<<"$TRACKS_JSON")" = completed ]; then
             prerelease=false
           fi
-          printf 'Signed APK for the build published to Google Play. Tracks: %s\n' "$TRACKS_JSON" > play-release-notes.md
+          if [ "${PLAY_DEFERRED:-}" = true ]; then
+            printf 'Signed APK. The Google Play save was deferred (daily quota) and will be retried; Play is not yet updated. Tracks: %s\n' "$TRACKS_JSON" > play-release-notes.md
+          else
+            printf 'Signed APK for the build published to Google Play. Tracks: %s\n' "$TRACKS_JSON" > play-release-notes.md
+          fi
           echo "app_name=$app_name" >> "$GITHUB_OUTPUT"
           echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
 

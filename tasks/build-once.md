@@ -54,7 +54,7 @@ illumera's Play profile builds `:app:bundlePlay` (the `play` flavor), its GitHub
 ## Checks before binding any repository
 
 1. Same signing key and the same Gradle variant in both profiles (the report checks variant, not the keystore).
-2. Asset name: Play's release names the file `<app>-<version>.apk`; the GitHub workflow's `asset_name_mode` may
+2. Asset name (profile key `github_release_asset_name_mode`: `simple`, `normalized`, `app-v-version`): Play's release names the file `<app>-<version>.apk`; the GitHub workflow's `asset_name_mode` may
    differ. The Worker's `/download/<repository>` route and any updater read these names.
 3. Tag and release semantics: both use the patch-grouped release action; confirm `prerelease` and `make-latest`.
 4. The GitHub release must not wait on a Play quota deferral. Today a deferred Play publish sets
@@ -67,6 +67,15 @@ illumera's Play profile builds `:app:bundlePlay` (the `play` flavor), its GitHub
 - [ ] Pick one `mergeable` repository and verify the five checks above against its last release.
 - [ ] Set `github_release_after_play: always` for it, retire its GitHub workflow, run one release, diff the assets.
 - [ ] For the 7 repositories whose CI builds a release variant, design CI-artifact reuse (find the run, wait, require green, download, sign) with a build fallback.
-- [ ] Decouple the GitHub release from the Play quota deferral (check 4).
+- [x] Decouple the GitHub release from the Play quota deferral (check 4): profile key `github_release_on_play_defer`.
 - [ ] Roll out to the remaining `mergeable` repositories, a few at a time.
 - [ ] Separate follow-ups: web-deploy and originals-deploy for illumera, the otherwise publish family, Rust compile sharing for aive.
+
+## Prerequisites built (opt-in, defaults unchanged)
+
+- `github_release_asset_name_mode`: `normalized` makes the Play-derived release publish `<app>-<version>-release.apk`, the
+  name the separate GitHub workflow uses today (lamplight: `Lamplight-0.1.67.68-release.apk`).
+- `github_release_on_play_defer`: `true` keeps the GitHub release when Play defers for its daily save quota, and the
+  release notes then say the Play save is pending.
+
+A candidate is bound by setting both keys plus `github_release_after_play: always` in its Play profile and retiring its GitHub release workflow.

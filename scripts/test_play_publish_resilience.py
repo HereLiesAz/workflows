@@ -103,7 +103,7 @@ exec(compile(open(os.environ["PUBLISHER_SOURCE"]).read(), "publisher", "exec"), 
 '''
 
 
-def run_publisher(error: dict | None, tracks: list | None = None, upload_error: dict | None = None, track_codes: list | None = None) -> tuple[int, dict[str, str], str, str]:
+def run_publisher(error: dict | None, tracks: list | None = None, upload_error: dict | None = None, track_codes: list | None = None, extra_env: dict | None = None) -> tuple[int, dict[str, str], str, str]:
     with tempfile.TemporaryDirectory() as tmp:
         tmp_path = Path(tmp)
         (tmp_path / "publisher.py").write_text(heredoc_python(), encoding="utf-8")
@@ -129,6 +129,7 @@ def run_publisher(error: dict | None, tracks: list | None = None, upload_error: 
             "GITHUB_ENV": str(github_env),
             "GITHUB_OUTPUT": str(github_output),
             "GITHUB_STEP_SUMMARY": str(summary),
+            **(extra_env or {}),
         }
         proc = subprocess.run(
             [sys.executable, "-I", str(tmp_path / "driver.py")],
@@ -162,6 +163,38 @@ assert env_out["PLAY_DEFERRED"] == "true", env_out
 code, env_out, _summary, log = run_publisher({"status": 403, "message": "The caller does not have permission"})
 assert code != 0, log
 assert "PLAY_DEFERRED" not in env_out, env_out
+
+# 2b. A profile that moves its GitHub release here keeps it through a quota deferral.
+code, env_out, _summary, log = run_publisher({"status": 403, "message": "Daily save quota exceeded."}, extra_env={"GITHUB_RELEASE_ON_PLAY_DEFER": "true"})
+assert code == 0 and env_out.get("PLAY_DEFERRED") == "true", log
+assert env_out.get("PUBLISH_PLAY") == "false" and "PUBLISH_GITHUB_RELEASE" not in env_out, env_out
+
+# 2c. The asset name of the Play-derived GitHub release follows github_release_asset_name_mode.
+def staged_asset(mode: str | None, deferred: bool = False) -> tuple[str, str]:
+    start = text.index("      - name: Stage immutable release for Play build\n")
+    run_at = text.index("        run: |\n", start) + len("        run: |\n")
+    script = textwrap.dedent(text[run_at:text.index("\n\n      - name:", run_at)])
+    with tempfile.TemporaryDirectory() as tmp:
+        Path(tmp, "u.apk").write_bytes(b"apk")
+        out = Path(tmp, "out")
+        env = {"PATH": os.environ["PATH"], "VERSION": "0.1.67.68", "RELEASE_APP_NAME": "Lamplight", "UNIVERSAL_APK": str(Path(tmp, "u.apk")),
+               "TRACKS_JSON": '[{"track":"internal","status":"completed"}]', "TARGET_REPOSITORY_NAME": "lamplight", "GITHUB_OUTPUT": str(out)}
+        if mode:
+            env["GITHUB_RELEASE_ASSET_NAME_MODE"] = mode
+        if deferred:
+            env["PLAY_DEFERRED"] = "true"
+        proc = subprocess.run(["bash", "-c", script], env=env, capture_output=True, text=True, cwd=tmp, timeout=30)
+        assert proc.returncode == 0, proc.stderr
+        return sorted(p.name for p in Path(tmp, "play-release-files").iterdir())[0], Path(tmp, "play-release-notes.md").read_text()
+
+assert staged_asset(None)[0] == "Lamplight-0.1.67.68.apk"
+assert staged_asset("simple")[0] == "Lamplight-0.1.67.68.apk"
+assert staged_asset("normalized")[0] == "Lamplight-0.1.67.68-release.apk"
+assert staged_asset("app-v-version")[0] == "Lamplight-v0.1.67.68.apk"
+assert "published to Google Play" in staged_asset(None)[1]
+assert "deferred" in staged_asset(None, deferred=True)[1] and "published to Google Play" not in staged_asset(None, deferred=True)[1]
+# An unknown mode is rejected where the profile is read, not silently ignored.
+assert 'github_release_asset_name_mode must be simple, normalized or app-v-version' in text
 
 # 3a. A repeat of an already published build ("Version code N has already been used.") succeeds only
 # when that code really sits on a track; a burned code that never shipped still fails.

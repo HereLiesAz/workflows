@@ -107,6 +107,14 @@ jobs:
   central_check_start:
     runs-on: ubuntu-latest
     steps:
+      - name: Validate target repository and environment binding
+        env:
+          GH_TOKEN: ${{ secrets.GH_TOKEN }}
+          TARGET_REPOSITORY: ${{ inputs.target_repository }}
+          TARGET_REPOSITORY_ID: ${{ inputs.target_repository_id }}
+          TARGET_REPOSITORY_NAME: ${{ inputs.target_repository_name }}
+        shell: bash
+        run: "set -euo pipefail\nrepo_json=\"$(gh api \"repos/${TARGET_REPOSITORY}\")\"\nactual_full_name=\"$(jq -r '.full_name' <<<\"$repo_json\")\"\nactual_repo_name=\"$(jq -r '.name' <<<\"$repo_json\")\"\nactual_repo_id=\"$(jq -r '.id' <<<\"$repo_json\")\"\n[[ \"${actual_full_name,,}\" == \"${TARGET_REPOSITORY,,}\" ]] || { echo \"::error::Repository full-name mismatch\" >&2; exit 1; }\n[[ \"$actual_repo_id\" == \"$TARGET_REPOSITORY_ID\" ]] || { echo \"::error::Repository ID mismatch\" >&2; exit 1; }\nif [[ -n \"${TARGET_REPOSITORY_NAME:-}\" ]]; then\n  [[ \"${actual_repo_name,,}\" == \"${TARGET_REPOSITORY_NAME,,}\" ]] || { echo \"::error::Repository/environment name mismatch\" >&2; exit 1; }\nfi"
       - name: Validate immutable target identity
         env:
           GH_TOKEN: ${{ secrets.GH_TOKEN }}
@@ -153,19 +161,19 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        uses: actions/checkout@v7
         with:
           repository: ${{ inputs.target_repository }}
           ref: ${{ inputs.target_sha }}
           token: ${{ secrets.GH_TOKEN }}
           persist-credentials: false
       - name: Set up JDK 21
-        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        uses: actions/setup-java@v5
         with:
           java-version: '21'
           distribution: temurin
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
+        uses: gradle/actions/setup-gradle@v6
         with:
           cache-read-only: false
           dependency-graph: disabled
@@ -183,7 +191,7 @@ jobs:
         shell: bash
         run: "mkdir -p dist\nfind desktop/build/compose/binaries/main -type f \\\n  \\( -name '*.dmg' -o -name '*.msi' -o -name '*.exe' -o -name '*.deb' -o -name '*.rpm' \\) \\\n  -exec cp {} dist/ \\; || true\nls -la dist\n"
       - name: Upload build artifacts
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@v4
         with:
           name: mcpserved-desktop-${{ matrix.label }}
           path: dist/*
@@ -204,14 +212,14 @@ jobs:
       contents: write
     steps:
       - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        uses: actions/checkout@v7
         with:
           repository: ${{ inputs.target_repository }}
           ref: ${{ inputs.target_sha }}
           token: ${{ secrets.GH_TOKEN }}
           persist-credentials: false
       - name: Download all installers
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@v4
         with:
           path: artifacts
       - name: Resolve release tag
@@ -238,6 +246,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GH_TOKEN }}
           STATUS_CONTEXT: ${{ inputs.source_workflow_path }}
+          TARGET_RUN_ID: ${{ inputs.target_run_id }}
           FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
           DETAILS_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         shell: bash

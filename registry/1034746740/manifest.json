@@ -1,5 +1,5 @@
 {
-  "last_sync_at": "2026-12-22T16:58:17+00:00",
+  "last_sync_at": "2026-12-27T21:54:32+00:00",
   "repository": {
     "default_branch": "main",
     "full_name": "HereLiesAz/QaRd",
@@ -11,14 +11,15 @@
   "worker_url_configured": true,
   "workflows": {
     ".github/workflows/android-github-release.yml": {
-      "binding": "curated",
-      "central_workflow": ".github/workflows/android-github-release.yml",
+      "binding": "repository",
+      "central_workflow": ".github/workflows/qard-android-github-release.yml",
       "centralized": true,
+      "implementation_sha256": "8ed751bb1a28e5f09a175543288a5a6c286062f6c42a87983e84cc207be0babc",
       "name": "QaRd Android GitHub Release",
       "registry_source": "registry/1034746740/android-github-release-57374b22.source.yml",
       "source_sha256": "c7fdc928b7c625bd737c076d6880a5848e9133fe532cc3ccefab9b1845adab7b",
       "status": "active",
-      "updated_at": "2026-12-23T00:00:00+00:00"
+      "updated_at": "2026-12-27T21:54:30+00:00"
     },
     ".github/workflows/android-play-release.yml": {
       "binding": "curated",
@@ -28,17 +29,18 @@
       "registry_source": "registry/1034746740/android-play-release-900abeb1.source.yml",
       "source_sha256": "617566c4513d3e88abea339ba9723714bccf7390b9e5d7a1354933621e7555bd",
       "status": "active",
-      "updated_at": "2026-12-22T16:58:17+00:00"
+      "updated_at": "2026-12-27T21:54:31+00:00"
     },
     ".github/workflows/build.yml": {
       "blockers": [
         "GET https://api.github.com/repos/HereLiesAz/QaRd/contents/.github/workflows/play-release.yml?ref=main -> 404: {\"message\":\"Not Found\",\"documentation_url\":\"https://docs.github.com/rest/repos/contents#get-repository-content\",\"status\":\"404\"}"
       ],
       "name": "Merged Build & Release",
+      "reason": "workflow file no longer exists in the target repository",
       "registry_source": "registry/1034746740/build-fe77d5d1.source.yml",
       "source_sha256": "8df27119d1190b6aa37ebd982c8cb790c83a9d2b78870642c8418c735e17a770",
-      "status": "local",
-      "updated_at": "2026-09-23T21:47:08+00:00"
+      "status": "obsolete",
+      "updated_at": "2026-12-27T21:54:29+00:00"
     },
     ".github/workflows/gradle.yaml": {
       "blockers": [
@@ -48,7 +50,7 @@
       "registry_source": "registry/1034746740/gradle-48190a30.source.yml",
       "source_sha256": "1b2afec813b2bd2b96f8ca606fae5f0b042cc269c2f9201ae6ab16dc49f4ad19",
       "status": "local",
-      "updated_at": "2026-12-22T16:58:17+00:00"
+      "updated_at": "2026-12-27T21:54:32+00:00"
     }
   }
 }

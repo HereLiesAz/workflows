@@ -79,6 +79,9 @@ jobs:
       - name: Test workflow hygiene audit
         run: python scripts/test_audit_workflow_hygiene.py
 
+      - name: Test the Android release overlap report
+        run: python scripts/test_android_release_overlap.py
+
       - name: Enforce one local CI per repository
         run: python scripts/check_single_local_ci.py
 

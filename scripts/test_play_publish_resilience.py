@@ -261,17 +261,19 @@ assert "Skip Play publish for a superseded commit" not in text, "a started build
 assert re.search(r"concurrency:\n  group: android-play-release-\$\{\{ inputs.target_repository_name \}\}\n  cancel-in-progress: false\n", text)
 
 # 3c. A release test run refused by a dependency download (HTTP 429/5xx) is retried; a real failure is not.
+def release_tests_script() -> str:
+    # Plain text extraction, like heredoc_python: the CI step that runs this has no PyYAML.
+    start = text.index("      - name: Run release tests\n")
+    run_at = text.index("        run: |\n", start) + len("        run: |\n")
+    end = text.index("\n\n      - name:", run_at)
+    return textwrap.dedent(text[run_at:end])
+
+
 def run_release_tests(test_command: str) -> tuple[int, str]:
-    import yaml
-    step = next(
-        step
-        for job in yaml.safe_load(text)["jobs"].values()
-        for step in job.get("steps", [])
-        if step.get("name") == "Run release tests"
-    )
+    script = release_tests_script()
     with tempfile.TemporaryDirectory() as tmp:
         env = {"PATH": os.environ["PATH"], "RUNNER_TEMP": tmp, "TEST_COMMAND": test_command, "RETRY_BASE_SECONDS": "0"}
-        proc = subprocess.run(["bash", "-c", step["run"]], env=env, capture_output=True, text=True, cwd=tmp, timeout=60)
+        proc = subprocess.run(["bash", "-c", script], env=env, capture_output=True, text=True, cwd=tmp, timeout=60)
         return proc.returncode, proc.stdout + proc.stderr
 
 flaky = 'n=$(cat count 2>/dev/null || echo 0); echo $((n+1)) > count; [ "$n" -ge 2 ] && exit 0; echo "java.io.IOException: Server returned HTTP response code: 429 for URL: https://repo1.maven.org/x"; exit 1'

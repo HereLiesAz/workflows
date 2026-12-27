@@ -4,7 +4,7 @@
     "id": 1495600748,
     "full_name": "HereLiesAz/rifling"
   },
-  "updated_at": "2026-12-27T23:50:54.449Z",
+  "updated_at": "2026-12-27T23:50:56.142Z",
   "workflows": {
     ".github/workflows/android-ci.yml": {
       "name": "Android CI",
@@ -26,15 +26,22 @@
             },
             "build-test": {
               "run_attempt": 1,
-              "status": "in_progress",
-              "conclusion": null,
+              "status": "completed",
+              "conclusion": "failure",
               "html_url": "https://github.com/HereLiesAz/rifling/actions/runs/52190123258/job/161387613674",
               "started_at": "2026-12-27T23:45:51Z",
-              "completed_at": null,
-              "steps_completed": 0,
-              "steps_total": 1,
-              "current_step": "Set up job",
-              "failed_steps": []
+              "completed_at": "2026-12-27T23:50:54Z",
+              "steps_completed": 12,
+              "steps_total": 12,
+              "current_step": null,
+              "failed_steps": [
+                {
+                  "name": "Build and test debug app",
+                  "conclusion": "failure",
+                  "number": 6,
+                  "completed_at": "2026-12-27T23:50:47Z"
+                }
+              ]
             },
             "lint-and-release-build": {
               "run_attempt": 1,
@@ -62,7 +69,7 @@
           "sha": "da4df1929ac2c17d1e2210c078c3cf6ebbe2387b",
           "branch": "fix/android-regressions-final",
           "status": "in_progress",
-          "updated_at": "2026-12-27T23:50:50.947Z",
+          "updated_at": "2026-12-27T23:50:56.142Z",
           "source_updated_at": "2026-12-27T23:46:05Z",
           "run_number": 303,
           "run_attempt": 1,

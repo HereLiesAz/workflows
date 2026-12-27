@@ -26,7 +26,6 @@ CURATED = {
 CONTROLLER = {
     ".github/workflows/cancel-runs.yml",
     ".github/workflows/ci-status-dashboard.yml",
-    ".github/workflows/cloudflare-build-gate.yml",
     ".github/workflows/gateway.yml",
     ".github/workflows/kaggle-session-diagnostics.yml",
     # Manually dispatched with an explicit target_repository; not bound to a manifest entry.

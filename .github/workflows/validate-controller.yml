@@ -79,9 +79,6 @@ jobs:
       - name: Test workflow hygiene audit
         run: python scripts/test_audit_workflow_hygiene.py
 
-      - name: Test the Cloudflare build gate
-        run: python scripts/test_cloudflare_build_gate.py
-
       - name: Enforce one local CI per repository
         run: python scripts/check_single_local_ci.py
 

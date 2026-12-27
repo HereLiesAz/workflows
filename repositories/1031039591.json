@@ -4,7 +4,7 @@
     "id": 1031039591,
     "full_name": "HereLiesAz/aive"
   },
-  "updated_at": "2026-12-27T12:57:48.258Z",
+  "updated_at": "2026-12-27T12:57:50.266Z",
   "workflows": {
     ".github/workflows/bitcos-engine.yml": {
       "name": "BITCOS Engine",
@@ -2377,15 +2377,22 @@
             },
             "unit-tests": {
               "run_attempt": 1,
-              "status": "in_progress",
-              "conclusion": null,
+              "status": "completed",
+              "conclusion": "failure",
               "html_url": "https://github.com/HereLiesAz/aive/actions/runs/52109340393/job/161128443316",
               "started_at": "2026-12-27T12:35:23Z",
-              "completed_at": null,
-              "steps_completed": 0,
-              "steps_total": 1,
-              "current_step": "Set up job",
-              "failed_steps": []
+              "completed_at": "2026-12-27T12:57:45Z",
+              "steps_completed": 21,
+              "steps_total": 21,
+              "current_step": null,
+              "failed_steps": [
+                {
+                  "name": "Run unit tests",
+                  "conclusion": "failure",
+                  "number": 12,
+                  "completed_at": "2026-12-27T12:50:25Z"
+                }
+              ]
             },
             "build-and-release": {
               "run_attempt": 1,
@@ -2413,7 +2420,7 @@
           "sha": "0516e3de3652a53302541fa14f9a3ee18489ebac",
           "branch": "claude/zen-gates-pk7rrh",
           "status": "in_progress",
-          "updated_at": "2026-12-27T12:57:46.709Z",
+          "updated_at": "2026-12-27T12:57:50.266Z",
           "source_updated_at": "2026-12-27T12:35:23Z",
           "run_number": 5377,
           "run_attempt": 1,

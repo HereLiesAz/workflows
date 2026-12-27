@@ -4,7 +4,7 @@
     "id": 1305294832,
     "full_name": "HereLiesAz/Conveyance"
   },
-  "updated_at": "2026-12-27T12:06:32.950Z",
+  "updated_at": "2026-12-27T12:06:38.450Z",
   "workflows": {
     ".github/workflows/android-ci.yml": {
       "name": "CI",
@@ -43,15 +43,22 @@
             },
             "test": {
               "run_attempt": 1,
-              "status": "in_progress",
-              "conclusion": null,
+              "status": "completed",
+              "conclusion": "failure",
               "html_url": "https://github.com/HereLiesAz/Conveyance/actions/runs/52105698410/job/161116810839",
               "started_at": "2026-12-27T12:04:07Z",
-              "completed_at": null,
-              "steps_completed": 0,
-              "steps_total": 0,
+              "completed_at": "2026-12-27T12:06:37Z",
+              "steps_completed": 11,
+              "steps_total": 11,
               "current_step": null,
-              "failed_steps": []
+              "failed_steps": [
+                {
+                  "name": "Every target compiles",
+                  "conclusion": "failure",
+                  "number": 6,
+                  "completed_at": "2026-12-27T12:06:30Z"
+                }
+              ]
             },
             "demo": {
               "run_attempt": 1,
@@ -105,7 +112,7 @@
           "sha": "a0036edfef133df8deeca32516a724b1290ed719",
           "branch": "claude/intelligent-dijkstra-u2vmd5",
           "status": "in_progress",
-          "updated_at": "2026-12-27T12:06:32.950Z",
+          "updated_at": "2026-12-27T12:06:38.450Z",
           "source_updated_at": "2026-12-27T12:04:07Z",
           "run_number": 293,
           "run_attempt": 1,

@@ -4,7 +4,7 @@
     "id": 1467921409,
     "full_name": "HereLiesAz/stencil-artist"
   },
-  "updated_at": "2026-12-27T22:58:25.127Z",
+  "updated_at": "2026-12-27T22:58:31.478Z",
   "workflows": {
     ".github/workflows/ci.yml": {
       "name": "CI",
@@ -14,15 +14,22 @@
           "jobs": {
             "Android build and lint": {
               "run_attempt": 1,
-              "status": "in_progress",
-              "conclusion": null,
+              "status": "completed",
+              "conclusion": "failure",
               "html_url": "https://github.com/HereLiesAz/stencil-artist/actions/runs/52184535433/job/161369610726",
               "started_at": "2026-12-27T22:57:07Z",
-              "completed_at": null,
-              "steps_completed": 0,
-              "steps_total": 1,
-              "current_step": "Set up job",
-              "failed_steps": []
+              "completed_at": "2026-12-27T22:58:30Z",
+              "steps_completed": 16,
+              "steps_total": 16,
+              "current_step": null,
+              "failed_steps": [
+                {
+                  "name": "Build and lint",
+                  "conclusion": "failure",
+                  "number": 6,
+                  "completed_at": "2026-12-27T22:58:23Z"
+                }
+              ]
             },
             "Depth Anything vs MiDaS (CPU)": {
               "run_attempt": 1,
@@ -93,7 +100,7 @@
           "conclusion": null,
           "html_url": "https://github.com/HereLiesAz/stencil-artist/actions/runs/52184535433",
           "started_at": "2026-12-27T22:57:00Z",
-          "updated_at": "2026-12-27T22:58:25.127Z"
+          "updated_at": "2026-12-27T22:58:31.478Z"
         },
         {
           "run_id": 52179290681,

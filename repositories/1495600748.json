@@ -4,7 +4,7 @@
     "id": 1495600748,
     "full_name": "HereLiesAz/rifling"
   },
-  "updated_at": "2026-12-27T20:52:40.541Z",
+  "updated_at": "2026-12-27T20:52:46.855Z",
   "workflows": {
     ".github/workflows/android-ci.yml": {
       "name": "Android CI",
@@ -109,15 +109,22 @@
             },
             "build-test": {
               "run_attempt": 1,
-              "status": "queued",
-              "conclusion": null,
+              "status": "completed",
+              "conclusion": "failure",
               "html_url": "https://github.com/HereLiesAz/rifling/actions/runs/52169397743/job/161320707111",
-              "started_at": "2026-12-27T20:48:51Z",
-              "completed_at": null,
-              "steps_completed": 0,
-              "steps_total": 0,
+              "started_at": "2026-12-27T20:48:57Z",
+              "completed_at": "2026-12-27T20:52:45Z",
+              "steps_completed": 12,
+              "steps_total": 12,
               "current_step": null,
-              "failed_steps": []
+              "failed_steps": [
+                {
+                  "name": "Build and test debug app",
+                  "conclusion": "failure",
+                  "number": 6,
+                  "completed_at": "2026-12-27T20:52:38Z"
+                }
+              ]
             },
             "lint-and-release-build": {
               "run_attempt": 1,
@@ -145,7 +152,7 @@
           "sha": "8f768c69e0b5284a26b314d467ca41ebcbda80e5",
           "branch": "fix/arsclib-entry-string-api",
           "status": "in_progress",
-          "updated_at": "2026-12-27T20:52:40.541Z",
+          "updated_at": "2026-12-27T20:52:46.855Z",
           "source_updated_at": "2026-12-27T20:49:01Z",
           "run_number": 269,
           "run_attempt": 1,

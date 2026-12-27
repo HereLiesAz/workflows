@@ -60,6 +60,8 @@ def module(name, **attrs):
     return mod
 
 COMMIT_ERROR = json.loads(os.environ["FAKE_COMMIT_ERROR"])
+UPLOAD_ERROR = json.loads(os.environ.get("FAKE_UPLOAD_ERROR", "null"))
+TRACK_CODES = json.loads(os.environ.get("FAKE_TRACK_CODES", "[]"))
 calls = []
 
 class Request:
@@ -80,7 +82,9 @@ class Chain:
             if path == "edits.insert":
                 return Request(path, {"id": "edit-1"})
             if path == "edits.bundles.upload":
-                return Request(path, {"versionCode": 7})
+                return Request(path, {"versionCode": 7}, error=UPLOAD_ERROR)
+            if path == "edits.tracks.list":
+                return Request(path, {"tracks": [{"track": "internal", "releases": [{"versionCodes": TRACK_CODES}]}]})
             if path == "edits.commit":
                 return Request(path, error=COMMIT_ERROR)
             return Chain(path) if path in ("edits", "edits.bundles", "edits.deobfuscationfiles", "edits.tracks") else Request(path)
@@ -99,7 +103,7 @@ exec(compile(open(os.environ["PUBLISHER_SOURCE"]).read(), "publisher", "exec"), 
 '''
 
 
-def run_publisher(error: dict | None, tracks: list | None = None) -> tuple[int, dict[str, str], str, str]:
+def run_publisher(error: dict | None, tracks: list | None = None, upload_error: dict | None = None, track_codes: list | None = None) -> tuple[int, dict[str, str], str, str]:
     with tempfile.TemporaryDirectory() as tmp:
         tmp_path = Path(tmp)
         (tmp_path / "publisher.py").write_text(heredoc_python(), encoding="utf-8")
@@ -119,6 +123,8 @@ def run_publisher(error: dict | None, tracks: list | None = None) -> tuple[int, 
             "MAPPING_FILE": str(tmp_path / "mapping.txt"),
             "TRACKS_JSON": json.dumps(tracks or [{"track": "internal", "status": "completed"}]),
             "FAKE_COMMIT_ERROR": json.dumps(error),
+            "FAKE_UPLOAD_ERROR": json.dumps(upload_error),
+            "FAKE_TRACK_CODES": json.dumps(track_codes or []),
             "PUBLISHER_SOURCE": str(tmp_path / "publisher.py"),
             "GITHUB_ENV": str(github_env),
             "GITHUB_OUTPUT": str(github_output),
@@ -154,6 +160,16 @@ assert env_out["PLAY_DEFERRED"] == "true", env_out
 
 # 3. Any other 403 (here: permission denied) is still a failure and defers nothing.
 code, env_out, _summary, log = run_publisher({"status": 403, "message": "The caller does not have permission"})
+assert code != 0, log
+assert "PLAY_DEFERRED" not in env_out, env_out
+
+# 3a. A repeat of an already published build ("Version code N has already been used.") succeeds only
+# when that code really sits on a track; a burned code that never shipped still fails.
+used = {"status": 403, "message": "Version code 99 has already been used."}
+code, env_out, _summary, log = run_publisher(None, upload_error=used, track_codes=["99"])
+assert code == 0, log
+assert "versionCode 99 is already published" in log and "PLAY_DEFERRED" not in env_out, (log, env_out)
+code, env_out, _summary, log = run_publisher(None, upload_error=used, track_codes=["98"])
 assert code != 0, log
 assert "PLAY_DEFERRED" not in env_out, env_out
 

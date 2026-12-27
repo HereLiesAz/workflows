@@ -4,7 +4,7 @@
     "id": 1031039591,
     "full_name": "HereLiesAz/aive"
   },
-  "updated_at": "2026-12-27T02:53:57.707Z",
+  "updated_at": "2026-12-27T02:54:02.170Z",
   "workflows": {
     ".github/workflows/bitcos-engine.yml": {
       "name": "BITCOS Engine",
@@ -3464,15 +3464,22 @@
           "jobs": {
             "watch": {
               "run_attempt": 1,
-              "status": "in_progress",
-              "conclusion": null,
+              "status": "completed",
+              "conclusion": "failure",
               "html_url": "https://github.com/HereLiesAz/aive/actions/runs/52047069837/job/160929092445",
               "started_at": "2026-12-27T02:53:40Z",
-              "completed_at": null,
-              "steps_completed": 0,
-              "steps_total": 0,
+              "completed_at": "2026-12-27T02:54:01Z",
+              "steps_completed": 8,
+              "steps_total": 8,
               "current_step": null,
-              "failed_steps": []
+              "failed_steps": [
+                {
+                  "name": "Fail when the pins do not match Termux",
+                  "conclusion": "failure",
+                  "number": 5,
+                  "completed_at": "2026-12-27T02:53:56Z"
+                }
+              ]
             }
           },
           "reports": {
@@ -3488,7 +3495,7 @@
           "sha": "9912d150d6ab423beb8e0097d38aad7130ef63fa",
           "branch": "main",
           "status": "in_progress",
-          "updated_at": "2026-12-27T02:53:57.707Z",
+          "updated_at": "2026-12-27T02:54:02.170Z",
           "source_updated_at": "2026-12-27T02:53:40Z",
           "run_number": 1273,
           "run_attempt": 1,

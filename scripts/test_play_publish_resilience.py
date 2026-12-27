@@ -170,7 +170,7 @@ assert code == 0 and env_out.get("PLAY_DEFERRED") == "true", log
 assert env_out.get("PUBLISH_PLAY") == "false" and "PUBLISH_GITHUB_RELEASE" not in env_out, env_out
 
 # 2c. The asset name of the Play-derived GitHub release follows github_release_asset_name_mode.
-def staged_asset(mode: str | None, deferred: bool = False) -> tuple[str, str]:
+def staged_asset(mode: str | None, deferred: bool = False, prerelease: str | None = None, want_output: bool = False):
     start = text.index("      - name: Stage immutable release for Play build\n")
     run_at = text.index("        run: |\n", start) + len("        run: |\n")
     script = textwrap.dedent(text[run_at:text.index("\n\n      - name:", run_at)])
@@ -183,8 +183,12 @@ def staged_asset(mode: str | None, deferred: bool = False) -> tuple[str, str]:
             env["GITHUB_RELEASE_ASSET_NAME_MODE"] = mode
         if deferred:
             env["PLAY_DEFERRED"] = "true"
+        if prerelease is not None:
+            env["GITHUB_RELEASE_PRERELEASE"] = prerelease
         proc = subprocess.run(["bash", "-c", script], env=env, capture_output=True, text=True, cwd=tmp, timeout=30)
         assert proc.returncode == 0, proc.stderr
+        if want_output:
+            return dict(line.split("=", 1) for line in out.read_text(encoding="utf-8").splitlines() if "=" in line)
         return sorted(p.name for p in Path(tmp, "play-release-files").iterdir())[0], Path(tmp, "play-release-notes.md").read_text()
 
 assert staged_asset(None)[0] == "Lamplight-0.1.67.68.apk"
@@ -193,6 +197,12 @@ assert staged_asset("normalized")[0] == "Lamplight-0.1.67.68-release.apk"
 assert staged_asset("app-v-version")[0] == "Lamplight-v0.1.67.68.apk"
 assert "published to Google Play" in staged_asset(None)[1]
 assert "deferred" in staged_asset(None, deferred=True)[1] and "published to Google Play" not in staged_asset(None, deferred=True)[1]
+# The release is a prerelease unless production is the only track; github_release_prerelease overrides it
+# (illumera's updater reads the latest release, and GitHub's latest never returns a prerelease).
+assert staged_asset(None, want_output=True)["prerelease"] == "true"
+assert staged_asset(None, prerelease="false", want_output=True)["prerelease"] == "false"
+assert staged_asset(None, prerelease="true", want_output=True)["prerelease"] == "true"
+assert "github_release_prerelease must be true or false" in text
 # An unknown mode is rejected where the profile is read, not silently ignored.
 assert 'github_release_asset_name_mode must be simple, normalized or app-v-version' in text
 

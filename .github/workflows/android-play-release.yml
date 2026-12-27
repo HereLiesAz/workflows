@@ -502,6 +502,11 @@ jobs:
           case "$release_asset_name_mode" in simple|normalized|app-v-version) ;; *) echo "::error::github_release_asset_name_mode must be simple, normalized or app-v-version, not $release_asset_name_mode" >&2; exit 1 ;; esac
           # true: a deferred Play save (daily quota) still publishes the GitHub release, so the release never waits on Play.
           release_on_play_defer="$(jq -r '.github_release_on_play_defer // false' <<<"$PROFILE_JSON")"
+          # Unset: a Play-derived release is a prerelease unless the only track is production. true or false forces it.
+          # A repository whose updater or download page reads the latest release needs false: GitHub's "latest"
+          # never returns a prerelease.
+          release_prerelease="$(jq -r 'if has("github_release_prerelease") then (.github_release_prerelease|tostring) else "" end' <<<"$PROFILE_JSON")"
+          case "$release_prerelease" in ""|true|false) ;; *) echo "::error::github_release_prerelease must be true or false, not $release_prerelease" >&2; exit 1 ;; esac
           # A repository whose Play build type differs from its GitHub build type (illumera: `play` turns
           # self-update off, `release` keeps it) cannot reuse the bundle's universal APK. These two keys
           # build the GitHub APK with Gradle after the Play publish, in the same job, so the checkout,
@@ -565,6 +570,7 @@ jobs:
             echo "GITHUB_RELEASE_AFTER_PLAY=$github_release_after_play"
             echo "GITHUB_RELEASE_ASSET_NAME_MODE=$release_asset_name_mode"
             echo "GITHUB_RELEASE_ON_PLAY_DEFER=$release_on_play_defer"
+            echo "GITHUB_RELEASE_PRERELEASE=$release_prerelease"
             echo "RELEASE_APK_GLOB=$release_apk_glob"
             echo "RELEASE_APK_BUILD_COMMAND=$release_apk_build_command"
             echo "RELEASE_APP_NAME=$release_app_name"
@@ -1681,6 +1687,7 @@ jobs:
           if [ "$(jq 'length' <<<"$TRACKS_JSON")" -eq 1 ] && [ "$(jq -r '.[0].track' <<<"$TRACKS_JSON")" = production ] && [ "$(jq -r '.[0].status' <<<"$TRACKS_JSON")" = completed ]; then
             prerelease=false
           fi
+          case "${GITHUB_RELEASE_PRERELEASE:-}" in true|false) prerelease="$GITHUB_RELEASE_PRERELEASE" ;; esac
           if [ "${PLAY_DEFERRED:-}" = true ]; then
             printf 'Signed APK. The Google Play save was deferred (daily quota) and will be retried; Play is not yet updated. Tracks: %s\n' "$TRACKS_JSON" > play-release-notes.md
           else

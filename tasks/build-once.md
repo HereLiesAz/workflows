@@ -46,10 +46,20 @@ would find the CI run for its commit through the Actions API, wait for it to fin
 download the unsigned release artifact and sign it. That also removes the unit-test duplication, because a green
 CI run is the test gate. The wait needs a time limit and a fallback to building, so a stuck CI never blocks a release.
 
-## Why illumera is not the pilot
+## illumera (chosen pilot)
 
-illumera's Play profile builds `:app:bundlePlay` (the `play` flavor), its GitHub profile builds
-`:app:assembleRelease`. Different variants cannot share a build. Pick a pilot from the report's `mergeable` list.
+illumera's Play profile builds `:app:bundlePlay` and its GitHub profile `:app:assembleRelease`. These are different
+build types, not just different packaging: `play` turns the self-updater off and uses Play updates, `release` keeps
+it. So the universal APK of the Play bundle is the wrong GitHub asset, and the two cannot share one build output.
+
+What is shared is everything around the build. The Play run now builds the GitHub APK itself, after the Play
+publish, in the same job (profile keys `github_release_apk_build_command` and `github_release_apk_glob`): one
+checkout, one toolchain setup, one dependency download, shared module compilation, and one unit-test run. A failure
+building the APK never blocks Play. The separate illumera GitHub release workflow is retired in the registry, so the
+next illumera sync removes its tracker file.
+
+Trade-off: the GitHub release now follows the Play run, so a failing unit test blocks the GitHub APK too. Before,
+`assembleRelease` ran without the tests.
 
 ## Checks before binding any repository
 

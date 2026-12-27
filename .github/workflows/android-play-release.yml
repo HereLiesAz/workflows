@@ -502,6 +502,13 @@ jobs:
           case "$release_asset_name_mode" in simple|normalized|app-v-version) ;; *) echo "::error::github_release_asset_name_mode must be simple, normalized or app-v-version, not $release_asset_name_mode" >&2; exit 1 ;; esac
           # true: a deferred Play save (daily quota) still publishes the GitHub release, so the release never waits on Play.
           release_on_play_defer="$(jq -r '.github_release_on_play_defer // false' <<<"$PROFILE_JSON")"
+          # A repository whose Play build type differs from its GitHub build type (illumera: `play` turns
+          # self-update off, `release` keeps it) cannot reuse the bundle's universal APK. These two keys
+          # build the GitHub APK with Gradle after the Play publish, in the same job, so the checkout,
+          # toolchain, dependency cache and shared modules are reused and a failure here never blocks Play.
+          release_apk_build_command="$(jq -r '.github_release_apk_build_command // empty' <<<"$PROFILE_JSON")"
+          release_apk_glob="$(jq -r '.github_release_apk_glob // empty' <<<"$PROFILE_JSON")"
+          if [ -n "$release_apk_build_command" ] && [ -z "$release_apk_glob" ]; then echo "::error::github_release_apk_build_command needs github_release_apk_glob" >&2; exit 1; fi
           release_app_name="$(jq -r '.release_app_name // empty' <<<"$PROFILE_JSON")"
           release_notes_dir="$(jq -r '.release_notes_dir // empty' <<<"$PROFILE_JSON")"
           post_build_command="$(jq -r '.post_build_command // empty' <<<"$PROFILE_JSON")"
@@ -558,6 +565,8 @@ jobs:
             echo "GITHUB_RELEASE_AFTER_PLAY=$github_release_after_play"
             echo "GITHUB_RELEASE_ASSET_NAME_MODE=$release_asset_name_mode"
             echo "GITHUB_RELEASE_ON_PLAY_DEFER=$release_on_play_defer"
+            echo "RELEASE_APK_GLOB=$release_apk_glob"
+            echo "RELEASE_APK_BUILD_COMMAND=$release_apk_build_command"
             echo "RELEASE_APP_NAME=$release_app_name"
             echo "RELEASE_NOTES_DIR=$release_notes_dir"
             echo "POST_BUILD_COMMAND=$post_build_command"
@@ -1583,8 +1592,48 @@ jobs:
           else
             gh release create "$tag" "${assets[@]}" --repo "$TARGET_REPOSITORY" --target "$TARGET_SHA" --title "$title" --notes "$notes"
           fi
+      - name: Build release APK for the GitHub release
+        if: ${{ inputs.target_event_name != 'pull_request' && env.PUBLISH_GITHUB_RELEASE == 'true' && env.RELEASE_APK_BUILD_COMMAND != '' }}
+        env:
+          KEYSTORE_FILE: ${{ github.workspace }}/app/keystore.jks
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          TRAKT_CLIENT_ID: ${{ secrets.TRAKT_CLIENT_ID }}
+          TRAKT_CLIENT_SECRET: ${{ secrets.TRAKT_CLIENT_SECRET }}
+          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+          ACRA_URL: ${{ secrets.ACRA_URL }}
+          ACRA_TOKEN: ${{ secrets.ACRA_TOKEN }}
+          # Opt-in hosted ARCore API key from the target-named environment; only
+          # this build step receives it, and local/unconfigured builds remain valid.
+          ARCORE_API_KEY: ${{ fromJSON(inputs.purpose_profile_json || '{}').arcore_manifest_api_key == true && secrets.ARCORE_API_KEY || '' }}
+          # GitHub Packages dependencies (e.g. CueDetat's Meta Wearables SDK) need credentials:
+          # this repo's own token, and its owner as the user.
+          GH_TOKEN: ${{ secrets.GH_TOKEN }}
+          GH_ACTOR: ${{ github.repository_owner }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          command="$RELEASE_APK_BUILD_COMMAND $VERSION_ARGS"
+          if [ -n "$SIGNING_ENV_PREFIX" ]; then
+            export "${SIGNING_ENV_PREFIX}_KEYSTORE_FILE=$KEYSTORE_FILE"
+            export "${SIGNING_ENV_PREFIX}_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
+            export "${SIGNING_ENV_PREFIX}_KEY_ALIAS=$KEY_ALIAS"
+            export "${SIGNING_ENV_PREFIX}_KEY_PASSWORD=${KEY_PASSWORD:-$KEYSTORE_PASSWORD}"
+          fi
+          if [ "$SIGNING_ENV_STYLE" = "release-store" ]; then
+            export RELEASE_STORE_FILE="$KEYSTORE_FILE"
+            export RELEASE_STORE_PASSWORD="$KEYSTORE_PASSWORD"
+            export RELEASE_KEY_ALIAS="$KEY_ALIAS"
+            export RELEASE_KEY_PASSWORD="${KEY_PASSWORD:-$KEYSTORE_PASSWORD}"
+          fi
+          bash -eo pipefail -c "$command"
+          apk="$(compgen -G "$RELEASE_APK_GLOB" | sort | head -1 || true)"
+          test -n "$apk" && test -s "$apk" || { echo "::error::No release APK matched $RELEASE_APK_GLOB" >&2; exit 1; }
+          echo "UNIVERSAL_APK=$PWD/$apk" >> "$GITHUB_ENV"
+
       - name: Build universal APK from published bundle
-        if: ${{ inputs.target_event_name != 'pull_request' && (env.PUBLISH_GITHUB_RELEASE == 'true') }}
+        if: ${{ inputs.target_event_name != 'pull_request' && (env.PUBLISH_GITHUB_RELEASE == 'true') && env.RELEASE_APK_BUILD_COMMAND == '' }}
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}

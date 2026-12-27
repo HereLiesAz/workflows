@@ -1633,6 +1633,9 @@ jobs:
             export RELEASE_KEY_ALIAS="$KEY_ALIAS"
             export RELEASE_KEY_PASSWORD="${KEY_PASSWORD:-$KEYSTORE_PASSWORD}"
           fi
+          if [ "$INJECT_SIGNING_ARGS" = true ]; then
+            command="$command -Pandroid.injected.signing.store.file=\"$KEYSTORE_FILE\" -Pandroid.injected.signing.store.password=\"$KEYSTORE_PASSWORD\" -Pandroid.injected.signing.key.alias=\"$KEY_ALIAS\" -Pandroid.injected.signing.key.password=\"$KEY_PASSWORD\""
+          fi
           bash -eo pipefail -c "$command"
           apk="$(compgen -G "$RELEASE_APK_GLOB" | sort | head -1 || true)"
           test -n "$apk" && test -s "$apk" || { echo "::error::No release APK matched $RELEASE_APK_GLOB" >&2; exit 1; }

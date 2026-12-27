@@ -4,7 +4,7 @@
     "id": 1495600748,
     "full_name": "HereLiesAz/rifling"
   },
-  "updated_at": "2026-12-27T19:51:04.541Z",
+  "updated_at": "2026-12-27T19:51:06.275Z",
   "workflows": {
     ".github/workflows/android-ci.yml": {
       "name": "Android CI",
@@ -44,15 +44,22 @@
           "jobs": {
             "build-test": {
               "run_attempt": 1,
-              "status": "in_progress",
-              "conclusion": null,
+              "status": "completed",
+              "conclusion": "failure",
               "html_url": "https://github.com/HereLiesAz/rifling/actions/runs/52162249857/job/161297673877",
               "started_at": "2026-12-27T19:49:10Z",
-              "completed_at": null,
-              "steps_completed": 0,
-              "steps_total": 0,
+              "completed_at": "2026-12-27T19:51:03Z",
+              "steps_completed": 12,
+              "steps_total": 12,
               "current_step": null,
-              "failed_steps": []
+              "failed_steps": [
+                {
+                  "name": "Build and test debug app",
+                  "conclusion": "failure",
+                  "number": 6,
+                  "completed_at": "2026-12-27T19:50:57Z"
+                }
+              ]
             },
             "lint-and-release-build": {
               "run_attempt": 1,
@@ -106,7 +113,7 @@
           "sha": "56d679e904b8c29a86ec56aa3b175451eab8e09a",
           "branch": "feature/manifest-component-controls",
           "status": "in_progress",
-          "updated_at": "2026-12-27T19:51:00.114Z",
+          "updated_at": "2026-12-27T19:51:06.275Z",
           "source_updated_at": "2026-12-27T19:49:11Z",
           "run_number": 223,
           "run_attempt": 1,

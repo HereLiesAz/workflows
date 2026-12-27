@@ -1,0 +1,64 @@
+# workflow-policy: generalized-v1
+# workflow-purpose: Cap Cloudflare Workers Builds (git-triggered, billed in build minutes) at two builds per day.
+# Cloudflare builds the `cloudflare-deploy` branch, not main. This workflow advances that branch to
+# main twice a day, and only when Worker-affecting files changed since the last promotion. The
+# Wrangler deploy in validate-controller.yml still ships every Worker change from GitHub Actions
+# as soon as it validates; that path uses no Cloudflare build minutes.
+name: Cloudflare build gate
+
+on:
+  schedule:
+    - cron: '17 5,17 * * *'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Promote main even if no Worker file changed
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cloudflare-build-gate
+  cancel-in-progress: false
+
+env:
+  BUILD_BRANCH: cloudflare-deploy
+  # Files a Cloudflare build compiles into the Worker.
+  WORKER_PATHS: '^(worker/|wrangler\.jsonc$|scripts/generate_event_consumers\.py$)'
+
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+          # A push that changes workflow files needs a token with workflow scope.
+          token: ${{ secrets.GH_TOKEN }}
+
+      - name: Promote main to the Cloudflare build branch
+        env:
+          FORCE: ${{ inputs.force }}
+        run: |
+          set -euo pipefail
+          main_sha="$(git rev-parse HEAD)"
+          if git ls-remote --exit-code --heads origin "$BUILD_BRANCH" >/dev/null 2>&1; then
+            git fetch --quiet origin "$BUILD_BRANCH"
+            built="$(git rev-parse FETCH_HEAD)"
+            if [[ "$built" == "$main_sha" ]]; then
+              echo "$BUILD_BRANCH is already at main; nothing to build." | tee -a "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            if [[ "${FORCE:-false}" != true ]] && ! git diff --name-only "$built" "$main_sha" | grep -Eq "$WORKER_PATHS"; then
+              echo "No Worker-affecting change since $built; not triggering a Cloudflare build." | tee -a "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+          fi
+          # Only this workflow writes the branch, so it always fast-forwards to main.
+          git push origin "$main_sha:refs/heads/$BUILD_BRANCH"
+          echo "Promoted $main_sha to $BUILD_BRANCH; Cloudflare builds it once." | tee -a "$GITHUB_STEP_SUMMARY"

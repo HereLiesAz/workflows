@@ -25,7 +25,7 @@ export function bindingMatchesPool(binding, repository) {
 // Any registered central target workflow may run on the secondary pool. Controller
 // operations authenticate to the Worker with primary-only OIDC, so they stay primary.
 export const CONTROLLER_ONLY=new Set(["gateway","sync-all-repositories","sync-registry-changes","sync-repository",
-  "validate-controller","ci-validation","remote-run-result","cancel-runs","ci-status-dashboard","clear-cache",
+  "validate-controller","ci-validation","remote-run-result","cancel-runs","ci-status-dashboard","cloudflare-build-gate","clear-cache",
   "workflow-hygiene-audit","cloudflare-worker-deploy","version-contract-sync","kaggle-session-diagnostics"].map(name=>".github/workflows/"+name+".yml"));
 const WORKFLOW_PATH=/^\.github\/workflows\/[^/\\\x00-\x1f]+\.ya?ml$/;
 export const eligibleWorkflow=path=>typeof path==="string"&&WORKFLOW_PATH.test(path)&&!CONTROLLER_ONLY.has(path);

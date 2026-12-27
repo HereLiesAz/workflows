@@ -8,6 +8,7 @@ const CENTRAL = "hereliesaz/workflows";
 const INTERNAL = new Set([
   ".github/workflows/cancel-runs.yml",
   ".github/workflows/ci-status-dashboard.yml",
+  ".github/workflows/cloudflare-build-gate.yml",
   ".github/workflows/sync-all-repositories.yml",
   ".github/workflows/sync-registry-changes.yml",
   ".github/workflows/sync-repository.yml",

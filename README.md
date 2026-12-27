@@ -298,6 +298,7 @@ four-part baseline; the shared families do not call it.
 - `validate-controller.yml` also redeploys the Worker (`wrangler deploy --config wrangler.jsonc`) on a push to `main` that changes Worker code, registry triggers or the routing generator. The deployment regenerates the detailed filters from that exact checkout.
 - `validate-controller.yml` — validates controller code and generated workflow behavior.
 - `ci-status-dashboard.yml` — renders the `ci-status` branch dashboard from what target CI reported.
+- `cloudflare-build-gate.yml` — advances the `cloudflare-deploy` branch to `main` at 05:17 and 17:17 UTC, only when `worker/`, `wrangler.jsonc` or the catalog generator changed. Cloudflare Workers Builds must build that branch (not `main`, and no preview builds), which caps its build minutes at two a day. `validate-controller.yml` still deploys every Worker change with Wrangler from Actions, which uses no Cloudflare build minutes. Run it manually (with `force`) to promote sooner.
 
 Always run a **dry sync first** for a new repository. A repository is not considered converted until every classification has been reviewed and at least one centralized runtime path has been proven end to end.
 ## Secret exposure and what protects it

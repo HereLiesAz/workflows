@@ -4,11 +4,34 @@
     "id": 1467921409,
     "full_name": "HereLiesAz/stencil-artist"
   },
-  "updated_at": "2026-12-27T23:02:38.434Z",
+  "updated_at": "2026-12-27T23:08:04.845Z",
   "workflows": {
     ".github/workflows/ci.yml": {
       "name": "CI",
       "runs": [
+        {
+          "run_id": 52185836864,
+          "jobs": {
+            "Depth Anything vs MiDaS (CPU)": {
+              "run_attempt": 1,
+              "status": "queued",
+              "conclusion": null,
+              "html_url": "https://github.com/HereLiesAz/stencil-artist/actions/runs/52185836864/job/161373806772",
+              "started_at": "2026-12-27T23:08:04Z",
+              "completed_at": null,
+              "steps_completed": 0,
+              "steps_total": 0,
+              "current_step": null,
+              "failed_steps": []
+            }
+          },
+          "reports": {},
+          "created_at": "2026-12-27T23:08:04.845Z",
+          "sha": "9e223e72f03dce1b7263cef46388fa371e9f28fe",
+          "branch": "claude/vigilant-ramanujan-ea2rut",
+          "status": "queued",
+          "updated_at": "2026-12-27T23:08:04.845Z"
+        },
         {
           "run_id": 52184535433,
           "jobs": {
@@ -1929,106 +1952,6 @@
           "conclusion": "failure",
           "html_url": "https://github.com/HereLiesAz/stencil-artist/actions/runs/52048349657",
           "started_at": "2026-12-27T03:06:02Z"
-        },
-        {
-          "run_id": 52045561894,
-          "jobs": {
-            "Desktop build and package": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "success",
-              "html_url": "https://github.com/HereLiesAz/stencil-artist/actions/runs/52045561894/job/160924200231",
-              "started_at": "2026-12-27T02:38:52Z",
-              "completed_at": "2026-12-27T02:41:06Z",
-              "steps_completed": 13,
-              "steps_total": 13,
-              "current_step": null,
-              "failed_steps": []
-            },
-            "Core tests (JVM and Wasm)": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "success",
-              "html_url": "https://github.com/HereLiesAz/stencil-artist/actions/runs/52045561894/job/160924200323",
-              "started_at": "2026-12-27T02:38:49Z",
-              "completed_at": "2026-12-27T02:44:00Z",
-              "steps_completed": 21,
-              "steps_total": 21,
-              "current_step": null,
-              "failed_steps": []
-            },
-            "Android build and lint": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "success",
-              "html_url": "https://github.com/HereLiesAz/stencil-artist/actions/runs/52045561894/job/160924200398",
-              "started_at": "2026-12-27T02:39:09Z",
-              "completed_at": "2026-12-27T02:43:28Z",
-              "steps_completed": 16,
-              "steps_total": 16,
-              "current_step": null,
-              "failed_steps": []
-            },
-            "Report depth comparison": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "skipped",
-              "html_url": "https://github.com/HereLiesAz/stencil-artist/actions/runs/52045561894/job/160924234644",
-              "started_at": "2026-12-27T02:38:54Z",
-              "completed_at": "2026-12-27T02:38:54Z",
-              "steps_completed": 0,
-              "steps_total": 0,
-              "current_step": null,
-              "failed_steps": []
-            },
-            "Depth Anything vs MiDaS (CPU)": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "success",
-              "html_url": "https://github.com/HereLiesAz/stencil-artist/actions/runs/52045561894/job/160924200071",
-              "started_at": "2026-12-27T02:38:49Z",
-              "completed_at": "2026-12-27T02:38:53Z",
-              "steps_completed": 6,
-              "steps_total": 6,
-              "current_step": null,
-              "failed_steps": []
-            }
-          },
-          "reports": {
-            "desktop": {
-              "status": "success",
-              "summary": "Job success. Desktop tests: success; Deb package: success; package carries models and no private fonts: success",
-              "data": null,
-              "run_attempt": "1",
-              "reported_at": "2026-12-27T02:41:02.432Z"
-            },
-            "android": {
-              "status": "success",
-              "summary": "Job success. Debug APK build and lint: success; Compose resources in APK: success; APK carries licences and no private fonts: success; Play bundle and R8 mapping: success; bundle has no private fonts: success",
-              "data": null,
-              "run_attempt": "1",
-              "reported_at": "2026-12-27T02:43:23.328Z"
-            },
-            "test": {
-              "status": "success",
-              "summary": "Job success. Core tests on JVM and Wasm: success; service worker cache tests: success; MTN 94 packshot: success; web resource tests: success; CI script tests: success; catalogue builder tests: success; web build: success; web build licences and private files: success; web CSP: success",
-              "data": null,
-              "run_attempt": "1",
-              "reported_at": "2026-12-27T02:43:56.739Z"
-            }
-          },
-          "created_at": "2026-12-27T02:38:48.292Z",
-          "source_updated_at": "2026-12-27T02:44:00Z",
-          "run_number": 495,
-          "run_attempt": 1,
-          "event": "pull_request",
-          "branch": "claude/vigilant-ramanujan-ea2rut",
-          "sha": "c314e16e0f251d462ad7501162f251a2ad39d670",
-          "status": "completed",
-          "conclusion": "success",
-          "html_url": "https://github.com/HereLiesAz/stencil-artist/actions/runs/52045561894",
-          "started_at": "2026-12-27T02:38:47Z",
-          "updated_at": "2026-12-27T02:44:04.554Z"
         }
       ]
     },

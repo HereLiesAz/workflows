@@ -4,7 +4,8 @@
 Covers three behaviours of .github/workflows/android-play-release.yml:
   * a 403 "Daily save quota exceeded." on edits.commit defers the publish (exit 0, outputs, no
     record of a versionCode) instead of failing the run, while any other 403 still fails it;
-  * the supersede check publishes only the newest commit, ignoring version-bookkeeping commits;
+  * the early supersede check skips a run before any work when a newer release commit exists, ignoring
+    version-bookkeeping commits; a started build is never skipped at publish time;
   * every central action reference is pinned to a commit whose action tree is the current one.
 """
 from __future__ import annotations
@@ -238,15 +239,10 @@ for token in ("[skip ci]", "[CI Skip]", "[no ci]", "[skip actions]", "[actions s
     assert run_supersede(compare("ahead", ["app/src/Main.kt"], [f"chore: x {token}"])) == "superseded=false", token
 # A skipped commit after an eligible one: the eligible commit still gets its own run.
 assert run_supersede(compare("ahead", ["a.kt", "b.kt"], ["feat: x", "chore(version): 1 [skip ci]"])) == "superseded=true"
-# The same shell body guards the late re-check just before publishing: a [skip ci] commit arriving
-# during the build must not cancel the publish either.
-late_start = text.index("      - name: Skip Play publish for a superseded commit")
-late_run = text.index("        run: |\n", late_start) + len("        run: |\n")
-late_end = text.index('\n          if [ "$superseded" = true ]; then', late_run)
-late_block = text[late_end:text.index("      - name: Publish bundle to configured Play tracks")]
-for flag in ("PUBLISH_PLAY=false", "PUBLISH_GITHUB_RELEASE=false", "PUBLISH_BUILT_GITHUB_RELEASE=false"):
-    assert f'echo "{flag}"' in late_block, f"late supersede check must set {flag}"
-assert textwrap.dedent(text[late_run:late_end]) == SHELL, "late re-check must run the same predicate as the early check"
+# A started build always publishes: there is no late re-check, and runs are serialized per repository
+# so a newer commit's run publishes after this one, in commit order.
+assert "Skip Play publish for a superseded commit" not in text, "a started build must always publish"
+assert re.search(r"concurrency:\n  group: android-play-release-\$\{\{ inputs.target_repository_name \}\}\n  cancel-in-progress: false\n", text)
 
 # The skip tokens are one list in three places; the three must not drift.
 sys.path.insert(0, str(ROOT / "scripts"))

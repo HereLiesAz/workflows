@@ -45,6 +45,7 @@ jobs:
           ./gradlew
           :conveyance-core:desktopTest
           :conveyance-compose:desktopTest
+          :conveyance-score:desktopTest
           :conveyance-auditor:test
           --continue --stacktrace
 
@@ -54,6 +55,7 @@ jobs:
           ./gradlew
           :conveyance-core:assemble
           :conveyance-compose:assemble
+          :conveyance-score:assemble
           :conveyance-auditor:assemble
           --stacktrace
 
@@ -161,6 +163,7 @@ jobs:
           ./gradlew
           :conveyance-core:assemble
           :conveyance-compose:assemble
+          :conveyance-score:assemble
           :conveyance-auditor:assemble
 
       - if: always()

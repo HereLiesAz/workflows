@@ -15,9 +15,10 @@
       "central_workflow": ".github/workflows/android-github-release.yml",
       "centralized": true,
       "name": "illumera Android GitHub Release",
+      "reason": "Built once by android-play-release.yml: the Play run now publishes the GitHub release (profile github_release_after_play: always), so a second build is wasted compute.",
       "registry_source": "registry/1345505866/android-github-release-57374b22.source.yml",
       "source_sha256": "4104c9193e797a14d126b161d4bca1da9e373c8033eb7293f5a5d0583744374f",
-      "status": "active",
+      "status": "retired",
       "updated_at": "2026-12-24T14:00:02+00:00"
     },
     ".github/workflows/android-play-release.yml": {

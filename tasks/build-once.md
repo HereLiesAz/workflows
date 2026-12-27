@@ -8,7 +8,7 @@ the same code, the second build is wasted compute.
 
 Survey of the registry (active, push or pull-request triggered), 29 repositories have two or more such runs:
 
-- Android Play release plus Android GitHub release: 24 repositories, run in parallel on every release push.
+- Android Play release plus Android GitHub release: 24 repositories, run in parallel on every release push. 18 build the same variant with the same build flags; 6 differ (illumera and stencil-artist build the Play bundle with a different build type or `-P` flag; QaRd, Guillotine, IDEaz, LogKitty differ too).
 - Android release plus desktop release (sir-match-a-lot, illumera, morphont, Middleman, Guillotine): different
   stacks, shared Kotlin and Gradle compilation only through the Gradle cache.
 - otherwise: build-dist, maven, npm and pypi publish each rebuild the same sources.
@@ -89,3 +89,5 @@ Trade-off: the GitHub release now follows the Play run, so a failing unit test b
   release notes then say the Play save is pending.
 
 A candidate is bound by setting both keys plus `github_release_after_play: always` in its Play profile and retiring its GitHub release workflow.
+
+A GitHub release is a release: the Play-derived release is stable by default whatever Play tracks the build reached, and only an explicit `github_release_prerelease: true` makes a prerelease.

@@ -31,6 +31,12 @@ def tasks(command: str) -> frozenset[str]:
     return frozenset(t for t in found if re.search(r"(?:assemble|bundle)", t))
 
 
+def properties(command: str) -> frozenset[str]:
+    """Build-shaping -P flags. Version flags carry the same value in both builds, so they never differ."""
+    flags = re.findall(r"-P([\w.]+)(?:=\S*)?", command or "")
+    return frozenset(f for f in flags if f not in {"versionCode", "versionName", "versionBuild"})
+
+
 def variant(task: str) -> str:
     return re.sub(r"^(?::[\w-]+:)?(?:assemble|bundle)", "", task.split(":")[-1]).lower()
 
@@ -40,6 +46,10 @@ def classify(play: dict, github: dict) -> tuple[str, str]:
     github_variants = {variant(t) for t in tasks(github.get("build_command", "./gradlew assembleRelease"))}
     if play.get("github_release_after_play", "never") != "never":
         return "already-merged", "Play profile already publishes the GitHub release"
+    play_flags = properties(play.get("build_command", ""))
+    github_flags = properties(github.get("build_command", ""))
+    if play_variants and play_variants == github_variants and play_flags != github_flags:
+        return "different-variants", f"same task, but build flags differ: Play {sorted(play_flags)}, GitHub {sorted(github_flags)}"
     if play_variants and play_variants == github_variants:
         return "mergeable", f"both build the {sorted(play_variants)} variant"
     return "different-variants", f"Play builds {sorted(play_variants) or '?'}, GitHub builds {sorted(github_variants) or '?'}"

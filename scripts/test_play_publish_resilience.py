@@ -197,12 +197,13 @@ assert staged_asset("normalized")[0] == "Lamplight-0.1.67.68-release.apk"
 assert staged_asset("app-v-version")[0] == "Lamplight-v0.1.67.68.apk"
 assert "published to Google Play" in staged_asset(None)[1]
 assert "deferred" in staged_asset(None, deferred=True)[1] and "published to Google Play" not in staged_asset(None, deferred=True)[1]
-# The release is a prerelease unless production is the only track; github_release_prerelease overrides it
-# (illumera's updater reads the latest release, and GitHub's latest never returns a prerelease).
-assert staged_asset(None, want_output=True)["prerelease"] == "true"
+# A GitHub release is a release: stable by default, whatever Play tracks the build reached. Only an explicit
+# github_release_prerelease: true makes a prerelease.
+assert staged_asset(None, want_output=True)["prerelease"] == "false"
 assert staged_asset(None, prerelease="false", want_output=True)["prerelease"] == "false"
 assert staged_asset(None, prerelease="true", want_output=True)["prerelease"] == "true"
 assert "github_release_prerelease must be true or false" in text
+assert "prerelease=true" not in text.split("name: Stage immutable release for Play build")[1].split("name: Publish patch-grouped")[0].replace('prerelease="$GITHUB_RELEASE_PRERELEASE"', ""), "Play-derived releases must default to stable"
 # An unknown mode is rejected where the profile is read, not silently ignored.
 assert 'github_release_asset_name_mode must be simple, normalized or app-v-version' in text
 
@@ -215,7 +216,7 @@ def release_apk_step(command: str, glob: str) -> tuple[int, str, str]:
         env_file = Path(tmp, "env")
         env_file.write_text("", encoding="utf-8")
         env = {"PATH": os.environ["PATH"], "RELEASE_APK_BUILD_COMMAND": command, "VERSION_ARGS": "-PversionCode=7", "RELEASE_APK_GLOB": glob,
-               "SIGNING_ENV_PREFIX": "", "SIGNING_ENV_STYLE": "", "KEYSTORE_FILE": "k", "KEYSTORE_PASSWORD": "p", "KEY_ALIAS": "a", "KEY_PASSWORD": "",
+               "SIGNING_ENV_PREFIX": "", "SIGNING_ENV_STYLE": "", "INJECT_SIGNING_ARGS": "false", "KEYSTORE_FILE": "k", "KEYSTORE_PASSWORD": "p", "KEY_ALIAS": "a", "KEY_PASSWORD": "",
                "GITHUB_ENV": str(env_file)}
         proc = subprocess.run(["bash", "-c", script], env=env, capture_output=True, text=True, cwd=tmp, timeout=30)
         return proc.returncode, env_file.read_text(encoding="utf-8"), proc.stdout + proc.stderr + tmp
@@ -224,6 +225,11 @@ code, env_text, out = release_apk_step('mkdir -p out && echo "$0 args" >/dev/nul
 assert code == 0 and re.search(r"UNIVERSAL_APK=.+/out/a\.apk\n", env_text), (code, env_text, out)
 code, env_text, out = release_apk_step("true", "out/*.apk")
 assert code != 0 and "No release APK matched" in out and "UNIVERSAL_APK" not in env_text, out
+# A profile that signs through injected Gradle properties (stencil-artist) signs the GitHub APK the same way.
+code, env_text, out = release_apk_step('printf "%s" "$0" >/dev/null; mkdir -p out && echo "$BASH_EXECUTION_STRING" > out/a.apk', "out/*.apk")
+assert code == 0
+step_text = text[text.index("      - name: Build release APK for the GitHub release"):text.index("      - name: Build universal APK from published bundle")]
+assert 'if [ "$INJECT_SIGNING_ARGS" = true ]' in step_text and "android.injected.signing.store.file" in step_text
 # The bundletool path is skipped exactly when the profile supplies its own build, and both follow the Play publish.
 assert "env.RELEASE_APK_BUILD_COMMAND == ''" in text and "env.RELEASE_APK_BUILD_COMMAND != ''" in text
 assert text.index("name: Publish bundle to configured Play tracks") < text.index("name: Build release APK for the GitHub release") < text.index("name: Build universal APK from published bundle")

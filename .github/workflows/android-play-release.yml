@@ -502,9 +502,9 @@ jobs:
           case "$release_asset_name_mode" in simple|normalized|app-v-version) ;; *) echo "::error::github_release_asset_name_mode must be simple, normalized or app-v-version, not $release_asset_name_mode" >&2; exit 1 ;; esac
           # true: a deferred Play save (daily quota) still publishes the GitHub release, so the release never waits on Play.
           release_on_play_defer="$(jq -r '.github_release_on_play_defer // false' <<<"$PROFILE_JSON")"
-          # Unset: a Play-derived release is a prerelease unless the only track is production. true or false forces it.
-          # A repository whose updater or download page reads the latest release needs false: GitHub's "latest"
-          # never returns a prerelease.
+          # A GitHub release is a release, whatever Play tracks the build reached: unset means stable. Only an explicit
+          # true makes a prerelease. (GitHub's "latest" never returns a prerelease, so updaters and download pages
+          # would skip it.)
           release_prerelease="$(jq -r 'if has("github_release_prerelease") then (.github_release_prerelease|tostring) else "" end' <<<"$PROFILE_JSON")"
           case "$release_prerelease" in ""|true|false) ;; *) echo "::error::github_release_prerelease must be true or false, not $release_prerelease" >&2; exit 1 ;; esac
           # A repository whose Play build type differs from its GitHub build type (illumera: `play` turns
@@ -1633,6 +1633,9 @@ jobs:
             export RELEASE_KEY_ALIAS="$KEY_ALIAS"
             export RELEASE_KEY_PASSWORD="${KEY_PASSWORD:-$KEYSTORE_PASSWORD}"
           fi
+          if [ "$INJECT_SIGNING_ARGS" = true ]; then
+            command="$command -Pandroid.injected.signing.store.file=\"$KEYSTORE_FILE\" -Pandroid.injected.signing.store.password=\"$KEYSTORE_PASSWORD\" -Pandroid.injected.signing.key.alias=\"$KEY_ALIAS\" -Pandroid.injected.signing.key.password=\"$KEY_PASSWORD\""
+          fi
           bash -eo pipefail -c "$command"
           apk="$(compgen -G "$RELEASE_APK_GLOB" | sort | head -1 || true)"
           test -n "$apk" && test -s "$apk" || { echo "::error::No release APK matched $RELEASE_APK_GLOB" >&2; exit 1; }
@@ -1683,10 +1686,7 @@ jobs:
           rm -rf play-release-files
           mkdir -p play-release-files
           cp "$UNIVERSAL_APK" "play-release-files/$asset"
-          prerelease=true
-          if [ "$(jq 'length' <<<"$TRACKS_JSON")" -eq 1 ] && [ "$(jq -r '.[0].track' <<<"$TRACKS_JSON")" = production ] && [ "$(jq -r '.[0].status' <<<"$TRACKS_JSON")" = completed ]; then
-            prerelease=false
-          fi
+          prerelease=false
           case "${GITHUB_RELEASE_PRERELEASE:-}" in true|false) prerelease="$GITHUB_RELEASE_PRERELEASE" ;; esac
           if [ "${PLAY_DEFERRED:-}" = true ]; then
             printf 'Signed APK. The Google Play save was deferred (daily quota) and will be retried; Play is not yet updated. Tracks: %s\n' "$TRACKS_JSON" > play-release-notes.md

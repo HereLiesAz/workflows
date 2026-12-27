@@ -689,5 +689,6 @@ test("secondary has a separate signing key and cannot issue an origin push",asyn
 test("webhook subscriptions exclude Actions-only workflow_dispatch triggers", () => {
   assert.deepEqual(webhookEvents(["push", "workflow_dispatch", "workflow_run", "workflow_job"]), ["push", "workflow_job", "workflow_run"]);
   assert.deepEqual(webhookEvents(["workflow_dispatch"]), []);
+  assert.deepEqual(webhookEvents(["pull_request", "push", "repository_dispatch", "workflow_dispatch"]), ["pull_request", "push"]);
   assert.deepEqual(webhookEvents(["push", "push"]), ["push"]);
 });

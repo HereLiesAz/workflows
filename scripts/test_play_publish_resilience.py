@@ -4,7 +4,8 @@
 Covers three behaviours of .github/workflows/android-play-release.yml:
   * a 403 "Daily save quota exceeded." on edits.commit defers the publish (exit 0, outputs, no
     record of a versionCode) instead of failing the run, while any other 403 still fails it;
-  * the supersede check publishes only the newest commit, ignoring version-bookkeeping commits;
+  * the early supersede check skips a run before any work when a newer release commit exists, ignoring
+    version-bookkeeping commits; a started build is never skipped at publish time;
   * every central action reference is pinned to a commit whose action tree is the current one.
 """
 from __future__ import annotations
@@ -59,6 +60,8 @@ def module(name, **attrs):
     return mod
 
 COMMIT_ERROR = json.loads(os.environ["FAKE_COMMIT_ERROR"])
+UPLOAD_ERROR = json.loads(os.environ.get("FAKE_UPLOAD_ERROR", "null"))
+TRACK_CODES = json.loads(os.environ.get("FAKE_TRACK_CODES", "[]"))
 calls = []
 
 class Request:
@@ -79,7 +82,9 @@ class Chain:
             if path == "edits.insert":
                 return Request(path, {"id": "edit-1"})
             if path == "edits.bundles.upload":
-                return Request(path, {"versionCode": 7})
+                return Request(path, {"versionCode": 7}, error=UPLOAD_ERROR)
+            if path == "edits.tracks.list":
+                return Request(path, {"tracks": [{"track": "internal", "releases": [{"versionCodes": TRACK_CODES}]}]})
             if path == "edits.commit":
                 return Request(path, error=COMMIT_ERROR)
             return Chain(path) if path in ("edits", "edits.bundles", "edits.deobfuscationfiles", "edits.tracks") else Request(path)
@@ -98,7 +103,7 @@ exec(compile(open(os.environ["PUBLISHER_SOURCE"]).read(), "publisher", "exec"), 
 '''
 
 
-def run_publisher(error: dict | None, tracks: list | None = None) -> tuple[int, dict[str, str], str, str]:
+def run_publisher(error: dict | None, tracks: list | None = None, upload_error: dict | None = None, track_codes: list | None = None) -> tuple[int, dict[str, str], str, str]:
     with tempfile.TemporaryDirectory() as tmp:
         tmp_path = Path(tmp)
         (tmp_path / "publisher.py").write_text(heredoc_python(), encoding="utf-8")
@@ -118,6 +123,8 @@ def run_publisher(error: dict | None, tracks: list | None = None) -> tuple[int, 
             "MAPPING_FILE": str(tmp_path / "mapping.txt"),
             "TRACKS_JSON": json.dumps(tracks or [{"track": "internal", "status": "completed"}]),
             "FAKE_COMMIT_ERROR": json.dumps(error),
+            "FAKE_UPLOAD_ERROR": json.dumps(upload_error),
+            "FAKE_TRACK_CODES": json.dumps(track_codes or []),
             "PUBLISHER_SOURCE": str(tmp_path / "publisher.py"),
             "GITHUB_ENV": str(github_env),
             "GITHUB_OUTPUT": str(github_output),
@@ -153,6 +160,16 @@ assert env_out["PLAY_DEFERRED"] == "true", env_out
 
 # 3. Any other 403 (here: permission denied) is still a failure and defers nothing.
 code, env_out, _summary, log = run_publisher({"status": 403, "message": "The caller does not have permission"})
+assert code != 0, log
+assert "PLAY_DEFERRED" not in env_out, env_out
+
+# 3a. A repeat of an already published build ("Version code N has already been used.") succeeds only
+# when that code really sits on a track; a burned code that never shipped still fails.
+used = {"status": 403, "message": "Version code 99 has already been used."}
+code, env_out, _summary, log = run_publisher(None, upload_error=used, track_codes=["99"])
+assert code == 0, log
+assert "versionCode 99 is already published" in log and "PLAY_DEFERRED" not in env_out, (log, env_out)
+code, env_out, _summary, log = run_publisher(None, upload_error=used, track_codes=["98"])
 assert code != 0, log
 assert "PLAY_DEFERRED" not in env_out, env_out
 
@@ -238,15 +255,10 @@ for token in ("[skip ci]", "[CI Skip]", "[no ci]", "[skip actions]", "[actions s
     assert run_supersede(compare("ahead", ["app/src/Main.kt"], [f"chore: x {token}"])) == "superseded=false", token
 # A skipped commit after an eligible one: the eligible commit still gets its own run.
 assert run_supersede(compare("ahead", ["a.kt", "b.kt"], ["feat: x", "chore(version): 1 [skip ci]"])) == "superseded=true"
-# The same shell body guards the late re-check just before publishing: a [skip ci] commit arriving
-# during the build must not cancel the publish either.
-late_start = text.index("      - name: Skip Play publish for a superseded commit")
-late_run = text.index("        run: |\n", late_start) + len("        run: |\n")
-late_end = text.index('\n          if [ "$superseded" = true ]; then', late_run)
-late_block = text[late_end:text.index("      - name: Publish bundle to configured Play tracks")]
-for flag in ("PUBLISH_PLAY=false", "PUBLISH_GITHUB_RELEASE=false", "PUBLISH_BUILT_GITHUB_RELEASE=false"):
-    assert f'echo "{flag}"' in late_block, f"late supersede check must set {flag}"
-assert textwrap.dedent(text[late_run:late_end]) == SHELL, "late re-check must run the same predicate as the early check"
+# A started build always publishes: there is no late re-check, and runs are serialized per repository
+# so a newer commit's run publishes after this one, in commit order.
+assert "Skip Play publish for a superseded commit" not in text, "a started build must always publish"
+assert re.search(r"concurrency:\n  group: android-play-release-\$\{\{ inputs.target_repository_name \}\}\n  cancel-in-progress: false\n", text)
 
 # The skip tokens are one list in three places; the three must not drift.
 sys.path.insert(0, str(ROOT / "scripts"))

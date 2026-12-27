@@ -1028,67 +1028,9 @@ jobs:
           done
           test "$dirty" -eq 0 || exit 1
 
-      # The build above takes ~12 minutes; a newer push may have landed meanwhile. Re-check right
-      # before spending Play save quota, so only the newest commit's bundle is committed.
-      - name: Skip Play publish for a superseded commit
-        if: ${{ env.PUBLISH_PLAY == 'true' && inputs.target_event_name == 'push' }}
-        env:
-          GH_TOKEN: ${{ steps.target-token.outputs.token }}
-          CENTRAL_TOKEN: ${{ github.token }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          # A commit is superseded when a NEWER commit is already on the default branch and
-          # that commit changes more than the version bookkeeping files the release workflows
-          # themselves write back ([skip ci] bot commits). Only the newest commit publishes: it
-          # always includes the older one's changes, and every skipped publish is one fewer
-          # Play edit.commit against the daily save quota. Fail open on any API error.
-          superseded=false
-          if [ "$TARGET_EVENT_NAME" = push ] && [ "$TARGET_REF_TYPE" = branch ]; then
-            default_branch="$(gh api "repos/$TARGET_REPOSITORY" --jq .default_branch || true)"
-            if [ -n "$default_branch" ] && [ "$TARGET_REF_NAME" = "$default_branch" ]; then
-              # Tokens mirror scripts/dispatch_request.py CI_SKIP_TOKENS and worker/src/event-filter.js
-              # (test_play_publish_resilience.py fails if the three drift). A [skip ci] push never
-              # starts a replacement run, so only a newer commit WITHOUT a token can supersede.
-              # Only files that start a release can supersede one: a newer docs-only push is never
-              # dispatched, so skipping this commit for it would ship neither. The globs come from the
-              # target's trigger contract in this repository's registry; empty (any lookup failure)
-              # means any file counts.
-              globs=""
-              if [ -n "${TARGET_REPOSITORY_ID:-}" ] && [ -n "${GITHUB_REPOSITORY:-}" ]; then
-                contract_dir="repos/$GITHUB_REPOSITORY/contents/registry/$TARGET_REPOSITORY_ID"
-                contract_name="$(GH_TOKEN="${CENTRAL_TOKEN:-$GH_TOKEN}" gh api "$contract_dir" --jq '[.[].name | select(test("^android-play-release-.*[.]source[.]yml$"))][0] // empty' 2>/dev/null || true)"
-                if [ -n "$contract_name" ]; then
-                  globs="$(GH_TOKEN="${CENTRAL_TOKEN:-$GH_TOKEN}" gh api -H 'Accept: application/vnd.github.raw' "$contract_dir/$contract_name" 2>/dev/null \
-                    | awk '/^  push:/{p=1;next} p&&/^  [A-Za-z_]+:/{p=0} p&&/^    paths:/{q=1;next} q&&/^      - /{sub(/^      - */,"");gsub(/^["\047]|["\047]$/,"");print;next} {q=0}' || true)"
-                fi
-              fi
-              verdict="$(gh api "repos/$TARGET_REPOSITORY/compare/${TARGET_SHA}...${default_branch}" \
-                | jq -r --arg globs "$globs" 'def re: gsub("[.]";"\\.") | gsub("[*][*]";"\u0001") | gsub("[*]";"[^/]*") | gsub("\u0001";".*") | "^" + . + "$"; ($globs | split("\n") | map(select(length > 0 and (startswith("!") | not)) | re)) as $pats | [.status, ([.files[]?.filename | select(. != "version.properties" and . != ".version-state.json") | . as $f | select(($pats | length) == 0 or any($pats[]; . as $p | $f | test($p)))] | length), ([.commits[]?.commit.message | ascii_downcase | select(test("\\[(skip ci|ci skip|no ci|skip actions|actions skip)\\]") | not)] | length)] | @tsv' || true)"
-              status="$(printf '%s' "$verdict" | cut -f1)"
-              changed="$(printf '%s' "$verdict" | cut -f2)"
-              eligible="$(printf '%s' "$verdict" | cut -f3)"
-              if [ "$status" = ahead ] && [ "${changed:-0}" -gt 0 ] && [ "${eligible:-0}" -gt 0 ]; then
-                superseded=true
-              elif [ -z "$verdict" ]; then
-                echo "::warning::Could not compare $TARGET_SHA with $default_branch; publishing normally." >&2
-              fi
-            fi
-          fi
-          if [ "$superseded" = true ]; then
-            {
-              echo "PUBLISH_PLAY=false"
-              echo "PUBLISH_GITHUB_RELEASE=false"
-              echo "PUBLISH_BUILT_GITHUB_RELEASE=false"
-            } >> "$GITHUB_ENV"
-            echo "::notice::A newer commit landed on $TARGET_REF_NAME during the build; not publishing $TARGET_SHA to Play." >&2
-            {
-              echo "### Superseded: bundle built but not published"
-              echo
-              echo "A newer commit landed on \`$TARGET_REF_NAME\` while this one was building; only the newest commit publishes."
-            } >> "$GITHUB_STEP_SUMMARY"
-          fi
-
+      # No re-check here: once a build has started it always publishes. A newer commit that landed
+      # mid-build runs after this one (the repository's concurrency group above serializes runs, so
+      # publishes keep commit order). Only the early supersede_check may skip a run, before any work.
       - name: Publish bundle to configured Play tracks
         id: play
         if: ${{ inputs.target_event_name != 'pull_request' && (env.PUBLISH_PLAY == 'true') }}
@@ -1112,7 +1054,7 @@ jobs:
           # the profile's tracks with optional localized notes. Configuration arrives through environment
           # variables: PLAY_SERVICE_ACCOUNT_JSON, PACKAGE_NAME, AAB_PATH, TRACKS_JSON, MAPPING_FILE,
           # optional RELEASE_NOTES_DIR and DRAFT_FALLBACK.
-          import json, os, signal, sys, time
+          import json, os, re, signal, sys, time
           from datetime import datetime, timedelta, timezone
           from zoneinfo import ZoneInfo
           import httplib2
@@ -1374,6 +1316,36 @@ jobs:
                   body={'track':spec['track'],'releases':releases},
               ))
 
+          def used_version_code(exc):
+              # "Version code N has already been used." (HTTP 403 on bundles.upload): the same
+              # build was published before, typically by an earlier run of this commit that a
+              # re-run or replay now repeats. Returns N, else None.
+              if not isinstance(exc, HttpError):
+                  return None
+              if getattr(getattr(exc, 'resp', None), 'status', None) != 403:
+                  return None
+              content=getattr(exc, 'content', b'') or b''
+              if isinstance(content, bytes):
+                  content=content.decode('utf-8', 'ignore')
+              match=re.search(r'version code (\d+) has already been used', (str(exc) + ' ' + str(content)).lower())
+              return match.group(1) if match else None
+
+          def code_on_a_track(code):
+              # True only when a release on some track really carries this versionCode, so a code
+              # burned by an abandoned upload still fails instead of reporting a release that never shipped.
+              edit=execute(svc.edits().insert(packageName=package,body={}))['id']
+              try:
+                  listed=execute(svc.edits().tracks().list(packageName=package,editId=edit)).get('tracks', [])
+              finally:
+                  try:
+                      execute(svc.edits().delete(packageName=package,editId=edit), retries=2)
+                  except Exception as cleanup_exc:
+                      print(f'Warning: could not discard Play edit {edit}: {cleanup_exc}', flush=True)
+              return any(
+                  str(value) == code
+                  for track in listed for release in track.get('releases', []) for value in release.get('versionCodes', [])
+              )
+
           deferred=False
           for attempt in range(1,EDIT_ATTEMPTS + 1):
               edit=None
@@ -1432,6 +1404,15 @@ jobs:
                       )
                       downgrade_live=True
                       continue
+                  used=used_version_code(exc)
+                  if used and code_on_a_track(used):
+                      code=used
+                      print(
+                          f'::notice::versionCode {code} is already published for {package}; '
+                          'a repeat of the same build, so nothing to upload.',
+                          flush=True,
+                      )
+                      break
                   if attempt == EDIT_ATTEMPTS or not is_retriable(exc):
                       raise
                   wait=min(60, 5 * 2 ** (attempt-1))

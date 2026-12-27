@@ -257,8 +257,9 @@ jobs:
           path="$(jq -r '.promoter_path // ".promoter"' <<<"$profile")"
           [[ "$promoter" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || { echo "::error::purpose profile needs promoter_repository (owner/name)" >&2; exit 1; }
           [[ "$path" =~ ^[A-Za-z0-9_.-]+$ ]] || { echo "::error::promoter_path must be one plain directory name" >&2; exit 1; }
-          # Only a public repository owned by the same account, fetched without any token.
-          meta="$(curl --fail --silent --show-error "https://api.github.com/repos/${promoter}")"
+          # Only a public repository owned by the same account, fetched without any token. Shared
+          # runner IPs exhaust the anonymous API limit (HTTP 403), so retry instead of failing.
+          meta="$(curl --fail --silent --show-error --retry 5 --retry-all-errors --retry-delay 20 "https://api.github.com/repos/${promoter}")"
           [[ "$(jq -r '.owner.id' <<<"$meta")" == "103241502" ]] || { echo "::error::promoter repository is not owned by HereLiesAz" >&2; exit 1; }
           [[ "$(jq -r '.private' <<<"$meta")" == "false" ]] || { echo "::error::promoter repository must be public" >&2; exit 1; }
           git clone --depth 1 --branch "$ref" "https://github.com/${promoter}.git" "target/${path}"

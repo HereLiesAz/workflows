@@ -89,3 +89,5 @@ Trade-off: the GitHub release now follows the Play run, so a failing unit test b
   release notes then say the Play save is pending.
 
 A candidate is bound by setting both keys plus `github_release_after_play: always` in its Play profile and retiring its GitHub release workflow.
+
+A GitHub release is a release: the Play-derived release is stable by default whatever Play tracks the build reached, and only an explicit `github_release_prerelease: true` makes a prerelease.

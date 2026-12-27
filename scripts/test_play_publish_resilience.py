@@ -197,12 +197,13 @@ assert staged_asset("normalized")[0] == "Lamplight-0.1.67.68-release.apk"
 assert staged_asset("app-v-version")[0] == "Lamplight-v0.1.67.68.apk"
 assert "published to Google Play" in staged_asset(None)[1]
 assert "deferred" in staged_asset(None, deferred=True)[1] and "published to Google Play" not in staged_asset(None, deferred=True)[1]
-# The release is a prerelease unless production is the only track; github_release_prerelease overrides it
-# (illumera's updater reads the latest release, and GitHub's latest never returns a prerelease).
-assert staged_asset(None, want_output=True)["prerelease"] == "true"
+# A GitHub release is a release: stable by default, whatever Play tracks the build reached. Only an explicit
+# github_release_prerelease: true makes a prerelease.
+assert staged_asset(None, want_output=True)["prerelease"] == "false"
 assert staged_asset(None, prerelease="false", want_output=True)["prerelease"] == "false"
 assert staged_asset(None, prerelease="true", want_output=True)["prerelease"] == "true"
 assert "github_release_prerelease must be true or false" in text
+assert "prerelease=true" not in text.split("name: Stage immutable release for Play build")[1].split("name: Publish patch-grouped")[0].replace('prerelease="$GITHUB_RELEASE_PRERELEASE"', ""), "Play-derived releases must default to stable"
 # An unknown mode is rejected where the profile is read, not silently ignored.
 assert 'github_release_asset_name_mode must be simple, normalized or app-v-version' in text
 

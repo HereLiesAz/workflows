@@ -40,6 +40,11 @@ concurrency:
 
 jobs:
   validate:
+    # The repository sync bot rewrites generated executors and manifests for every target repository
+    # ("Apply repository workflow sync atomically"). That is generated churn, validated when it is
+    # proposed, not on each direct push. Its dependents (Worker deploy, Play replay) skip with it,
+    # which is right: the bot never changes Worker code. Every other push, PR and manual run validates.
+    if: ${{ !(github.event_name == 'push' && github.actor == 'github-actions[bot]' && startsWith(github.event.head_commit.message, 'Apply repository workflow sync atomically')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -81,6 +86,9 @@ jobs:
 
       - name: Test the Android release overlap report
         run: python scripts/test_android_release_overlap.py
+
+      - name: Test that validate skips the sync bot's generated commits
+        run: python scripts/test_validate_skips_sync_commits.py
 
       - name: Enforce one local CI per repository
         run: python scripts/check_single_local_ci.py

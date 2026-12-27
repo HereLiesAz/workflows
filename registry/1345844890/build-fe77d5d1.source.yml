@@ -34,14 +34,14 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      # The androidLibrary target compiles against platform 37.0 (jitpack.yml installs the same
+      # The androidLibrary target compiles against platform 37.2 (jitpack.yml installs the same
       # two packages). The runner image ships an SDK; this makes sure these two are in it.
       - name: Install Android SDK platform and build-tools
         run: |
           set -euo pipefail
           sdkmanager="$(command -v sdkmanager || ls "${ANDROID_HOME:?ANDROID_HOME is not set}"/cmdline-tools/*/bin/sdkmanager | head -n1)"
           yes | "$sdkmanager" --licenses > /dev/null || true
-          "$sdkmanager" "platforms;android-37.0" "build-tools;36.0.0"
+          "$sdkmanager" "platforms;android-37.2" "build-tools;37.0.0"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6

@@ -260,6 +260,30 @@ assert run_supersede(compare("ahead", ["a.kt", "b.kt"], ["feat: x", "chore(versi
 assert "Skip Play publish for a superseded commit" not in text, "a started build must always publish"
 assert re.search(r"concurrency:\n  group: android-play-release-\$\{\{ inputs.target_repository_name \}\}\n  cancel-in-progress: false\n", text)
 
+# 3c. A release test run refused by a dependency download (HTTP 429/5xx) is retried; a real failure is not.
+def release_tests_script() -> str:
+    # Plain text extraction, like heredoc_python: the CI step that runs this has no PyYAML.
+    start = text.index("      - name: Run release tests\n")
+    run_at = text.index("        run: |\n", start) + len("        run: |\n")
+    end = text.index("\n\n      - name:", run_at)
+    return textwrap.dedent(text[run_at:end])
+
+
+def run_release_tests(test_command: str) -> tuple[int, str]:
+    script = release_tests_script()
+    with tempfile.TemporaryDirectory() as tmp:
+        env = {"PATH": os.environ["PATH"], "RUNNER_TEMP": tmp, "TEST_COMMAND": test_command, "RETRY_BASE_SECONDS": "0"}
+        proc = subprocess.run(["bash", "-c", script], env=env, capture_output=True, text=True, cwd=tmp, timeout=60)
+        return proc.returncode, proc.stdout + proc.stderr
+
+flaky = 'n=$(cat count 2>/dev/null || echo 0); echo $((n+1)) > count; [ "$n" -ge 2 ] && exit 0; echo "java.io.IOException: Server returned HTTP response code: 429 for URL: https://repo1.maven.org/x"; exit 1'
+code, log = run_release_tests(flaky)
+assert code == 0 and log.count("retrying in") == 2, log
+code, log = run_release_tests('echo "429 appears here but is a test name"; echo "FAILED: SomeTest"; exit 1')
+assert code == 1 and "retrying" not in log, log
+code, log = run_release_tests('echo "Server returned HTTP response code: 429"; exit 1')
+assert code == 1 and log.count("retrying in") == 2, log  # still failing after three attempts
+
 # The skip tokens are one list in three places; the three must not drift.
 sys.path.insert(0, str(ROOT / "scripts"))
 from dispatch_request import CI_SKIP_TOKENS  # noqa: E402

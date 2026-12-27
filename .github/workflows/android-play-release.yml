@@ -813,7 +813,26 @@ jobs:
       - name: Run release tests
         if: ${{ env.TEST_COMMAND != '' }}
         shell: bash
-        run: bash -eo pipefail -c "$TEST_COMMAND"
+        run: |
+          # A test run that failed only because a dependency download was refused (Maven Central answers
+          # shared runner IPs with HTTP 429, and Robolectric fetches its android-all jar at test time)
+          # is retried with backoff. A real test failure never matches and fails at once. Without this
+          # a refused download blocks the whole release (illumera, 27 December).
+          log="$RUNNER_TEMP/release-tests.log"
+          base="${RETRY_BASE_SECONDS:-60}"
+          for attempt in 1 2 3; do
+            set +e
+            bash -eo pipefail -c "$TEST_COMMAND" 2>&1 | tee "$log"
+            status="${PIPESTATUS[0]}"
+            set -e
+            [ "$status" -eq 0 ] && exit 0
+            if [ "$attempt" -lt 3 ] && grep -qE 'HTTP response code: (429|5[0-9][0-9])' "$log"; then
+              echo "::warning::Release tests failed while downloading a dependency (attempt $attempt of 3); retrying in $((attempt * base))s"
+              sleep "$((attempt * base))"
+              continue
+            fi
+            exit "$status"
+          done
 
       - name: Resolve package name
         id: meta

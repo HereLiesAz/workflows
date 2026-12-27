@@ -4,7 +4,7 @@
     "id": 1305294832,
     "full_name": "HereLiesAz/Conveyance"
   },
-  "updated_at": "2026-12-27T12:09:10.341Z",
+  "updated_at": "2026-12-27T12:09:12.362Z",
   "workflows": {
     ".github/workflows/android-ci.yml": {
       "name": "CI",
@@ -55,15 +55,22 @@
             },
             "test": {
               "run_attempt": 1,
-              "status": "in_progress",
-              "conclusion": null,
+              "status": "completed",
+              "conclusion": "failure",
               "html_url": "https://github.com/HereLiesAz/Conveyance/actions/runs/52105802716/job/161117784512",
               "started_at": "2026-12-27T12:06:43Z",
-              "completed_at": null,
-              "steps_completed": 0,
-              "steps_total": 0,
+              "completed_at": "2026-12-27T12:09:05Z",
+              "steps_completed": 11,
+              "steps_total": 11,
               "current_step": null,
-              "failed_steps": []
+              "failed_steps": [
+                {
+                  "name": "Every target compiles",
+                  "conclusion": "failure",
+                  "number": 6,
+                  "completed_at": "2026-12-27T12:08:57Z"
+                }
+              ]
             },
             "demo": {
               "run_attempt": 1,
@@ -129,7 +136,7 @@
           "conclusion": null,
           "html_url": "https://github.com/HereLiesAz/Conveyance/actions/runs/52105802716",
           "started_at": "2026-12-27T12:04:55Z",
-          "updated_at": "2026-12-27T12:09:10.341Z"
+          "updated_at": "2026-12-27T12:09:12.362Z"
         },
         {
           "run_id": 52105698410,

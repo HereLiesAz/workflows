@@ -4,7 +4,7 @@
     "id": 1495600748,
     "full_name": "HereLiesAz/rifling"
   },
-  "updated_at": "2026-12-27T20:10:58.188Z",
+  "updated_at": "2026-12-27T20:11:01.547Z",
   "workflows": {
     ".github/workflows/android-ci.yml": {
       "name": "Android CI",
@@ -304,15 +304,22 @@
           "jobs": {
             "build-test": {
               "run_attempt": 1,
-              "status": "in_progress",
-              "conclusion": null,
+              "status": "completed",
+              "conclusion": "failure",
               "html_url": "https://github.com/HereLiesAz/rifling/actions/runs/52163263065/job/161304458777",
               "started_at": "2026-12-27T20:06:59Z",
-              "completed_at": null,
-              "steps_completed": 0,
-              "steps_total": 1,
-              "current_step": "Set up job",
-              "failed_steps": []
+              "completed_at": "2026-12-27T20:11:00Z",
+              "steps_completed": 12,
+              "steps_total": 12,
+              "current_step": null,
+              "failed_steps": [
+                {
+                  "name": "Build and test debug app",
+                  "conclusion": "failure",
+                  "number": 6,
+                  "completed_at": "2026-12-27T20:10:54Z"
+                }
+              ]
             },
             "emulator-test": {
               "run_attempt": 1,
@@ -359,7 +366,7 @@
           "conclusion": null,
           "html_url": "https://github.com/HereLiesAz/rifling/actions/runs/52163263065",
           "started_at": "2026-12-27T19:57:47Z",
-          "updated_at": "2026-12-27T20:10:56.331Z"
+          "updated_at": "2026-12-27T20:11:01.547Z"
         },
         {
           "run_id": 52163260939,

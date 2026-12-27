@@ -4,7 +4,7 @@
     "id": 1031039591,
     "full_name": "HereLiesAz/aive"
   },
-  "updated_at": "2026-12-27T23:49:03.496Z",
+  "updated_at": "2026-12-27T23:51:53.346Z",
   "workflows": {
     ".github/workflows/bitcos-engine.yml": {
       "name": "BITCOS Engine",
@@ -2289,6 +2289,23 @@
       "name": "Android CI",
       "runs": [
         {
+          "run_id": 52190800687,
+          "jobs": {},
+          "reports": {},
+          "created_at": "2026-12-27T23:51:53.346Z",
+          "source_updated_at": "2026-12-27T23:51:52Z",
+          "run_number": 5405,
+          "run_attempt": 1,
+          "event": "pull_request",
+          "branch": "claude/zen-gates-pk7rrh",
+          "sha": "6688fa76dfcd4eea7431c996420a0ec36cd04d9c",
+          "status": "queued",
+          "conclusion": null,
+          "html_url": "https://github.com/HereLiesAz/aive/actions/runs/52190800687",
+          "started_at": "2026-12-27T23:51:52Z",
+          "updated_at": "2026-12-27T23:51:52Z"
+        },
+        {
           "run_id": 52190442501,
           "jobs": {
             "android-live-acceptance": {
@@ -3177,63 +3194,6 @@
           "html_url": "https://github.com/HereLiesAz/aive/actions/runs/52163444324",
           "started_at": "2026-12-27T19:59:25Z",
           "updated_at": "2026-12-27T20:04:53.114Z"
-        },
-        {
-          "run_id": 52162744698,
-          "jobs": {
-            "build-and-release": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "skipped",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/52162744698/job/161301448022",
-              "started_at": "2026-12-27T19:59:13Z",
-              "completed_at": "2026-12-27T19:59:12Z",
-              "steps_completed": 0,
-              "steps_total": 0,
-              "current_step": null,
-              "failed_steps": []
-            },
-            "unit-tests": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "failure",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/52162744698/job/161299254264",
-              "started_at": "2026-12-27T19:53:19Z",
-              "completed_at": "2026-12-27T19:59:12Z",
-              "steps_completed": 21,
-              "steps_total": 21,
-              "current_step": null,
-              "failed_steps": [
-                {
-                  "name": "Run unit tests",
-                  "conclusion": "failure",
-                  "number": 12,
-                  "completed_at": "2026-12-27T19:57:59Z"
-                }
-              ]
-            }
-          },
-          "reports": {
-            "unit-tests": {
-              "status": "failure",
-              "summary": "Kotlin parity-oracle tests (informational): failure",
-              "data": null,
-              "run_attempt": "1",
-              "reported_at": "2026-12-27T19:59:02.382Z"
-            }
-          },
-          "created_at": "2026-12-27T19:53:15.512Z",
-          "source_updated_at": "2026-12-27T19:59:13Z",
-          "run_number": 5385,
-          "run_attempt": 1,
-          "event": "pull_request",
-          "branch": "claude/zen-gates-pk7rrh",
-          "sha": "f9560e034ab79c05b5da0b991098e927c3962e87",
-          "status": "completed",
-          "conclusion": "failure",
-          "html_url": "https://github.com/HereLiesAz/aive/actions/runs/52162744698",
-          "started_at": "2026-12-27T19:53:13Z",
-          "updated_at": "2026-12-27T19:59:17.452Z"
         }
       ]
     },

@@ -4,7 +4,7 @@
     "id": 1495600748,
     "full_name": "HereLiesAz/rifling"
   },
-  "updated_at": "2026-12-28T02:18:10.406Z",
+  "updated_at": "2026-12-28T02:18:16.400Z",
   "workflows": {
     ".github/workflows/android-ci.yml": {
       "name": "Android CI",
@@ -38,15 +38,22 @@
             },
             "build-test": {
               "run_attempt": 1,
-              "status": "in_progress",
-              "conclusion": null,
+              "status": "completed",
+              "conclusion": "failure",
               "html_url": "https://github.com/HereLiesAz/rifling/actions/runs/52207881905/job/161444543350",
               "started_at": "2026-12-28T02:13:45Z",
-              "completed_at": null,
-              "steps_completed": 0,
-              "steps_total": 1,
-              "current_step": "Set up job",
-              "failed_steps": []
+              "completed_at": "2026-12-28T02:18:15Z",
+              "steps_completed": 12,
+              "steps_total": 12,
+              "current_step": null,
+              "failed_steps": [
+                {
+                  "name": "Build and test debug app",
+                  "conclusion": "failure",
+                  "number": 6,
+                  "completed_at": "2026-12-28T02:18:07Z"
+                }
+              ]
             }
           },
           "reports": {
@@ -62,7 +69,7 @@
           "sha": "a6b6715d182efb37bd2e704ab5953125eb7b3c79",
           "branch": "fix/dex-opcode-name-normalization",
           "status": "in_progress",
-          "updated_at": "2026-12-28T02:18:10.406Z",
+          "updated_at": "2026-12-28T02:18:16.400Z",
           "source_updated_at": "2026-12-28T02:13:59Z",
           "run_number": 310,
           "run_attempt": 1,

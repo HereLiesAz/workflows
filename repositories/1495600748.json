@@ -4,11 +4,28 @@
     "id": 1495600748,
     "full_name": "HereLiesAz/rifling"
   },
-  "updated_at": "2026-12-28T19:02:22.650Z",
+  "updated_at": "2026-12-28T19:11:12.685Z",
   "workflows": {
     ".github/workflows/android-ci.yml": {
       "name": "Android CI",
       "runs": [
+        {
+          "run_id": 52365755578,
+          "jobs": {},
+          "reports": {},
+          "created_at": "2026-12-28T19:11:12.685Z",
+          "source_updated_at": "2026-12-28T19:11:11Z",
+          "run_number": 416,
+          "run_attempt": 1,
+          "event": "push",
+          "branch": "main",
+          "sha": "2b9c5d0e7dbbd1ad1d07a7a43bb033a4fc16fa42",
+          "status": "queued",
+          "conclusion": null,
+          "html_url": "https://github.com/HereLiesAz/rifling/actions/runs/52365755578",
+          "started_at": "2026-12-28T19:11:11Z",
+          "updated_at": "2026-12-28T19:11:11Z"
+        },
         {
           "run_id": 52364177599,
           "jobs": {},
@@ -1294,178 +1311,6 @@
           "html_url": "https://github.com/HereLiesAz/rifling/actions/runs/52348956915",
           "started_at": "2026-12-28T17:35:29Z",
           "updated_at": "2026-12-28T17:45:04Z"
-        },
-        {
-          "run_id": 52347031297,
-          "jobs": {
-            "emulator-test (31)": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "failure",
-              "html_url": "https://github.com/HereLiesAz/rifling/actions/runs/52347031297/job/161904682258",
-              "started_at": "2026-12-28T17:24:44Z",
-              "completed_at": "2026-12-28T17:30:50Z",
-              "steps_completed": 13,
-              "steps_total": 13,
-              "current_step": null,
-              "failed_steps": [
-                {
-                  "name": "Instrumented tests on API 31",
-                  "conclusion": "failure",
-                  "number": 7,
-                  "completed_at": "2026-12-28T17:30:28Z"
-                }
-              ]
-            },
-            "emulator-test (24)": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "failure",
-              "html_url": "https://github.com/HereLiesAz/rifling/actions/runs/52347031297/job/161904682398",
-              "started_at": "2026-12-28T17:24:45Z",
-              "completed_at": "2026-12-28T17:30:23Z",
-              "steps_completed": 13,
-              "steps_total": 13,
-              "current_step": null,
-              "failed_steps": [
-                {
-                  "name": "Instrumented tests on API 24",
-                  "conclusion": "failure",
-                  "number": 7,
-                  "completed_at": "2026-12-28T17:29:59Z"
-                }
-              ]
-            },
-            "emulator-test (29)": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "failure",
-              "html_url": "https://github.com/HereLiesAz/rifling/actions/runs/52347031297/job/161904682725",
-              "started_at": "2026-12-28T17:24:45Z",
-              "completed_at": "2026-12-28T17:30:14Z",
-              "steps_completed": 13,
-              "steps_total": 13,
-              "current_step": null,
-              "failed_steps": [
-                {
-                  "name": "Instrumented tests on API 29",
-                  "conclusion": "failure",
-                  "number": 7,
-                  "completed_at": "2026-12-28T17:29:55Z"
-                }
-              ]
-            },
-            "lint-and-release-build": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "success",
-              "html_url": "https://github.com/HereLiesAz/rifling/actions/runs/52347031297/job/161904681763",
-              "started_at": "2026-12-28T17:24:45Z",
-              "completed_at": "2026-12-28T17:34:57Z",
-              "steps_completed": 12,
-              "steps_total": 12,
-              "current_step": null,
-              "failed_steps": []
-            },
-            "emulator-test (36)": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "failure",
-              "html_url": "https://github.com/HereLiesAz/rifling/actions/runs/52347031297/job/161904682739",
-              "started_at": "2026-12-28T17:24:44Z",
-              "completed_at": "2026-12-28T17:29:59Z",
-              "steps_completed": 13,
-              "steps_total": 13,
-              "current_step": null,
-              "failed_steps": [
-                {
-                  "name": "Instrumented tests on API 36",
-                  "conclusion": "failure",
-                  "number": 7,
-                  "completed_at": "2026-12-28T17:29:45Z"
-                }
-              ]
-            },
-            "build-test": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "failure",
-              "html_url": "https://github.com/HereLiesAz/rifling/actions/runs/52347031297/job/161904682456",
-              "started_at": "2026-12-28T17:24:45Z",
-              "completed_at": "2026-12-28T17:29:22Z",
-              "steps_completed": 13,
-              "steps_total": 13,
-              "current_step": null,
-              "failed_steps": [
-                {
-                  "name": "Build and test debug app",
-                  "conclusion": "failure",
-                  "number": 6,
-                  "completed_at": "2026-12-28T17:29:09Z"
-                },
-                {
-                  "name": "Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
-                  "conclusion": "failure",
-                  "number": 8,
-                  "completed_at": "2026-12-28T17:29:10Z"
-                }
-              ]
-            },
-            "emulator-test (34)": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "failure",
-              "html_url": "https://github.com/HereLiesAz/rifling/actions/runs/52347031297/job/161904682403",
-              "started_at": "2026-12-28T17:24:44Z",
-              "completed_at": "2026-12-28T17:29:56Z",
-              "steps_completed": 13,
-              "steps_total": 13,
-              "current_step": null,
-              "failed_steps": [
-                {
-                  "name": "Instrumented tests on API 34",
-                  "conclusion": "failure",
-                  "number": 7,
-                  "completed_at": "2026-12-28T17:29:41Z"
-                }
-              ]
-            }
-          },
-          "reports": {
-            "build-test": {
-              "status": "failure",
-              "summary": "Android build, JVM tests and instrumentation test APK compilation",
-              "data": null,
-              "run_attempt": "1",
-              "reported_at": "2026-12-28T17:29:11.120Z"
-            },
-            "emulator-test": {
-              "status": "failure",
-              "summary": "Android instrumented tests on an API 31 x86_64 emulator",
-              "data": null,
-              "run_attempt": "1",
-              "reported_at": "2026-12-28T17:30:29.635Z"
-            },
-            "lint-and-release-build": {
-              "status": "success",
-              "summary": "Android lint and release-configuration build",
-              "data": null,
-              "run_attempt": "1",
-              "reported_at": "2026-12-28T17:34:46.821Z"
-            }
-          },
-          "created_at": "2026-12-28T17:24:39.241Z",
-          "sha": "13eacf869e50dafac24b43f6905d560fffb3b4a8",
-          "branch": "main",
-          "status": "completed",
-          "updated_at": "2026-12-28T17:35:02.646Z",
-          "source_updated_at": "2026-12-28T17:34:57Z",
-          "run_number": 392,
-          "run_attempt": 1,
-          "event": "push",
-          "conclusion": "failure",
-          "html_url": "https://github.com/HereLiesAz/rifling/actions/runs/52347031297",
-          "started_at": "2026-12-28T17:24:38Z"
         }
       ]
     }

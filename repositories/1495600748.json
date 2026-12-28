@@ -4,7 +4,7 @@
     "id": 1495600748,
     "full_name": "HereLiesAz/rifling"
   },
-  "updated_at": "2026-12-28T18:53:03.019Z",
+  "updated_at": "2026-12-28T18:56:46.048Z",
   "workflows": {
     ".github/workflows/android-ci.yml": {
       "name": "Android CI",
@@ -85,12 +85,21 @@
               "failed_steps": []
             }
           },
-          "reports": {},
+          "reports": {
+            "build-test": {
+              "status": "failure",
+              "summary": "Android build, JVM tests and instrumentation test APK compilation",
+              "data": null,
+              "run_attempt": "1",
+              "reported_at": "2026-12-28T18:56:46.048Z"
+            }
+          },
           "created_at": "2026-12-28T18:52:44.002Z",
           "sha": "2586174b9d7da821f2ec304b20cc4b64beec2c3f",
           "branch": "main",
           "status": "queued",
-          "updated_at": "2026-12-28T18:53:03.019Z"
+          "updated_at": "2026-12-28T18:56:46.048Z",
+          "event": "push"
         },
         {
           "run_id": 52362354900,

@@ -4,7 +4,7 @@
     "id": 1495600748,
     "full_name": "HereLiesAz/rifling"
   },
-  "updated_at": "2026-12-28T02:14:05.070Z",
+  "updated_at": "2026-12-28T02:18:10.406Z",
   "workflows": {
     ".github/workflows/android-ci.yml": {
       "name": "Android CI",
@@ -49,12 +49,20 @@
               "failed_steps": []
             }
           },
-          "reports": {},
+          "reports": {
+            "build-test": {
+              "status": "failure",
+              "summary": "Android build, JVM tests and instrumentation test APK compilation",
+              "data": null,
+              "run_attempt": "1",
+              "reported_at": "2026-12-28T02:18:10.406Z"
+            }
+          },
           "created_at": "2026-12-28T02:13:39.722Z",
           "sha": "a6b6715d182efb37bd2e704ab5953125eb7b3c79",
           "branch": "fix/dex-opcode-name-normalization",
           "status": "in_progress",
-          "updated_at": "2026-12-28T02:13:59Z",
+          "updated_at": "2026-12-28T02:18:10.406Z",
           "source_updated_at": "2026-12-28T02:13:59Z",
           "run_number": 310,
           "run_attempt": 1,

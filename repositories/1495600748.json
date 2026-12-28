@@ -4,11 +4,34 @@
     "id": 1495600748,
     "full_name": "HereLiesAz/rifling"
   },
-  "updated_at": "2026-12-28T14:45:42.449Z",
+  "updated_at": "2026-12-28T15:54:59.142Z",
   "workflows": {
     ".github/workflows/android-ci.yml": {
       "name": "Android CI",
       "runs": [
+        {
+          "run_id": 52330886044,
+          "jobs": {
+            "emulator-test (36)": {
+              "run_attempt": 1,
+              "status": "queued",
+              "conclusion": null,
+              "html_url": "https://github.com/HereLiesAz/rifling/actions/runs/52330886044/job/161849377810",
+              "started_at": "2026-12-28T15:54:58Z",
+              "completed_at": null,
+              "steps_completed": 0,
+              "steps_total": 0,
+              "current_step": null,
+              "failed_steps": []
+            }
+          },
+          "reports": {},
+          "created_at": "2026-12-28T15:54:59.142Z",
+          "sha": "8765c63c3049573362c0860bde8674822c6f0a9b",
+          "branch": "main",
+          "status": "queued",
+          "updated_at": "2026-12-28T15:54:59.142Z"
+        },
         {
           "run_id": 52316806442,
           "jobs": {
@@ -2368,75 +2391,6 @@
           "html_url": "https://github.com/HereLiesAz/rifling/actions/runs/52284421221",
           "started_at": "2026-12-28T11:21:41Z",
           "updated_at": "2026-12-28T11:28:32.422Z"
-        },
-        {
-          "run_id": 52284399520,
-          "jobs": {
-            "build-test": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "cancelled",
-              "html_url": "https://github.com/HereLiesAz/rifling/actions/runs/52284399520/job/161692200707",
-              "started_at": "2026-12-28T11:21:40Z",
-              "completed_at": "2026-12-28T11:22:45Z",
-              "steps_completed": 12,
-              "steps_total": 12,
-              "current_step": null,
-              "failed_steps": []
-            },
-            "lint-and-release-build": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "cancelled",
-              "html_url": "https://github.com/HereLiesAz/rifling/actions/runs/52284399520/job/161692200270",
-              "started_at": "2026-12-28T11:21:40Z",
-              "completed_at": "2026-12-28T11:22:43Z",
-              "steps_completed": 12,
-              "steps_total": 12,
-              "current_step": null,
-              "failed_steps": []
-            },
-            "emulator-test": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "skipped",
-              "html_url": "https://github.com/HereLiesAz/rifling/actions/runs/52284399520/job/161692202409",
-              "started_at": "2026-12-28T11:21:33Z",
-              "completed_at": "2026-12-28T11:21:33Z",
-              "steps_completed": 0,
-              "steps_total": 0,
-              "current_step": null,
-              "failed_steps": []
-            }
-          },
-          "reports": {
-            "lint-and-release-build": {
-              "status": "cancelled",
-              "summary": "Android lint and release-configuration build",
-              "data": null,
-              "run_attempt": "1",
-              "reported_at": "2026-12-28T11:22:40.692Z"
-            },
-            "build-test": {
-              "status": "cancelled",
-              "summary": "Android build, JVM tests and instrumentation test APK compilation",
-              "data": null,
-              "run_attempt": "1",
-              "reported_at": "2026-12-28T11:22:41.822Z"
-            }
-          },
-          "created_at": "2026-12-28T11:21:34.547Z",
-          "sha": "a3cae47a7a0f18f425f224b65087e18efce8733a",
-          "branch": "claude/fix-controlsuistate-equals-crash",
-          "status": "completed",
-          "updated_at": "2026-12-28T11:22:46Z",
-          "source_updated_at": "2026-12-28T11:22:46Z",
-          "run_number": 331,
-          "run_attempt": 1,
-          "event": "pull_request",
-          "conclusion": "cancelled",
-          "html_url": "https://github.com/HereLiesAz/rifling/actions/runs/52284399520",
-          "started_at": "2026-12-28T11:21:32Z"
         }
       ]
     }

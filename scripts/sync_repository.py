@@ -616,23 +616,42 @@ def _build_target_run_tracker(proxy: str, source_path: str, central_text: str) -
     if not [job_id for job_id in central_jobs if job_id not in _TRACKER_BOOKKEEPING_JOBS]:
         raise ValueError(f"central workflow for {source_path} has no jobs to mirror")
 
-    doc["permissions"] = {"checks": "read", "statuses": "read"}
+    # The tracker must perform the proxy's OIDC-authenticated dispatch before it
+    # polls for the central result. Previously it retained only the polling step,
+    # so every target run waited for a central run that nobody had started.
+    _, proxy_doc = _proxy_doc(proxy)
+    proxy_job = (proxy_doc.get("jobs") or {}).get("central-dispatch")
+    if not isinstance(proxy_job, dict) or not proxy_job.get("steps"):
+        raise ValueError("generated proxy is missing its dispatch step")
+    dispatch_step = copy.deepcopy(proxy_job["steps"][0])
+    if not isinstance(dispatch_step, dict) or not isinstance(dispatch_step.get("run"), str):
+        raise ValueError("generated proxy dispatch step is invalid")
+    dispatch_step["name"] = "Dispatch to HereLiesAz/workflows"
+
+    doc["permissions"] = {
+        "checks": "read",
+        "statuses": "read",
+        "id-token": "write",
+    }
     doc["jobs"] = {
         "central": {
-            "name": "Hand-off",
+            "name": "Central dispatch and hand-off",
             "runs-on": "ubuntu-latest",
-            "timeout-minutes": 2,
-            "steps": [{
-                "name": "Point to central result",
-                "env": {
-                    "GH_TOKEN": "${{ github.token }}",
-                    "STATUS_CONTEXT": source_path,
-                    "TARGET_SHA": "${{ github.event.pull_request.head.sha || github.sha }}",
-                    "TARGET_WORKFLOW_NAME": workflow_name,
+            "timeout-minutes": 5,
+            "steps": [
+                dispatch_step,
+                {
+                    "name": "Point to central result",
+                    "env": {
+                        "GH_TOKEN": "${{ github.token }}",
+                        "STATUS_CONTEXT": source_path,
+                        "TARGET_SHA": "${{ github.event.pull_request.head.sha || github.sha }}",
+                        "TARGET_WORKFLOW_NAME": workflow_name,
+                    },
+                    "shell": "bash",
+                    "run": _HANDOFF_SCRIPT,
                 },
-                "shell": "bash",
-                "run": _HANDOFF_SCRIPT,
-            }],
+            ],
         }
     }
     return header + dump_yaml(doc)

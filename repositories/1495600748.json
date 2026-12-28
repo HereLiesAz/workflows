@@ -4,7 +4,7 @@
     "id": 1495600748,
     "full_name": "HereLiesAz/rifling"
   },
-  "updated_at": "2026-12-28T13:34:56.800Z",
+  "updated_at": "2026-12-28T13:35:02.463Z",
   "workflows": {
     ".github/workflows/android-ci.yml": {
       "name": "Android CI",
@@ -50,15 +50,22 @@
             },
             "emulator-test (24)": {
               "run_attempt": 1,
-              "status": "in_progress",
-              "conclusion": null,
+              "status": "completed",
+              "conclusion": "failure",
               "html_url": "https://github.com/HereLiesAz/rifling/actions/runs/52305093635/job/161761346724",
               "started_at": "2026-12-28T13:29:31Z",
-              "completed_at": null,
-              "steps_completed": 0,
-              "steps_total": 0,
+              "completed_at": "2026-12-28T13:35:01Z",
+              "steps_completed": 13,
+              "steps_total": 13,
               "current_step": null,
-              "failed_steps": []
+              "failed_steps": [
+                {
+                  "name": "Instrumented tests on API 24",
+                  "conclusion": "failure",
+                  "number": 7,
+                  "completed_at": "2026-12-28T13:34:55Z"
+                }
+              ]
             },
             "emulator-test (29)": {
               "run_attempt": 1,
@@ -105,7 +112,7 @@
           "sha": "256a6c3cbabe1e5553e7e53c9a6dd395034f8c1f",
           "branch": "claude/fix-emulator-test-text-drift",
           "status": "in_progress",
-          "updated_at": "2026-12-28T13:34:56.800Z",
+          "updated_at": "2026-12-28T13:35:02.463Z",
           "source_updated_at": "2026-12-28T13:29:34Z",
           "run_number": 345,
           "run_attempt": 1,

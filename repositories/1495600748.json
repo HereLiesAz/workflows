@@ -4,11 +4,34 @@
     "id": 1495600748,
     "full_name": "HereLiesAz/rifling"
   },
-  "updated_at": "2026-12-28T03:56:11.053Z",
+  "updated_at": "2026-12-28T04:06:17.031Z",
   "workflows": {
     ".github/workflows/android-ci.yml": {
       "name": "Android CI",
       "runs": [
+        {
+          "run_id": 52221633983,
+          "jobs": {
+            "build-test": {
+              "run_attempt": 1,
+              "status": "queued",
+              "conclusion": null,
+              "html_url": "https://github.com/HereLiesAz/rifling/actions/runs/52221633983/job/161488687016",
+              "started_at": "2026-12-28T04:06:16Z",
+              "completed_at": null,
+              "steps_completed": 0,
+              "steps_total": 0,
+              "current_step": null,
+              "failed_steps": []
+            }
+          },
+          "reports": {},
+          "created_at": "2026-12-28T04:06:17.031Z",
+          "sha": "b324d2e3fc706f63c5bd5111a47ce6483e487cc5",
+          "branch": "fix/remaining-patch-screen-callback",
+          "status": "queued",
+          "updated_at": "2026-12-28T04:06:17.031Z"
+        },
         {
           "run_id": 52219501837,
           "jobs": {
@@ -1150,75 +1173,6 @@
           "html_url": "https://github.com/HereLiesAz/rifling/actions/runs/52189183071",
           "started_at": "2026-12-27T23:37:14Z",
           "updated_at": "2026-12-27T23:45:44.871Z"
-        },
-        {
-          "run_id": 52188987188,
-          "jobs": {
-            "lint-and-release-build": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "success",
-              "html_url": "https://github.com/HereLiesAz/rifling/actions/runs/52188987188/job/161386939032",
-              "started_at": "2026-12-27T23:43:58Z",
-              "completed_at": "2026-12-27T23:53:03Z",
-              "steps_completed": 12,
-              "steps_total": 12,
-              "current_step": null,
-              "failed_steps": []
-            },
-            "build-test": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "failure",
-              "html_url": "https://github.com/HereLiesAz/rifling/actions/runs/52188987188/job/161386938741",
-              "started_at": "2026-12-27T23:43:57Z",
-              "completed_at": "2026-12-27T23:49:10Z",
-              "steps_completed": 12,
-              "steps_total": 12,
-              "current_step": null,
-              "failed_steps": [
-                {
-                  "name": "Build and test debug app",
-                  "conclusion": "failure",
-                  "number": 6,
-                  "completed_at": "2026-12-27T23:48:47Z"
-                }
-              ]
-            },
-            "emulator-test": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "skipped",
-              "html_url": "https://github.com/HereLiesAz/rifling/actions/runs/52188987188/job/161386940189",
-              "started_at": "2026-12-27T23:43:51Z",
-              "completed_at": "2026-12-27T23:43:51Z",
-              "steps_completed": 0,
-              "steps_total": 0,
-              "current_step": null,
-              "failed_steps": []
-            }
-          },
-          "reports": {
-            "lint-and-release-build": {
-              "status": "success",
-              "summary": "Android lint and release-configuration build",
-              "data": null,
-              "run_attempt": "1",
-              "reported_at": "2026-12-27T23:52:52.708Z"
-            }
-          },
-          "created_at": "2026-12-27T23:35:29.255Z",
-          "source_updated_at": "2026-12-27T23:53:04Z",
-          "run_number": 296,
-          "run_attempt": 1,
-          "event": "push",
-          "branch": "main",
-          "sha": "6b3dce28a41886b0c857c2c3ec138a8bb1c2a213",
-          "status": "completed",
-          "conclusion": "failure",
-          "html_url": "https://github.com/HereLiesAz/rifling/actions/runs/52188987188",
-          "started_at": "2026-12-27T23:35:28Z",
-          "updated_at": "2026-12-27T23:53:04Z"
         }
       ]
     }

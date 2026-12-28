@@ -4,11 +4,28 @@
     "id": 1495600748,
     "full_name": "HereLiesAz/rifling"
   },
-  "updated_at": "2026-12-28T04:39:03.739Z",
+  "updated_at": "2026-12-28T04:39:29.559Z",
   "workflows": {
     ".github/workflows/android-ci.yml": {
       "name": "Android CI",
       "runs": [
+        {
+          "run_id": 52225741546,
+          "jobs": {},
+          "reports": {},
+          "created_at": "2026-12-28T04:39:29.559Z",
+          "source_updated_at": "2026-12-28T04:39:27Z",
+          "run_number": 324,
+          "run_attempt": 1,
+          "event": "pull_request",
+          "branch": "claude/developer-project-ui",
+          "sha": "74684d1ddb30b37d6ffd243bd14b6f28015b7db8",
+          "status": "queued",
+          "conclusion": null,
+          "html_url": "https://github.com/HereLiesAz/rifling/actions/runs/52225741546",
+          "started_at": "2026-12-28T04:39:27Z",
+          "updated_at": "2026-12-28T04:39:27Z"
+        },
         {
           "run_id": 52225693402,
           "jobs": {},
@@ -1268,82 +1285,6 @@
           "html_url": "https://github.com/HereLiesAz/rifling/actions/runs/52193314414",
           "started_at": "2026-12-28T00:13:36Z",
           "updated_at": "2026-12-28T00:23:29.362Z"
-        },
-        {
-          "run_id": 52193302713,
-          "jobs": {
-            "emulator-test": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "skipped",
-              "html_url": "https://github.com/HereLiesAz/rifling/actions/runs/52193302713/job/161397864423",
-              "started_at": "2026-12-28T00:13:31Z",
-              "completed_at": "2026-12-28T00:13:31Z",
-              "steps_completed": 0,
-              "steps_total": 0,
-              "current_step": null,
-              "failed_steps": []
-            },
-            "build-test": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "failure",
-              "html_url": "https://github.com/HereLiesAz/rifling/actions/runs/52193302713/job/161397862656",
-              "started_at": "2026-12-28T00:13:37Z",
-              "completed_at": "2026-12-28T00:17:46Z",
-              "steps_completed": 12,
-              "steps_total": 12,
-              "current_step": null,
-              "failed_steps": [
-                {
-                  "name": "Build and test debug app",
-                  "conclusion": "failure",
-                  "number": 6,
-                  "completed_at": "2026-12-28T00:17:38Z"
-                }
-              ]
-            },
-            "lint-and-release-build": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "success",
-              "html_url": "https://github.com/HereLiesAz/rifling/actions/runs/52193302713/job/161397862864",
-              "started_at": "2026-12-28T00:13:46Z",
-              "completed_at": "2026-12-28T00:22:24Z",
-              "steps_completed": 12,
-              "steps_total": 12,
-              "current_step": null,
-              "failed_steps": []
-            }
-          },
-          "reports": {
-            "build-test": {
-              "status": "failure",
-              "summary": "Android build, JVM tests and instrumentation test APK compilation",
-              "data": null,
-              "run_attempt": "1",
-              "reported_at": "2026-12-28T00:17:42.095Z"
-            },
-            "lint-and-release-build": {
-              "status": "success",
-              "summary": "Android lint and release-configuration build",
-              "data": null,
-              "run_attempt": "1",
-              "reported_at": "2026-12-28T00:22:20.661Z"
-            }
-          },
-          "created_at": "2026-12-28T00:13:31.704Z",
-          "source_updated_at": "2026-12-28T00:22:25Z",
-          "run_number": 304,
-          "run_attempt": 1,
-          "event": "pull_request",
-          "branch": "fix/android-regressions-final",
-          "sha": "438be82035ea6922c62bb13a46fc1da3b7bb4c9b",
-          "status": "completed",
-          "conclusion": "failure",
-          "html_url": "https://github.com/HereLiesAz/rifling/actions/runs/52193302713",
-          "started_at": "2026-12-28T00:13:30Z",
-          "updated_at": "2026-12-28T00:22:25Z"
         }
       ]
     }

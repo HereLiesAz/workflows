@@ -63,7 +63,7 @@ _base_sync_repository = core.sync_repository
 # Every centralized workflow keeps an inert tracker at its original target path.
 # The repository webhook starts central execution; target statuses and Check Runs
 # are authoritative. The tracker itself never dispatches, polls or mirrors a result.
-TRACKER_MARKER = "# central-run-tracker: HereLiesAz/workflows\n"
+TRACKER_MARKER = core.TRACKER_MARKER
 
 
 def _rewrite_expression_string(text: str) -> str:

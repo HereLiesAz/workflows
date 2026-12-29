@@ -60,9 +60,9 @@ _base_compile_central = core.compile_central
 _base_build_proxy = core.build_proxy
 _base_sync_repository = core.sync_repository
 
-# Every centralized workflow keeps a tracker at its original target path: the
-# repository's .github/workflows is the list of central workflows it uses, and each
-# tracker mirrors its central run's result into the repository's own Actions tab.
+# Every centralized workflow keeps an inert tracker at its original target path.
+# The repository webhook starts central execution; target statuses and Check Runs
+# are authoritative. The tracker itself never dispatches, polls or mirrors a result.
 TRACKER_MARKER = "# central-run-tracker: HereLiesAz/workflows\n"
 
 
@@ -597,42 +597,51 @@ echo "Central run URL is not available yet; see $GITHUB_SERVER_URL/HereLiesAz/wo
 """
 
 
-def _build_target_run_tracker(proxy: str, source_path: str, central_text: str) -> str:
-    """Build a short, inert target-side tracker for a centrally executed workflow.
+def _build_target_run_tracker(
+    source_text: str,
+    source_path: str,
+    source_hash: str,
+    workflow_name: str,
+    central_text: str,
+) -> str:
+    """Build an inert target-side tracker directly from the registered trigger contract.
 
-    Preserve the original workflow name and trigger contract. The repository webhook
-    starts the central executor; this local job must never dispatch, poll, or wait.
+    Do not compile a dispatch proxy as an intermediate. The repository webhook
+    starts the central executor; this local job only identifies the central binding.
     """
 
-    header, doc = _proxy_doc(proxy)
-    workflow_name = str(doc.get("name") or source_path)
-    # The generated proxy marker identifies the retired dispatching implementation.
-    # Keep the source metadata, but never leave a proxy marker on a tracker.
-    header = "".join(
-        line for line in header.splitlines(keepends=True)
-        if line.strip() != core.PROXY_MARKER.strip()
-    )
-    if TRACKER_MARKER not in header:
-        header += TRACKER_MARKER
+    source = load_yaml(source_text)
+    if not isinstance(source, dict) or source.get("on") is None:
+        raise ValueError(f"registered workflow for {source_path} has no trigger contract")
 
     central = load_yaml(central_text)
     central_jobs = (central.get("jobs") if isinstance(central, dict) else None) or {}
     if not [job_id for job_id in central_jobs if job_id not in _TRACKER_BOOKKEEPING_JOBS]:
         raise ValueError(f"central workflow for {source_path} has no jobs to mirror")
 
-    doc["name"] = workflow_name
-    doc["permissions"] = {}
-    doc["jobs"] = {
-        "hand-off": {
-            "runs-on": "ubuntu-latest",
-            "steps": [
-                {
-                    "run": "echo \"This workflow runs centrally in HereLiesAz/workflows.\"",
-                }
-            ],
-        }
+    name = workflow_name or str(source.get("name") or source_path)
+    header = (
+        f"# central-source-path: {source_path}\\n"
+        f"# central-source-sha256: {source_hash}\\n"
+        "# This file intentionally contains no repository secrets.\\n"
+        + TRACKER_MARKER
+    )
+    tracker = {
+        "name": name,
+        "on": copy.deepcopy(source["on"]),
+        "permissions": {},
+        "jobs": {
+            "hand-off": {
+                "runs-on": "ubuntu-latest",
+                "steps": [
+                    {
+                        "run": "echo \\"This workflow runs centrally in HereLiesAz/workflows.\\"",
+                    }
+                ],
+            }
+        },
     }
-    return header + dump_yaml(doc)
+    return header + dump_yaml(tracker)
 
 
 def _stage_trackers(
@@ -657,9 +666,8 @@ def _stage_trackers(
         source_text, _ = gh.get_file(core.CENTRAL_REPOSITORY, registry_source, ref="main")
         central_text, _ = gh.get_file(core.CENTRAL_REPOSITORY, central_workflow, ref="main")
         name = str(entry.get("name") or path)
-        proxy = build_proxy(source_text, path, source_hash, name)
         staged[path] = (
-            _build_target_run_tracker(proxy, path, central_text),
+            _build_target_run_tracker(source_text, path, source_hash, name, central_text),
             f"Mirror centralized workflow {path}",
         )
 

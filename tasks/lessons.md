@@ -51,3 +51,7 @@ Rules written after corrections. Read before changing controller workflows or re
 
 ## Build trackers from the registered source, not a proxy intermediate (2026-12-29)
 - Even when the final output strips proxy dispatch steps, calling `build_proxy` to obtain trigger metadata still constructs the retired OIDC/gateway workflow and couples tracker generation to legacy code. Parse the registered source directly, preserve only its `name` and `on` contract, and emit the inert hand-off job. The release-centralization regression must exercise this direct path.
+
+
+## Re-sync must recover the registry source behind a generated tracker (2026-12-29)
+- A tracker is a generated view, not the registered source. On every subsequent sync, recognize `TRACKER_MARKER` and reload the original source from the manifest's `registry_source` before hashing, classifying or compiling. If it is treated as source, a routine re-sync can replace the registry contract with its own generated tracker. Test source recovery with a generated tracker fixture.

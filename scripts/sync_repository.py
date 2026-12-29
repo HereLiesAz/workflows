@@ -887,7 +887,7 @@ def _reject_edited_registered_ci(gh, repository: str, path: str, entry, unsubmit
         text, _ = gh.get_file(repository, path)
     except core.ApiError:
         return
-    if text.startswith(core.PROXY_MARKER):
+    if text.startswith(core.PROXY_MARKER) or core.TRACKER_MARKER in text:
         return
     digest = core.sha256_text(text)
     if digest == entry.get("source_sha256") or core.reviewed_override_for_source(digest):
@@ -952,7 +952,7 @@ def _enforce_new_workflow_submission_policy(
         # Controller-generated proxies are migration residue, not new target
         # workflow implementations. Let the synchronizer recover their registered
         # source and remove/replace the proxy normally.
-        if source_text.startswith(core.PROXY_MARKER):
+        if source_text.startswith(core.PROXY_MARKER) or core.TRACKER_MARKER in source_text:
             continue
 
         source_hash = core.sha256_text(source_text)

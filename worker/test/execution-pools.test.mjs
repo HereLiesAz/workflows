@@ -144,3 +144,23 @@ test("gate: controller, fallback and unbound dispatches pass through; errors fai
   assert.equal(await placeAction(fallback,passthrough,gate),fallback);
   assert.equal(await placeAction(action,async()=>{throw Error("down");},gate),action);
 });
+test("gate: runs GitHub left queued past its 24 hour limit do not fill the pool",async()=>{
+  const now=Date.parse("2026-12-29T12:00:00Z"),calls=[];
+  // Ten dead runs: listed as queued unless the query asks only for recent ones.
+  const f=async path=>{
+    if(!path.includes("/actions/runs?"))assert.fail(path);
+    calls.push(path);
+    return {total_count:path.includes("status=queued")&&!path.includes("created=")?10:0};
+  };
+  const placed=await placeAction(action,f,{...gate,slots:{primary:10,secondary:20},now:()=>now});
+  assert.notEqual(placed,HOLD);
+  assert.equal(placed.binding.execution_repository,undefined);
+  const cutoff="&created="+encodeURIComponent(">=2026-12-28T12:00:00Z");
+  for(const path of calls)assert.equal(path.endsWith(cutoff),!path.includes("status=in_progress"),path);
+});
+test("executor choice ignores dead queued runs on the primary",async()=>{
+  const inner=api({primaryCount:0,secondaryCount:0});
+  const f=async path=>path.includes("HereLiesAz/workflows/actions/runs?status=queued")&&!path.includes("created=")
+    ?{total_count:10}:inner(path);
+  assert.equal((await chooseExecutor(action,f,options)).binding.execution_repository,undefined);
+});

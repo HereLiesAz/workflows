@@ -41,10 +41,17 @@ export function bindingMatchesRun(binding,repository,run){
   return eligibleWorkflow(binding.central_workflow)&&/^[0-9a-f]{40}$/.test(binding.executor_sha||"")&&
     run?.head_sha===binding.executor_sha&&run?.head_branch==="main"&&run?.event==="workflow_dispatch";
 }
+/**
+ * Count query for one run status. GitHub drops a job queued for 24 hours, but can keep listing its
+ * run as queued forever and refuse to cancel it. Such a run never starts, so waiting runs are
+ * counted only while younger than that limit; running ones are always counted.
+ */
+const QUEUE_LIFETIME_MS=24*60*60*1000;
+const runCountPath=(pool,status,now)=>"/repos/"+pool.repository+"/actions/runs?status="+status+"&per_page=1"+
+  (status==="in_progress"?"":"&created="+encodeURIComponent(">="+new Date(now-QUEUE_LIFETIME_MS).toISOString().slice(0,19)+"Z"));
 const activeCount = async (api, pool) => {
-  const base="/repos/"+pool.repository+"/actions/runs?";
   const responses=await Promise.all(["queued","in_progress","pending","waiting","requested"].map(status=>
-    api(base+"status="+status+"&per_page=1")));
+    api(runCountPath(pool,status,Date.now()))));
   if(responses.some(r=>!Number.isSafeInteger(r?.total_count)||r.total_count<0))throw Error("Invalid executor pressure");
   return responses.reduce((sum,r)=>sum+r.total_count,0);
 };
@@ -111,9 +118,8 @@ async function poolLoad(api,pool,now=Date.now){
   loadCache.set(api,cache);
   const hit=cache.get(pool.repository);
   if(hit&&now()-hit.at<10_000)return hit.load;
-  const base="/repos/"+pool.repository+"/actions/runs?";
   const count=async status=>{
-    const r=await api(base+"status="+status+"&per_page=1");
+    const r=await api(runCountPath(pool,status,now()));
     if(!Number.isSafeInteger(r?.total_count)||r.total_count<0)throw Error("Invalid executor load");
     return r.total_count;
   };

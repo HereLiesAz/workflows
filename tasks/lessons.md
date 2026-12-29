@@ -55,3 +55,7 @@ Rules written after corrections. Read before changing controller workflows or re
 
 ## Re-sync must recover the registry source behind a generated tracker (2026-12-29)
 - A tracker is a generated view, not the registered source. On every subsequent sync, recognize `TRACKER_MARKER` and reload the original source from the manifest's `registry_source` before hashing, classifying or compiling. If it is treated as source, a routine re-sync can replace the registry contract with its own generated tracker. Test source recovery with a generated tracker fixture.
+
+
+## A run listed as queued may be dead (2026-12-29)
+- Ten runs from 2026-12-07 stayed `queued` with no jobs, and GitHub refused both cancel and force-cancel ("has not been queued yet"). With 10 primary slots, the capacity gate read them as a full pool and held every dispatch for its 10 minute maximum. Count waiting runs only within GitHub's 24 hour queue limit.

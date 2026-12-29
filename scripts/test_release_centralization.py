@@ -106,26 +106,16 @@ assert TRACKER_MARKER in tracker
 assert tracker_doc['name'] == 'Release AAB to Play'
 assert 'push' in tracker_doc['on']
 assert 'workflow_dispatch' in tracker_doc['on']
-assert tracker_doc['permissions'] == {'checks': 'read', 'statuses': 'read', 'id-token': 'write'}
-# The target tracker dispatches through the OIDC gateway, then polls for the exact central run.
-assert list(tracker_doc['jobs']) == ['central'], list(tracker_doc['jobs'])
-handoff = tracker_doc['jobs']['central']
-assert handoff['timeout-minutes'] <= 5
-assert len(handoff['steps']) == 2
-dispatch = handoff['steps'][0]
-assert dispatch['name'] == 'Dispatch to HereLiesAz/workflows'
-assert 'ACTIONS_ID_TOKEN_REQUEST_TOKEN' in dispatch['run']
-assert 'WORKFLOWS_GATEWAY_URL' in dispatch['env']
-assert 'source_sha256' in dispatch['run']
-handoff_step = handoff['steps'][1]
-handoff_run = handoff_step['run']
-assert 'gh api' in handoff_run and '/check-runs?per_page=100' in handoff_run
-assert 'external_id' in handoff_run and 'GITHUB_RUN_ID' in handoff_run
-assert 'sleep 2' in handoff_run
-assert 'curl ' not in handoff_run and 'dispatches' not in handoff_run
-assert handoff_step['env']['GH_TOKEN'] == expression('github.token')
-assert handoff_step['env']['STATUS_CONTEXT'] == '.github/workflows/release-aab.yml', handoff_step['env']
-assert handoff_step['env']['TARGET_WORKFLOW_NAME'] == 'Release AAB to Play'
+assert tracker_doc['permissions'] == {}
+# The target tracker is inert: the repository webhook starts the central executor.
+assert 'centralized-by:' not in tracker
+assert 'WORKFLOWS_GATEWAY_URL' not in tracker
+assert 'ACTIONS_ID_TOKEN_REQUEST_TOKEN' not in tracker
+assert list(tracker_doc['jobs']) == ['hand-off'], list(tracker_doc['jobs'])
+handoff = tracker_doc['jobs']['hand-off']
+assert len(handoff['steps']) == 1
+assert 'runs centrally in HereLiesAz/workflows' in handoff['steps'][0]['run']
+assert 'gh api' not in tracker and 'sleep ' not in tracker and 'curl ' not in tracker
 
 # The Play publisher is inline in the one central workflow; mapping resolution is the shared action it calls.
 # There is no second publisher: the old google-play-publish action duplicated this workflow.
@@ -347,7 +337,8 @@ _sync._stage_trackers(
 assert list(_staged) == ['.github/workflows/release-aab.yml'], _staged
 _restored = _staged['.github/workflows/release-aab.yml'][0]
 assert _restored is not None and TRACKER_MARKER in _restored
-assert list(load_yaml(_restored)['jobs']) == ['central']
+assert list(load_yaml(_restored)['jobs']) == ['hand-off']
+assert 'WORKFLOWS_GATEWAY_URL' not in _restored
 
 
 # A retired workflow never gets a tracker, and its file is staged for removal wherever it reappears.

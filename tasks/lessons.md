@@ -47,3 +47,7 @@ Rules written after corrections. Read before changing controller workflows or re
 
 ## Central workflow target trackers are not dispatch proxies (2026-12-29)
 - The registered repository webhook routes matching events to the central executor. A target tracker must preserve only the source workflow's name/triggers and run a short no-permission hand-off marker. Never copy an OIDC dispatch step, legacy gateway call, or polling loop into a tracker. Keep a regression asserting no `WORKFLOWS_GATEWAY_URL`, OIDC permission, `gh api`, or `curl` appears in generated tracker content.
+
+
+## Build trackers from the registered source, not a proxy intermediate (2026-12-29)
+- Even when the final output strips proxy dispatch steps, calling `build_proxy` to obtain trigger metadata still constructs the retired OIDC/gateway workflow and couples tracker generation to legacy code. Parse the registered source directly, preserve only its `name` and `on` contract, and emit the inert hand-off job. The release-centralization regression must exercise this direct path.

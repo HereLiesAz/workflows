@@ -335,6 +335,16 @@ _restored = _staged['.github/workflows/release-aab.yml'][0]
 assert _restored is not None and TRACKER_MARKER in _restored
 assert list(load_yaml(_restored)['jobs']) == ['hand-off']
 assert 'WORKFLOWS_GATEWAY_URL' not in _restored
+# Re-syncing a generated tracker must recover the immutable registry source, not register the tracker itself.
+_tracker_manifest = {
+    'registry_source': 'registry/1/release.source.yml',
+    'source_sha256': '09adb91f6846d345ebb261ae428ad9412bfbfac6fe1d1192a726b84546b46928',
+}
+_tracker_gh = _FakeGitHub({
+    (_core.CENTRAL_REPOSITORY, 'registry/1/release.source.yml'): tracker_source,
+})
+assert _core._recover_registered_source(_tracker_gh, _restored, _tracker_manifest) == tracker_source
+
 
 
 # A retired workflow never gets a tracker, and its file is staged for removal wherever it reappears.

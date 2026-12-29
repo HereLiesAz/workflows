@@ -43,3 +43,7 @@ Rules written after corrections. Read before changing controller workflows or re
 - Inside a shell double-quoted argument, `$name` expands as a shell variable before `jq` runs. A `jq --arg name ...` declaration does not define that shell variable.
 - Use the actual environment variable (for example `"${TARGET_RUN_ID}"`) when constructing shell strings; never expand jq's variable name as though it were a shell variable.
 - Add regression assertions for generated shell steps that build status payloads; a successful workflow handoff is not proof the status-pending step ran.
+
+
+## Central workflow target trackers are not dispatch proxies (2026-12-29)
+- The registered repository webhook routes matching events to the central executor. A target tracker must preserve only the source workflow's name/triggers and run a short no-permission hand-off marker. Never copy an OIDC dispatch step, legacy gateway call, or polling loop into a tracker. Keep a regression asserting no `WORKFLOWS_GATEWAY_URL`, OIDC permission, `gh api`, or `curl` appears in generated tracker content.

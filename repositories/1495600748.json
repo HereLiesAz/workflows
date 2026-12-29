@@ -4,7 +4,7 @@
     "id": 1495600748,
     "full_name": "HereLiesAz/rifling"
   },
-  "updated_at": "2026-12-29T12:35:44.916Z",
+  "updated_at": "2026-12-29T12:35:58.595Z",
   "workflows": {
     ".github/workflows/android-ci.yml": {
       "name": "Android CI",
@@ -43,15 +43,28 @@
             },
             "build-test": {
               "run_attempt": 1,
-              "status": "in_progress",
-              "conclusion": null,
+              "status": "completed",
+              "conclusion": "failure",
               "html_url": "https://github.com/HereLiesAz/rifling/actions/runs/52521025418/job/162490206640",
               "started_at": "2026-12-29T12:30:57Z",
-              "completed_at": null,
-              "steps_completed": 0,
-              "steps_total": 1,
-              "current_step": "Set up job",
-              "failed_steps": []
+              "completed_at": "2026-12-29T12:35:56Z",
+              "steps_completed": 14,
+              "steps_total": 14,
+              "current_step": null,
+              "failed_steps": [
+                {
+                  "name": "Build and test debug app",
+                  "conclusion": "failure",
+                  "number": 7,
+                  "completed_at": "2026-12-29T12:35:34Z"
+                },
+                {
+                  "name": "Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+                  "conclusion": "failure",
+                  "number": 9,
+                  "completed_at": "2026-12-29T12:35:36Z"
+                }
+              ]
             },
             "emulator-test (29)": {
               "run_attempt": 1,
@@ -110,7 +123,7 @@
           "sha": "cd4708e08b789e8456edb29169051ac4ce1a0cb8",
           "branch": "main",
           "status": "in_progress",
-          "updated_at": "2026-12-29T12:35:44.916Z",
+          "updated_at": "2026-12-29T12:35:58.595Z",
           "source_updated_at": "2026-12-29T12:30:57Z",
           "run_number": 665,
           "run_attempt": 1,

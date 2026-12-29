@@ -96,11 +96,11 @@ core.rewrite_expression_string = _rewrite_expression_string
 COMPILE_SIGNATURE_RE = re.compile(
     r"(?i)(?:"
     r"(?:^|[\\s;&|])(?:\\./)?gradlew(?:\\.bat)?\\b|"
-    r"\\bgradle\\s+[^\\n]*(?:assemble|bundle|build|compile|package)|"
+    r"\\bgradle\\s+[^\n]*(?:assemble|bundle|build|compile|package)|"
     r"\\b(?:npm|pnpm|yarn)\\s+(?:run\\s+)?build\\b|"
     r"\\bflutter\\s+build\\b|"
     r"\\bcargo\\s+build\\b|"
-    r"\\bmvn(?:w)?\\s+[^\\n]*(?:package|install|compile)\\b|"
+    r"\\bmvn(?:w)?\\s+[^\n]*(?:package|install|compile)\\b|"
     r"\\bdotnet\\s+(?:build|publish)\\b|"
     r"\\bcmake\\s+--build\\b|"
     r"\\bmake(?:\\s|$)|"
@@ -621,9 +621,9 @@ def _build_target_run_tracker(
 
     name = workflow_name or str(source.get("name") or source_path)
     header = (
-        f"# central-source-path: {source_path}\\n"
-        f"# central-source-sha256: {source_hash}\\n"
-        "# This file intentionally contains no repository secrets.\\n"
+        f"# central-source-path: {source_path}\n"
+        f"# central-source-sha256: {source_hash}\n"
+        "# This file intentionally contains no repository secrets.\n"
         + TRACKER_MARKER
     )
     tracker = {
@@ -635,7 +635,7 @@ def _build_target_run_tracker(
                 "runs-on": "ubuntu-latest",
                 "steps": [
                     {
-                        "run": "echo \\"This workflow runs centrally in HereLiesAz/workflows.\\"",
+                        "run": 'echo "This workflow runs centrally in HereLiesAz/workflows."',
                     }
                 ],
             }

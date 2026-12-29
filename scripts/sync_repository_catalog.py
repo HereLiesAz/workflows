@@ -31,6 +31,7 @@ except ImportError:
 
 API_VERSION = "2026-03-10"
 PROXY_MARKER = "# centralized-by: HereLiesAz/workflows"
+TRACKER_MARKER = "# central-run-tracker: HereLiesAz/workflows\n"
 OWNER_LOGIN = "HereLiesAz"
 OWNER_ID = 103241502
 CENTRAL_REPOSITORY = "HereLiesAz/workflows"
@@ -1103,6 +1104,18 @@ def _proxy_original_source(gh: GitHub, manifest_entry: dict[str, Any] | None) ->
         return None
 
 
+def _recover_registered_source(
+    gh: GitHub,
+    visible_text: str,
+    manifest_entry: dict[str, Any] | None,
+) -> str | None:
+    """Recover the immutable registry source behind a generated proxy or tracker."""
+
+    if visible_text.startswith(PROXY_MARKER) or TRACKER_MARKER in visible_text:
+        return _proxy_original_source(gh, manifest_entry)
+    return visible_text
+
+
 def sync_repository(gh: GitHub, full_name: str, worker_url: str, dry_run: bool = False, repository_id: int | None = None) -> dict[str, Any]:
     def retire(status: str, reason: str) -> dict[str, Any]:
         if repository_id is None:
@@ -1204,13 +1217,11 @@ def sync_repository(gh: GitHub, full_name: str, worker_url: str, dry_run: bool =
             continue
         visible_text, _ = gh.get_file(repo["full_name"], path)
         is_proxy = visible_text.startswith(PROXY_MARKER)
-        source_text = visible_text
-        if is_proxy:
-            recovered = _proxy_original_source(gh, prior_state)
-            if recovered is None:
-                results.append({"path": path, "status": "blocked", "blockers": ["proxy exists but its original registry source cannot be recovered"]})
-                continue
-            source_text = recovered
+        is_tracker = TRACKER_MARKER in visible_text
+        source_text = _recover_registered_source(gh, visible_text, prior_state)
+        if source_text is None:
+            results.append({"path": path, "status": "blocked", "blockers": ["generated workflow file exists but its registered source cannot be recovered"]})
+            continue
 
         source_hash = sha256_text(source_text)
         parsed = load_yaml(source_text)
@@ -1248,7 +1259,7 @@ def sync_repository(gh: GitHub, full_name: str, worker_url: str, dry_run: bool =
             workflows_manifest[path] = {"status": "library", "name": workflow_name, "source_sha256": source_hash, "registry_source": registry_source, "updated_at": now_iso()}
             if not dry_run:
                 gh.put_file(CENTRAL_REPOSITORY, registry_source, source_text, f"Register workflow library {repo['full_name']}:{path}", branch="main")
-                if is_proxy:
+                if is_proxy or is_tracker:
                     gh.put_file(repo["full_name"], path, source_text, f"Restore reusable workflow library {path}", branch=default_branch)
             results.append({"path": path, "status": "library"})
             continue
@@ -1342,7 +1353,7 @@ def sync_repository(gh: GitHub, full_name: str, worker_url: str, dry_run: bool =
             proxy = build_proxy(source_text, path, source_hash, workflow_name)
         except Exception as exc:
             workflows_manifest[path] = {"status": "local", "source_sha256": source_hash, "name": workflow_name, "blockers": [str(exc)], "registry_source": registry_source, "updated_at": now_iso()}
-            if not dry_run and is_proxy:
+            if not dry_run and (is_proxy or is_tracker):
                 gh.put_file(repo["full_name"], path, source_text, f"Restore local workflow {path}; shared-library compilation failed", branch=default_branch)
             results.append({"path": path, "status": "local", "blockers": [str(exc)]})
             continue

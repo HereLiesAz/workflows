@@ -4,7 +4,7 @@
     "id": 1495600748,
     "full_name": "HereLiesAz/rifling"
   },
-  "updated_at": "2026-12-29T11:59:17.868Z",
+  "updated_at": "2026-12-29T11:59:21.779Z",
   "workflows": {
     ".github/workflows/android-ci.yml": {
       "name": "Android CI",
@@ -94,15 +94,22 @@
             },
             "emulator-test (34)": {
               "run_attempt": 1,
-              "status": "in_progress",
-              "conclusion": null,
+              "status": "completed",
+              "conclusion": "failure",
               "html_url": "https://github.com/HereLiesAz/rifling/actions/runs/52506599974/job/162469599736",
               "started_at": "2026-12-29T11:53:54Z",
-              "completed_at": null,
-              "steps_completed": 0,
-              "steps_total": 0,
+              "completed_at": "2026-12-29T11:59:20Z",
+              "steps_completed": 13,
+              "steps_total": 13,
               "current_step": null,
-              "failed_steps": []
+              "failed_steps": [
+                {
+                  "name": "Instrumented tests on API 34",
+                  "conclusion": "failure",
+                  "number": 7,
+                  "completed_at": "2026-12-29T11:59:10Z"
+                }
+              ]
             },
             "emulator-test (36)": {
               "run_attempt": 1,
@@ -151,7 +158,7 @@
           "conclusion": null,
           "html_url": "https://github.com/HereLiesAz/rifling/actions/runs/52506599974",
           "started_at": "2026-12-29T11:02:26Z",
-          "updated_at": "2026-12-29T11:59:17.868Z"
+          "updated_at": "2026-12-29T11:59:21.779Z"
         },
         {
           "run_id": 52506401340,

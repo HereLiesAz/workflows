@@ -4,7 +4,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from sync_repository import TRACKER_MARKER, _build_target_run_tracker, _version_contract_job, build_proxy, compile_central, load_yaml
+from sync_repository import TRACKER_MARKER, _build_target_run_tracker, _version_contract_job, compile_central, load_yaml
 from shared_workflow_library import semantic_family_slug
 
 def expression(body: str) -> str:
@@ -90,15 +90,11 @@ jobs:
     steps:
       - run: echo centralized
 '''
-tracker_proxy = build_proxy(
+tracker = _build_target_run_tracker(
     tracker_source,
     '.github/workflows/release-aab.yml',
     '09adb91f6846d345ebb261ae428ad9412bfbfac6fe1d1192a726b84546b46928',
     'Release AAB to Play',
-)
-tracker = _build_target_run_tracker(
-    tracker_proxy,
-    '.github/workflows/release-aab.yml',
     Path('.github/workflows/android-play-release.yml').read_text(encoding='utf-8'),
 )
 tracker_doc = load_yaml(tracker)

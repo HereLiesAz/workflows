@@ -1288,7 +1288,7 @@ def sync_repository(gh: GitHub, full_name: str, worker_url: str, dry_run: bool =
             }
             if not dry_run:
                 gh.put_file(CENTRAL_REPOSITORY, registry_source, source_text, f"Register target CI {repo['full_name']}:{path}", branch="main")
-                if is_proxy:
+                if is_proxy or is_tracker:
                     gh.put_file(repo["full_name"], path, source_text, f"Restore {path}; CI runs in this repository", branch=default_branch)
             results.append({"path": path, "status": "local", "ci": True, "reason": ci_reason})
             continue
@@ -1322,7 +1322,7 @@ def sync_repository(gh: GitHub, full_name: str, worker_url: str, dry_run: bool =
             workflows_manifest[path] = {"status": "local", "source_sha256": source_hash, "name": workflow_name, "blockers": blockers, "registry_source": registry_source, "updated_at": now_iso()}
             if not dry_run:
                 gh.put_file(CENTRAL_REPOSITORY, registry_source, source_text, f"Register local workflow {repo['full_name']}:{path}", branch="main")
-                if is_proxy:
+                if is_proxy or is_tracker:
                     gh.put_file(repo["full_name"], path, source_text, f"Restore local workflow {path}; central execution is unsafe", branch=default_branch)
             results.append({"path": path, "status": "local", "blockers": blockers})
             continue

@@ -66,7 +66,7 @@ inputs that the Actions API never returns, so held work can still go to either p
   (a registry kept in the `capacity-registry` queue instance); each re-checks and releases in FIFO order. A held dispatch is released anyway after 10 minutes.
 - Controller dispatches, the gateway fallback and any lookup error are never held; they fail open to the old path.
 
-Counts are read from the runs API at dispatch (cached 10 seconds), so the limit is soft under bursts. Runs already
+Counts are read from the runs API at dispatch (cached 10 seconds), so the limit is soft under bursts. Waiting runs older than 24 hours are not counted, here or when choosing an executor: GitHub drops a job queued that long, but can list its run as queued indefinitely and refuse to cancel it. Runs already
 queued at GitHub before the gate cannot be moved. Disable with `"CAPACITY_GATE_ENABLED": "false"` and merge.
 
 ## Disable or recover

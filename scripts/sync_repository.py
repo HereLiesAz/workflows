@@ -598,16 +598,20 @@ echo "Central run URL is not available yet; see $GITHUB_SERVER_URL/HereLiesAz/wo
 
 
 def _build_target_run_tracker(proxy: str, source_path: str, central_text: str) -> str:
-    """Point the target repository at its exact centralized run.
+    """Build a short, inert target-side tracker for a centrally executed workflow.
 
-    The tracker keeps the source workflow's name and triggers, so the repository's
-    workflow list still shows what it runs. Its single short job resolves the central
-    run URL from the correlated check run (or legacy commit status), polls for at most
-    twenty seconds, then exits. It never dispatches, builds, or waits for the build.
+    Preserve the original workflow name and trigger contract. The repository webhook
+    starts the central executor; this local job must never dispatch, poll, or wait.
     """
 
     header, doc = _proxy_doc(proxy)
     workflow_name = str(doc.get("name") or source_path)
+    # The generated proxy marker identifies the retired dispatching implementation.
+    # Keep the source metadata, but never leave a proxy marker on a tracker.
+    header = "".join(
+        line for line in header.splitlines(keepends=True)
+        if line.strip() != core.PROXY_MARKER.strip()
+    )
     if TRACKER_MARKER not in header:
         header += TRACKER_MARKER
 
@@ -616,41 +620,15 @@ def _build_target_run_tracker(proxy: str, source_path: str, central_text: str) -
     if not [job_id for job_id in central_jobs if job_id not in _TRACKER_BOOKKEEPING_JOBS]:
         raise ValueError(f"central workflow for {source_path} has no jobs to mirror")
 
-    # The tracker must perform the proxy's OIDC-authenticated dispatch before it
-    # polls for the central result. Previously it retained only the polling step,
-    # so every target run waited for a central run that nobody had started.
-    _, proxy_doc = _proxy_doc(proxy)
-    proxy_job = (proxy_doc.get("jobs") or {}).get("central-dispatch")
-    if not isinstance(proxy_job, dict) or not proxy_job.get("steps"):
-        raise ValueError("generated proxy is missing its dispatch step")
-    dispatch_step = copy.deepcopy(proxy_job["steps"][0])
-    if not isinstance(dispatch_step, dict) or not isinstance(dispatch_step.get("run"), str):
-        raise ValueError("generated proxy dispatch step is invalid")
-    dispatch_step["name"] = "Dispatch to HereLiesAz/workflows"
-
-    doc["permissions"] = {
-        "checks": "read",
-        "statuses": "read",
-        "id-token": "write",
-    }
+    doc["name"] = workflow_name
+    doc["permissions"] = {}
     doc["jobs"] = {
-        "central": {
-            "name": "Central dispatch and hand-off",
+        "hand-off": {
             "runs-on": "ubuntu-latest",
-            "timeout-minutes": 5,
             "steps": [
-                dispatch_step,
                 {
-                    "name": "Point to central result",
-                    "env": {
-                        "GH_TOKEN": "${{ github.token }}",
-                        "STATUS_CONTEXT": source_path,
-                        "TARGET_SHA": "${{ github.event.pull_request.head.sha || github.sha }}",
-                        "TARGET_WORKFLOW_NAME": workflow_name,
-                    },
-                    "shell": "bash",
-                    "run": _HANDOFF_SCRIPT,
-                },
+                    "run": "echo \"This workflow runs centrally in HereLiesAz/workflows.\"",
+                }
             ],
         }
     }

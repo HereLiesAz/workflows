@@ -59,3 +59,8 @@ Rules written after corrections. Read before changing controller workflows or re
 
 ## A run listed as queued may be dead (2026-12-29)
 - Ten runs from 2026-12-07 stayed `queued` with no jobs, and GitHub refused both cancel and force-cancel ("has not been queued yet"). With 10 primary slots, the capacity gate read them as a full pool and held every dispatch for its 10 minute maximum. Count waiting runs only within GitHub's 24 hour queue limit.
+
+## 2026-12-30 — Android release test gates are profile-controlled
+
+- The central Android APK and Play workflows skip `Run release tests` when the registered source profile omits `test_command`. A successful release build is not evidence that tests ran.
+- For a repository with unit tests, set the same explicit test command on both APK and AAB source-hash profiles and add a controller regression assertion for both hashes.

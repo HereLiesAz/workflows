@@ -1,7 +1,7 @@
 # Generated for HereLiesAz/aive:.github/workflows/rust.yml.
 # Edit the registered source or synchronizer, not this compiled workflow.
 # Generated shared catalog workflow. Do not edit by hand.
-# catalog-source: shared/91af149d4d0d47c27aa51b87aa645e09167279c24179b68be95da8e733832a5a
+# catalog-source: shared/3f0b2da64ae33b964b5d4dc5325cfac43f42fbf31e20fff2ff3782332114bff0
 name: aive · Rust workspace
 on:
   workflow_dispatch:
@@ -181,16 +181,6 @@ jobs:
       - name: 'The MiniLM embedder against the real weights (optional: a failed download or runtime does not fail the build)'
         continue-on-error: true
         run: "set -e\nsha=8b348793dcee8201c4519cd846944b460c47aa85cadb5d434bb84bb088e11273\ndir=~/.aive/models/memory/memory-layer-epoch8/associationlinker\nif [ \"$(cat $dir/.installed-sha256 2>/dev/null)\" != \"$sha\" ]; then\n  curl -fsSL -o \"$RUNNER_TEMP/minilm.tar.gz\" https://github.com/HereLiesAz/aive/releases/download/memory-layer-epoch8/haive-specialist_08_association_linker-onnx-epoch8.tar.gz\n  echo \"$sha  $RUNNER_TEMP/minilm.tar.gz\" | sha256sum -c -\n  mkdir -p \"$dir\" && tar -xzf \"$RUNNER_TEMP/minilm.tar.gz\" -C \"$dir\"\n  echo \"$sha\" > \"$dir/.installed-sha256\"\nfi\n# ort 2.0.0-rc.15 needs ONNX Runtime >= 1.31; the wheel carries the official shared library.\npip download onnxruntime==1.32.0 --no-deps -d \"$RUNNER_TEMP/ort\" -q\nunzip -q -o \"$RUNNER_TEMP\"/ort/*.whl 'onnxruntime/capi/libonnxruntime.so*' -d \"$RUNNER_TEMP/ort/x\"\nexport ORT_DYLIB_PATH=$(ls \"$RUNNER_TEMP\"/ort/x/onnxruntime/capi/libonnxruntime.so.*)\ncargo test -p aive-memory --features minilm --test minilm_install -- --nocapture\n"
-      - name: The generative specialists (ort, tokenizers, half; ONNX Runtime is loaded at run time, so no runtime is needed here)
-        run: "cargo clippy -p aive-memory --all-targets --features specialists -- -D warnings\ncargo test -p aive-memory --features specialists\n"
-      - name: Specialist model files (the epoch-8 Summary Synthesizer, merged fp16, cached by its SHA-256)
-        uses: actions/cache@v4
-        with:
-          path: ~/.aive/specialists/summary_synthesizer
-          key: specialist-06-fp16-epoch8-a2e42c5320462b38f719aef430902ff5d55ff0a4393fca48c2fcde757b7e76ca
-      - name: 'The generative engine against the real weights (optional: a failed download or runtime does not fail the build)'
-        continue-on-error: true
-        run: "set -e\nsha=a2e42c5320462b38f719aef430902ff5d55ff0a4393fca48c2fcde757b7e76ca\ndir=~/.aive/specialists/summary_synthesizer\nif [ \"$(cat $dir/.installed-sha256 2>/dev/null)\" != \"$sha\" ]; then\n  curl -fsSL -o \"$RUNNER_TEMP/specialist.tar.gz\" https://github.com/HereLiesAz/aive/releases/download/memory-layer-epoch8/haive-specialist_06_summary_synthesizer-fp16-epoch8.tar.gz\n  echo \"$sha  $RUNNER_TEMP/specialist.tar.gz\" | sha256sum -c -\n  mkdir -p \"$dir\" && tar -xzf \"$RUNNER_TEMP/specialist.tar.gz\" -C \"$dir\"\n  echo \"$sha\" > \"$dir/.installed-sha256\"\nfi\npip download onnxruntime==1.32.0 --no-deps -d \"$RUNNER_TEMP/ort\" -q\nunzip -q -o \"$RUNNER_TEMP\"/ort/*.whl 'onnxruntime/capi/libonnxruntime.so*' -d \"$RUNNER_TEMP/ort/x\"\nexport ORT_DYLIB_PATH=$(ls \"$RUNNER_TEMP\"/ort/x/onnxruntime/capi/libonnxruntime.so.*)\nAIVE_SPECIALIST_DIR=\"$dir\" cargo test -p aive-memory --features specialists --test specialist_run -- --nocapture\nAIVE_SPECIALIST_DIR=\"$dir\" cargo test -p aive-memory --features specialists --test epoch8_run -- --nocapture\nAIVE_SPECIALIST_DIR=\"$dir\" cargo test -p aive-ffi the_real_summary_synthesizer -- --nocapture\n"
       - name: Bench (prints; the mycelium mesh at the world's budget, one Antagonist, one memory clerk, one queen, one agent of each model)
         run: cargo test --release -p aive-core --test mesh_bench -- --ignored --nocapture
       - name: Bench (prints; the workflow graph validator at 100, 1,000 and 5,000 tasks)

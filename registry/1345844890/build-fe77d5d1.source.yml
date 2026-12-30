@@ -79,7 +79,7 @@ jobs:
         run: ./gradlew :convey:build ${{ steps.chrome.outputs.skip_wasm }} --stacktrace
 
       - name: Hotswap tests and dev modules
-        run: ./gradlew :hotswap:test :dev-app:compileKotlinJvm :android-dev-app:assembleDebug --stacktrace
+        run: ./gradlew :hotswap:test :dev-app:jvmTest :android-dev-app:assembleDebug --stacktrace
 
       - name: Upload test reports
         if: failure()

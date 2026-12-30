@@ -4,7 +4,7 @@
     "id": 1031039591,
     "full_name": "HereLiesAz/aive"
   },
-  "updated_at": "2026-12-30T11:20:09.749Z",
+  "updated_at": "2026-12-30T11:21:28.341Z",
   "workflows": {
     ".github/workflows/bitcos-engine.yml": {
       "name": "BITCOS Engine",
@@ -2426,15 +2426,22 @@
             },
             "android-live-acceptance": {
               "run_attempt": 1,
-              "status": "in_progress",
-              "conclusion": null,
+              "status": "completed",
+              "conclusion": "failure",
               "html_url": "https://github.com/HereLiesAz/aive/actions/runs/52738157452/job/163224385740",
               "started_at": "2026-12-30T11:13:35Z",
-              "completed_at": null,
-              "steps_completed": 0,
-              "steps_total": 1,
-              "current_step": "Set up job",
-              "failed_steps": []
+              "completed_at": "2026-12-30T11:21:27Z",
+              "steps_completed": 13,
+              "steps_total": 13,
+              "current_step": null,
+              "failed_steps": [
+                {
+                  "name": "Live runtime acceptance on an emulator",
+                  "conclusion": "failure",
+                  "number": 8,
+                  "completed_at": "2026-12-30T11:20:40Z"
+                }
+              ]
             },
             "build-and-release": {
               "run_attempt": 1,
@@ -2469,7 +2476,7 @@
           "conclusion": null,
           "html_url": "https://github.com/HereLiesAz/aive/actions/runs/52738157452",
           "started_at": "2026-12-30T11:13:28Z",
-          "updated_at": "2026-12-30T11:20:09.749Z"
+          "updated_at": "2026-12-30T11:21:28.341Z"
         },
         {
           "run_id": 52735361022,

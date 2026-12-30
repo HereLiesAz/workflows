@@ -4,7 +4,7 @@
     "id": 1031039591,
     "full_name": "HereLiesAz/aive"
   },
-  "updated_at": "2026-12-30T23:05:12.029Z",
+  "updated_at": "2026-12-30T23:05:29.385Z",
   "workflows": {
     ".github/workflows/bitcos-engine.yml": {
       "name": "BITCOS Engine",
@@ -2294,6 +2294,29 @@
       "name": "Android CI",
       "runs": [
         {
+          "run_id": 52858718026,
+          "jobs": {
+            "android-live-acceptance": {
+              "run_attempt": 1,
+              "status": "completed",
+              "conclusion": "skipped",
+              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/52858718026/job/163634475665",
+              "started_at": "2026-12-30T23:05:28Z",
+              "completed_at": "2026-12-30T23:05:28Z",
+              "steps_completed": 0,
+              "steps_total": 0,
+              "current_step": null,
+              "failed_steps": []
+            }
+          },
+          "reports": {},
+          "created_at": "2026-12-30T23:05:29.385Z",
+          "sha": "b77f6d848b6d987465318651378da4f4745c906a",
+          "branch": "main",
+          "status": "in_progress",
+          "updated_at": "2026-12-30T23:05:29.385Z"
+        },
+        {
           "run_id": 52856497657,
           "jobs": {
             "unit-tests": {
@@ -3314,75 +3337,6 @@
           "html_url": "https://github.com/HereLiesAz/aive/actions/runs/52829633690",
           "started_at": "2026-12-30T20:04:14Z",
           "updated_at": "2026-12-30T20:16:01.947Z"
-        },
-        {
-          "run_id": 52825474679,
-          "jobs": {
-            "android-live-acceptance": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "skipped",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/52825474679/job/163521634088",
-              "started_at": "2026-12-30T19:39:29Z",
-              "completed_at": "2026-12-30T19:39:28Z",
-              "steps_completed": 0,
-              "steps_total": 0,
-              "current_step": null,
-              "failed_steps": []
-            },
-            "unit-tests": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "failure",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/52825474679/job/163521631194",
-              "started_at": "2026-12-30T19:39:36Z",
-              "completed_at": "2026-12-30T19:47:14Z",
-              "steps_completed": 19,
-              "steps_total": 19,
-              "current_step": null,
-              "failed_steps": [
-                {
-                  "name": "Run unit tests",
-                  "conclusion": "failure",
-                  "number": 12,
-                  "completed_at": "2026-12-30T19:46:57Z"
-                }
-              ]
-            },
-            "build-and-release": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "skipped",
-              "html_url": "https://github.com/HereLiesAz/aive/actions/runs/52825474679/job/163526090664",
-              "started_at": "2026-12-30T19:47:14Z",
-              "completed_at": "2026-12-30T19:47:14Z",
-              "steps_completed": 0,
-              "steps_total": 0,
-              "current_step": null,
-              "failed_steps": []
-            }
-          },
-          "reports": {
-            "unit-tests": {
-              "status": "failure",
-              "summary": "",
-              "data": null,
-              "run_attempt": "1",
-              "reported_at": "2026-12-30T19:46:59.781Z"
-            }
-          },
-          "created_at": "2026-12-30T19:39:31.245Z",
-          "source_updated_at": "2026-12-30T19:47:15Z",
-          "run_number": 5480,
-          "run_attempt": 1,
-          "event": "push",
-          "branch": "main",
-          "sha": "a8b1344453a731fd0d93b45d3d9b675a8a73cf3b",
-          "status": "completed",
-          "conclusion": "failure",
-          "html_url": "https://github.com/HereLiesAz/aive/actions/runs/52825474679",
-          "started_at": "2026-12-30T19:39:28Z",
-          "updated_at": "2026-12-30T19:47:15Z"
         }
       ]
     },

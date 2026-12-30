@@ -6,6 +6,7 @@ from pathlib import Path
 
 from sync_repository import TRACKER_MARKER, _build_target_run_tracker, _version_contract_job, compile_central, load_yaml
 from shared_workflow_library import semantic_family_slug
+from semantic_catalog import purpose_profile_for_source
 
 def expression(body: str) -> str:
     return '${' + '{ ' + body + ' }}'
@@ -1252,3 +1253,18 @@ printf '%s\\n' "$@" > "$ARG_CAPTURE"
     assert "-PversionNameOverride=0.3.9.13" in _LH_ARGS, _LH_ARGS
     assert not any('"' in arg for arg in _LH_ARGS), _LH_ARGS
 print("Lunch Heir release version handoff quoting ok")
+
+
+# GraffitiXR's APK and AAB release profiles must both run the unit-test suite;
+# the central workflow otherwise skips its optional Run release tests step.
+_graffitixr_test_command = "./gradlew testDebugUnitTest --no-daemon --stacktrace"
+for _graffitixr_source in (
+    "f637fcde293eeaaa50671b2f6313751cd044a6419c37ebba3678dd702940d94a",
+    "e08a634fe8fb99a0752804e8cb65714b4f33a05b2ebc8c54e85c9a25848fa601",
+):
+    _profile = purpose_profile_for_source(_graffitixr_source)
+    assert _profile is not None, f"missing GraffitiXR profile: {_graffitixr_source}"
+    assert _profile.get("test_command") == _graffitixr_test_command, (
+        f"GraffitiXR release tests must gate this profile: {_graffitixr_source}"
+    )
+

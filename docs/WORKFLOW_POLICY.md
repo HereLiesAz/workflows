@@ -73,6 +73,8 @@ When a project uses `MAJOR.MINOR.PATCH.BUILD` versions:
 - never use clobber semantics to replace different bytes under an existing grouped asset name; and
 - preserve exact-build tags when legacy one-build-per-Release objects are migrated.
 
+Android release tests are profile-controlled: the central publisher runs `test_command` before building, and silently skips that step when the profile omits it. Every GraffitiXR APK and AAB profile is required to set `test_command` to `./gradlew testDebugUnitTest --no-daemon --stacktrace`; the controller regression test pins both source-hash bindings.
+
 Google Play publication goes through one workflow: the central `.github/workflows/android-play-release.yml`.
 It builds and signs the App Bundle from the app's purpose profile, uploads it with its R8 `mapping.txt`
 (resolved by `.github/actions/resolve-android-mapping`, which fails when none exists), releases to the

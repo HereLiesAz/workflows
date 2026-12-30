@@ -1,6 +1,6 @@
 # Remaining implementation tasks
 
-- [ ] Trigger a fresh Android Play Release on the overflow executor.
+- [~] Add GraffitiXR unit-test gates to both central APK/AAB release profiles (PR pending); then trigger a fresh Android Play Release on the overflow executor.
 - [ ] Trigger Lunch Heir synchronization.
 
 

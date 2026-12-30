@@ -4,7 +4,7 @@
     "id": 1387531037,
     "full_name": "HereLiesAz/CaptureTheFlag"
   },
-  "updated_at": "2026-12-30T13:20:58.308Z",
+  "updated_at": "2026-12-30T13:21:00.618Z",
   "workflows": {
     ".github/workflows/ci.yml": {
       "name": "CI",
@@ -202,15 +202,22 @@
           "jobs": {
             "test": {
               "run_attempt": 1,
-              "status": "in_progress",
-              "conclusion": null,
+              "status": "completed",
+              "conclusion": "failure",
               "html_url": "https://github.com/HereLiesAz/CaptureTheFlag/actions/runs/52758281564/job/163292213479",
               "started_at": "2026-12-30T13:19:05Z",
-              "completed_at": null,
-              "steps_completed": 0,
-              "steps_total": 1,
-              "current_step": "Set up job",
-              "failed_steps": []
+              "completed_at": "2026-12-30T13:20:50Z",
+              "steps_completed": 10,
+              "steps_total": 10,
+              "current_step": null,
+              "failed_steps": [
+                {
+                  "name": "Run ./gradlew :node:test :shared:allTests",
+                  "conclusion": "failure",
+                  "number": 5,
+                  "completed_at": "2026-12-30T13:20:42Z"
+                }
+              ]
             }
           },
           "reports": {
@@ -233,7 +240,7 @@
           "conclusion": "failure",
           "html_url": "https://github.com/HereLiesAz/CaptureTheFlag/actions/runs/52758281564",
           "started_at": "2026-12-30T13:18:59Z",
-          "updated_at": "2026-12-30T13:20:51Z"
+          "updated_at": "2026-12-30T13:21:00.618Z"
         },
         {
           "run_id": 52758275109,

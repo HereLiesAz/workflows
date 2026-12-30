@@ -4,7 +4,7 @@
     "id": 1345844890,
     "full_name": "HereLiesAz/convey"
   },
-  "updated_at": "2026-12-30T04:02:40.592Z",
+  "updated_at": "2026-12-30T04:02:46.657Z",
   "workflows": {
     ".github/workflows/build.yml": {
       "name": "Build",
@@ -14,15 +14,22 @@
           "jobs": {
             "build": {
               "run_attempt": 1,
-              "status": "in_progress",
-              "conclusion": null,
+              "status": "completed",
+              "conclusion": "failure",
               "html_url": "https://github.com/HereLiesAz/convey/actions/runs/52675133239/job/163015512798",
               "started_at": "2026-12-30T03:58:10Z",
-              "completed_at": null,
-              "steps_completed": 0,
-              "steps_total": 1,
-              "current_step": "Set up job",
-              "failed_steps": []
+              "completed_at": "2026-12-30T04:02:45Z",
+              "steps_completed": 16,
+              "steps_total": 16,
+              "current_step": null,
+              "failed_steps": [
+                {
+                  "name": "Build and test the library",
+                  "conclusion": "failure",
+                  "number": 9,
+                  "completed_at": "2026-12-30T04:02:36Z"
+                }
+              ]
             }
           },
           "reports": {
@@ -45,7 +52,7 @@
           "conclusion": null,
           "html_url": "https://github.com/HereLiesAz/convey/actions/runs/52675133239",
           "started_at": "2026-12-30T03:58:03Z",
-          "updated_at": "2026-12-30T04:02:40.592Z"
+          "updated_at": "2026-12-30T04:02:46.657Z"
         },
         {
           "run_id": 52672420595,

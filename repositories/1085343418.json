@@ -4,7 +4,7 @@
     "id": 1085343418,
     "full_name": "HereLiesAz/IDEaz"
   },
-  "updated_at": "2026-12-30T13:32:03.588Z",
+  "updated_at": "2026-12-30T13:32:06.794Z",
   "workflows": {
     ".github/workflows/pr-ci.yml": {
       "name": "PR CI",
@@ -31,15 +31,22 @@
           "jobs": {
             "build": {
               "run_attempt": 1,
-              "status": "in_progress",
-              "conclusion": null,
+              "status": "completed",
+              "conclusion": "failure",
               "html_url": "https://github.com/HereLiesAz/IDEaz/actions/runs/52760269928/job/163298955150",
               "started_at": "2026-12-30T13:30:59Z",
-              "completed_at": null,
-              "steps_completed": 0,
-              "steps_total": 1,
-              "current_step": "Set up job",
-              "failed_steps": []
+              "completed_at": "2026-12-30T13:32:05Z",
+              "steps_completed": 10,
+              "steps_total": 10,
+              "current_step": null,
+              "failed_steps": [
+                {
+                  "name": "Unit tests and debug build",
+                  "conclusion": "failure",
+                  "number": 5,
+                  "completed_at": "2026-12-30T13:32:01Z"
+                }
+              ]
             }
           },
           "reports": {
@@ -55,7 +62,7 @@
           "sha": "05e63b5fb5276a9d61a11ff593d735952af95e3e",
           "branch": "dependabot/npm_and_yarn/templates/react/tanstack/react-query-5.108.10",
           "status": "in_progress",
-          "updated_at": "2026-12-30T13:32:01.739Z",
+          "updated_at": "2026-12-30T13:32:06.794Z",
           "source_updated_at": "2026-12-30T13:31:00Z",
           "run_number": 197,
           "run_attempt": 1,

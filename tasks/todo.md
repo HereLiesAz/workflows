@@ -21,4 +21,5 @@
 - [x] Centralize GraffitiXR's CPU-only distortion-head smoke workflow through the reviewed `ci-matrix` profile, eliminating the second local CI lane while retaining the PrunaSuperPoint branch-writing workflow locally.
 - [x] Raise Azphalt's storefront compileSdk to API 37.2 and install that platform in its central CI and app-release build legs.
 - [x] Merge Azphalt PR #415 after the API 37.2 Android metadata/compile verification workflow passed; verify the resulting central Android release builds.
-- [ ] Trigger and verify the routed GraffitiXR distortion-head smoke on `distortion/pruna-backbone` or via manual dispatch.
+- [x] Retarget the GraffitiXR distortion-head smoke to maintained `main`; the configured `distortion/pruna-backbone` branch no longer exists. Update the registered source snapshot, manifest digest, semantic profile mapping, and profile alias together.
+- [ ] Merge the matching GraffitiXR tracker update to trigger and verify the central CPU smoke on `main`.

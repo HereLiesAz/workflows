@@ -64,3 +64,6 @@ Rules written after corrections. Read before changing controller workflows or re
 
 - The central Android APK and Play workflows skip `Run release tests` when the registered source profile omits `test_command`. A successful release build is not evidence that tests ran.
 - For a repository with unit tests, set the same explicit test command on both APK and AAB source-hash profiles and add a controller regression assertion for both hashes.
+
+
+- 2026-12-31: For centrally managed Java workflows, audit the registered source snapshot and its semantic profile override as well as the target tracker. Staged release-request JSON can independently override the runner JDK; keep those profiles aligned too.

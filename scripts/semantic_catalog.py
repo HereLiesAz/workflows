@@ -305,6 +305,8 @@ SEMANTIC_WORKFLOWS: Final[dict[str, dict[str, object]]] = {
             # HereLiesAz/GraffitiXR:.github/workflows/distortion-head-smoke.yml — CPU smoke,
             # ONNX export and OpenCV validation (the generated model is captured as a CI report).
             "c8435d12d12aaeebac528e3c1f0dac2701d7653fb2c49586312ccf359b892130",
+            # Maintained-main trigger for the registered distortion-head CPU smoke.
+            "95b4ec957725970357df6219b173b3e80abe2853ad87812113b7cecfb53e8900",
         },
     },
     ".github/workflows/multi-platform-app-release.yml": {
@@ -1392,6 +1394,7 @@ PURPOSE_PROFILES["264ea94dabf740a867036e7b2019817fa7687865414d719062d571a51cb9ce
 PURPOSE_PROFILES["4e221871e3f6cbfb9946b3410bb350af49f3d43c603774cac0045f571b63f9c6"] = PURPOSE_PROFILES["2e0dbfd3bdf85dc17d80ad765ab390f518c724cca7a4e6b5680ff91a1f384948"]
 PURPOSE_PROFILES["98c7d07f00c0720691142ddefb3f76bac49c7cf47bb5c9e1d5e68cf49c5eb536"] = PURPOSE_PROFILES["2150463fc5eba564d0d1a6069b40aef1f36333d8a30d0f2cd0ec8938000a802b"]
 PURPOSE_PROFILES["ecd857b014d32f0f4ef2fd3d66dfd00b596bb49fca34a56d83f511ec14ba05bd"] = PURPOSE_PROFILES["37131af38d354a990188382a11ac85f23a67e4e72d054eb32b614b7ca17a6a61"]
+PURPOSE_PROFILES["95b4ec957725970357df6219b173b3e80abe2853ad87812113b7cecfb53e8900"] = PURPOSE_PROFILES["c8435d12d12aaeebac528e3c1f0dac2701d7653fb2c49586312ccf359b892130"]
 
 GENERAL_CURATED_NAMES: Final[dict[str, str]] = {
     ".github/workflows/jules-glee.yml": "Glee Audit",

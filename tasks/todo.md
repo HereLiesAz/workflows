@@ -39,3 +39,12 @@
 - [x] Preserve the three overlapping downstream files for the initial upstream history merge so backup, smart-folder and themed-icon behavior is not silently overwritten.
 - [ ] After the history merge, manually reconcile upstream `LauncherDbMigration` and deck-install API changes with Lunch Heir's downstream behavior in `LawnchairApp.kt`, `ModelDbController.java` and `PackageUpdatedTask.java`.
 - [ ] Remove the three temporary conflict-quarantine paths from the Lunch Heir `preserve_paths` profile and verify the next upstream sync.
+
+
+## Azphalt CodeQL Kotlin 2.5 compatibility (2026-12-31)
+
+- [x] Upgrade the central CodeQL action to v4.39.7.
+- [x] Keep JDK 21; set the documented `CODEQL_EXTRACTOR_JAVA_AGENT_DISABLE_KOTLIN=true` switch only for Azphalt's `java-kotlin` matrix job and emit a visible coverage warning.
+- [x] Preserve Java extraction and the JavaScript/TypeScript and Actions language scans; no blanket `continue-on-error`.
+- [x] Add controller regression coverage for the scoped profile.
+- [ ] Verify the central Azphalt CodeQL run after merge. Re-enable Kotlin extraction when the supported CodeQL bundle includes Kotlin 2.5.0.

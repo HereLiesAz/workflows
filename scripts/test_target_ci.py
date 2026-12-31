@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from generate_event_consumers import repository_entry
-from semantic_catalog import purpose_profile_for_source, reviewed_override_for_source
+from semantic_catalog import PURPOSE_PROFILES, purpose_profile_for_source, reviewed_override_for_source
 from sync_repository_catalog import CI_VALIDATION_WORKFLOW, load_yaml, required_secrets, target_ci_reason
 
 declared = load_yaml("""
@@ -106,6 +106,13 @@ assert target_ci_reason(declared, None, None, False), "default behaviour unchang
 assert target_ci_reason(experiment, CI_VALIDATION_WORKFLOW, None, True) is None
 assert target_ci_reason(moved, CI_VALIDATION_WORKFLOW, {"kind": "ci-matrix", "central_ci": True}, True) is None
 assert "HereLiesAz/workflows" in CENTRAL_ONLY_MESSAGE
+
+_smoke_profile = PURPOSE_PROFILES["54c09cfa8690e222f610ac254024d314f479bba7ebcd4c041c2512256e92d82a"]
+_smoke_leg = next(
+    leg for leg in _smoke_profile["matrix"]["include"]
+    if leg["name"] == "distortion-head-smoke"
+)
+assert "torch==2.9.1+cpu" in _smoke_leg["pre_command"]
 
 import sync_repository
 import sync_repository_catalog as _core

@@ -43,11 +43,11 @@
 
 ## Azphalt CodeQL Kotlin 2.5 compatibility (2026-12-31)
 
-- [x] Upgrade the central CodeQL action to v4.39.7.
-- [x] Keep JDK 21; set the documented `CODEQL_EXTRACTOR_JAVA_AGENT_DISABLE_KOTLIN=true` switch only for Azphalt's `java-kotlin` matrix job and emit a visible coverage warning.
-- [x] Preserve Java extraction and the JavaScript/TypeScript and Actions language scans; no blanket `continue-on-error`.
-- [x] Add controller regression coverage for the scoped profile.
-- [ ] Verify the central Azphalt CodeQL run after merge. Re-enable Kotlin extraction when the supported CodeQL bundle includes Kotlin 2.5.0.
+- [x] Upgrade the central CodeQL action to v4.39.7 and retain JDK 21 as the Java toolchain baseline.
+- [x] Omit `java-kotlin` from Azphalt's CodeQL matrix while CodeQL 2.27.7 cannot process Kotlin 2.5.0. Disabling only Kotlin extraction leaves no Java sources and fails with `no-source-code-seen`.
+- [x] Keep Actions and JavaScript/TypeScript scanning enabled; do not mask failed analysis or claim Java coverage.
+- [x] Add regression coverage and an explicit `skip_kotlin_scan` profile reason.
+- [ ] Re-enable Kotlin after a supported CodeQL bundle is available, then verify a fresh Azphalt CodeQL scan.
 
 
 ## Lunch Heir upstream sync trigger (2026-12-31)

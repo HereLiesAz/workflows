@@ -222,6 +222,8 @@ jobs:
       matrix:
         language: ${{ fromJSON(needs.detect_languages.outputs.languages) }}
     runs-on: ${{ matrix.language == 'swift' && 'macos-latest' || 'ubuntu-latest' }}
+    env:
+      CODEQL_EXTRACTOR_JAVA_AGENT_DISABLE_KOTLIN: ${{ fromJSON(inputs.purpose_profile_json).disable_kotlin_extraction == true && matrix.language == 'java-kotlin' && 'true' || '' }}
     permissions:
       actions: read
       contents: read
@@ -250,9 +252,11 @@ jobs:
           # v3's default installs the SDK "tools" package, which the SDK repository no longer carries,
           # so sdkmanager exits 1. The build installs what it needs; the action only provides the SDK.
           packages: ''
+      - name: Report Kotlin extraction limitation
+        if: ${{ fromJSON(inputs.purpose_profile_json).disable_kotlin_extraction == true && matrix.language == 'java-kotlin' }}
+        run: echo "::warning::Kotlin extraction is temporarily disabled for Azphalt because CodeQL 2.27.7 does not support Kotlin 2.5.0. Java analysis and the other configured languages remain enabled."
+
       - name: Initialize CodeQL
-        id: init
-        continue-on-error: ${{ fromJSON(inputs.purpose_profile_json).tolerate_kotlin_version_too_new == true && matrix.language == 'java-kotlin' }}
         uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           languages: ${{ matrix.language }}
@@ -297,18 +301,11 @@ jobs:
       # instead, and the next step uploads it explicitly to the real
       # target repository/commit via the REST API.
       - name: Perform CodeQL analysis
-        id: analyze
-        continue-on-error: ${{ fromJSON(inputs.purpose_profile_json).tolerate_kotlin_version_too_new == true && matrix.language == 'java-kotlin' }}
         uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           category: /language:${{ matrix.language }}
           upload: never
           output: ${{ runner.temp }}/codeql-sarif
-      - name: Validate tolerated CodeQL diagnostics
-        if: ${{ fromJSON(inputs.purpose_profile_json).tolerate_kotlin_version_too_new == true && matrix.language == 'java-kotlin' && (steps.init.outcome == 'failure' || steps.analyze.outcome == 'failure') }}
-        uses: HereLiesAz/workflows/.github/actions/codeql-sarif-compatibility@28e421e644c44eb9bf09ac60d32be84ff0de7e4c
-        with:
-          sarif-dir: ${{ runner.temp }}/codeql-sarif
       - name: Upload SARIF results to target repository
         if: ${{ github.repository != 'Azcamehere/workflows-overflow' }}
         env:

@@ -4,7 +4,7 @@
     "id": 1405770542,
     "full_name": "HereLiesAz/SphereSLAM"
   },
-  "updated_at": "2026-12-31T00:05:47.805Z",
+  "updated_at": "2026-12-31T00:05:52.958Z",
   "workflows": {
     ".github/workflows/ci.yml": {
       "name": "CI",
@@ -31,15 +31,22 @@
           "jobs": {
             "build-and-test": {
               "run_attempt": 1,
-              "status": "in_progress",
-              "conclusion": null,
+              "status": "completed",
+              "conclusion": "failure",
               "html_url": "https://github.com/HereLiesAz/SphereSLAM/actions/runs/52866703490/job/163661658983",
               "started_at": "2026-12-31T00:01:14Z",
-              "completed_at": null,
-              "steps_completed": 0,
-              "steps_total": 1,
-              "current_step": "Set up job",
-              "failed_steps": []
+              "completed_at": "2026-12-31T00:05:51Z",
+              "steps_completed": 15,
+              "steps_total": 15,
+              "current_step": null,
+              "failed_steps": [
+                {
+                  "name": "Assemble, run JVM tests, check the public API",
+                  "conclusion": "failure",
+                  "number": 9,
+                  "completed_at": "2026-12-31T00:05:43Z"
+                }
+              ]
             }
           },
           "reports": {
@@ -62,7 +69,7 @@
           "conclusion": null,
           "html_url": "https://github.com/HereLiesAz/SphereSLAM/actions/runs/52866703490",
           "started_at": "2026-12-31T00:00:36Z",
-          "updated_at": "2026-12-31T00:05:47.805Z"
+          "updated_at": "2026-12-31T00:05:52.958Z"
         },
         {
           "run_id": 52865769468,

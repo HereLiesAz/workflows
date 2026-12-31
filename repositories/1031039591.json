@@ -4,7 +4,7 @@
     "id": 1031039591,
     "full_name": "HereLiesAz/aive"
   },
-  "updated_at": "2026-12-31T01:03:23.425Z",
+  "updated_at": "2026-12-31T01:03:26.139Z",
   "workflows": {
     ".github/workflows/bitcos-engine.yml": {
       "name": "BITCOS Engine",
@@ -2394,15 +2394,22 @@
             },
             "unit-tests": {
               "run_attempt": 1,
-              "status": "queued",
-              "conclusion": null,
+              "status": "completed",
+              "conclusion": "failure",
               "html_url": "https://github.com/HereLiesAz/aive/actions/runs/52872760513/job/163682016034",
-              "started_at": "2026-12-31T00:43:19Z",
-              "completed_at": null,
-              "steps_completed": 0,
-              "steps_total": 0,
+              "started_at": "2026-12-31T00:43:26Z",
+              "completed_at": "2026-12-31T01:03:20Z",
+              "steps_completed": 19,
+              "steps_total": 19,
               "current_step": null,
-              "failed_steps": []
+              "failed_steps": [
+                {
+                  "name": "Run unit tests",
+                  "conclusion": "failure",
+                  "number": 12,
+                  "completed_at": "2026-12-31T01:02:56Z"
+                }
+              ]
             }
           },
           "reports": {
@@ -2425,7 +2432,7 @@
           "conclusion": "failure",
           "html_url": "https://github.com/HereLiesAz/aive/actions/runs/52872760513",
           "started_at": "2026-12-31T00:43:18Z",
-          "updated_at": "2026-12-31T01:03:21Z"
+          "updated_at": "2026-12-31T01:03:26.139Z"
         },
         {
           "run_id": 52871833759,

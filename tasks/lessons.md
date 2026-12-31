@@ -64,3 +64,18 @@ Rules written after corrections. Read before changing controller workflows or re
 
 - The central Android APK and Play workflows skip `Run release tests` when the registered source profile omits `test_command`. A successful release build is not evidence that tests ran.
 - For a repository with unit tests, set the same explicit test command on both APK and AAB source-hash profiles and add a controller regression assertion for both hashes.
+
+
+- 2026-12-31: For centrally managed Java workflows, audit the registered source snapshot and its semantic profile override as well as the target tracker. Staged release-request JSON can independently override the runner JDK; keep those profiles aligned too.
+
+- 2026-12-31: Do not grandfather a newly added second local CI workflow to silence the one-local-CI guard. If a CPU smoke workflow fits the reviewed central `ci-matrix` executor, move it centrally and retain its original event/path contract in an inert target tracker; keep target-specific write-back workflows local when their permissions require it.
+
+- 2026-12-31: An Android compileSdk bump and the runner's installed SDK platform are separate requirements. When AAR metadata requires a minor API level, update the target module's compileSdk and explicitly install that matching platform in every centralized CI/release build leg that compiles it; do not assume the runner image's default platform is new enough.
+
+- 2026-12-31: A target workflow's setup-java version is not the only authority for centralized releases. Audit `PURPOSE_PROFILES` by source hash as well as pending release-request JSON; an active semantic profile can silently override the source workflow's JDK.
+
+- 2026-12-31: When adding a semantic purpose profile, anchor the insertion to the actual `PURPOSE_PROFILES` assignment and its closing brace, not a later helper-function marker that may close a different collection. Keep a source-hash regression assertion in `test_target_ci.py` so the profile remains discoverable.
+
+- 2026-12-31: Any registry manifest change to a workflow's `status` or `ci` classification must regenerate `worker/src/event-consumers.js`; the event list can stay identical while the target-local CI ledger metadata changes.
+
+- 2026-12-31: Editing a registered workflow source snapshot changes its digest. Update the registry manifest `source_sha256`, semantic workflow source-hash set, matching purpose-profile alias, and target tracker `central-source-sha256` together; the hardening test validates the whole chain.

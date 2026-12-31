@@ -4,7 +4,7 @@
     "id": 1481805475,
     "full_name": "HereLiesAz/infinite-prompts"
   },
-  "updated_at": "2026-12-31T23:13:05.038Z",
+  "updated_at": "2026-12-31T23:14:27.504Z",
   "workflows": {
     ".github/workflows/ci.yml": {
       "name": "CI",
@@ -26,15 +26,22 @@
             },
             "android-release-smoke": {
               "run_attempt": 1,
-              "status": "in_progress",
-              "conclusion": null,
+              "status": "completed",
+              "conclusion": "failure",
               "html_url": "https://github.com/HereLiesAz/infinite-prompts/actions/runs/53053400043/job/164280920803",
               "started_at": "2026-12-31T23:10:09Z",
-              "completed_at": null,
-              "steps_completed": 1,
-              "steps_total": 8,
-              "current_step": "Run actions/checkout@v4",
-              "failed_steps": []
+              "completed_at": "2026-12-31T23:14:26Z",
+              "steps_completed": 12,
+              "steps_total": 12,
+              "current_step": null,
+              "failed_steps": [
+                {
+                  "name": "Run ./gradlew --no-daemon :app:assembleRelease :app:bundleRelease",
+                  "conclusion": "failure",
+                  "number": 6,
+                  "completed_at": "2026-12-31T23:14:23Z"
+                }
+              ]
             },
             "desktop-package-smoke": {
               "run_attempt": 1,
@@ -129,7 +136,7 @@
           "conclusion": null,
           "html_url": "https://github.com/HereLiesAz/infinite-prompts/actions/runs/53053400043",
           "started_at": "2026-12-31T23:10:06Z",
-          "updated_at": "2026-12-31T23:13:05.038Z"
+          "updated_at": "2026-12-31T23:14:27.504Z"
         },
         {
           "run_id": 53053106575,

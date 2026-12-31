@@ -67,3 +67,5 @@ Rules written after corrections. Read before changing controller workflows or re
 
 
 - 2026-12-31: For centrally managed Java workflows, audit the registered source snapshot and its semantic profile override as well as the target tracker. Staged release-request JSON can independently override the runner JDK; keep those profiles aligned too.
+
+- 2026-12-31: Do not grandfather a newly added second local CI workflow to silence the one-local-CI guard. If a CPU smoke workflow fits the reviewed central `ci-matrix` executor, move it centrally and retain its original event/path contract in an inert target tracker; keep target-specific write-back workflows local when their permissions require it.

@@ -4,11 +4,34 @@
     "id": 1481805475,
     "full_name": "HereLiesAz/infinite-prompts"
   },
-  "updated_at": "2026-12-31T04:16:40.757Z",
+  "updated_at": "2026-12-31T04:16:42.641Z",
   "workflows": {
     ".github/workflows/ci.yml": {
       "name": "CI",
       "runs": [
+        {
+          "run_id": 52900022007,
+          "jobs": {
+            "wasm-build": {
+              "run_attempt": 1,
+              "status": "queued",
+              "conclusion": null,
+              "html_url": "https://github.com/HereLiesAz/infinite-prompts/actions/runs/52900022007/job/163772263349",
+              "started_at": "2026-12-31T04:16:38Z",
+              "completed_at": null,
+              "steps_completed": 0,
+              "steps_total": 0,
+              "current_step": null,
+              "failed_steps": []
+            }
+          },
+          "reports": {},
+          "created_at": "2026-12-31T04:16:42.641Z",
+          "sha": "47c1dba5a24f53eb14657fd29b498b14a5450cba",
+          "branch": "fix/android-ci-jdk21-convey-runtime",
+          "status": "queued",
+          "updated_at": "2026-12-31T04:16:42.641Z"
+        },
         {
           "run_id": 52899999724,
           "jobs": {
@@ -1788,135 +1811,6 @@
           "html_url": "https://github.com/HereLiesAz/infinite-prompts/actions/runs/51716965169",
           "started_at": "2026-12-25T03:37:42Z",
           "updated_at": "2026-12-25T03:39:55.833Z"
-        },
-        {
-          "run_id": 51716780811,
-          "jobs": {
-            "android-release-smoke": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "success",
-              "html_url": "https://github.com/HereLiesAz/infinite-prompts/actions/runs/51716780811/job/159873629771",
-              "started_at": "2026-12-25T03:25:36Z",
-              "completed_at": "2026-12-25T03:31:04Z",
-              "steps_completed": 12,
-              "steps_total": 12,
-              "current_step": null,
-              "failed_steps": []
-            },
-            "android-test": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "failure",
-              "html_url": "https://github.com/HereLiesAz/infinite-prompts/actions/runs/51716780811/job/159873630090",
-              "started_at": "2026-12-25T03:25:39Z",
-              "completed_at": "2026-12-25T03:28:01Z",
-              "steps_completed": 11,
-              "steps_total": 11,
-              "current_step": null,
-              "failed_steps": [
-                {
-                  "name": "Run ./gradlew --no-daemon :app:testDebugUnitTest",
-                  "conclusion": "failure",
-                  "number": 6,
-                  "completed_at": "2026-12-25T03:27:57Z"
-                }
-              ]
-            },
-            "test": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "success",
-              "html_url": "https://github.com/HereLiesAz/infinite-prompts/actions/runs/51716780811/job/159873630092",
-              "started_at": "2026-12-25T03:25:35Z",
-              "completed_at": "2026-12-25T03:26:01Z",
-              "steps_completed": 11,
-              "steps_total": 11,
-              "current_step": null,
-              "failed_steps": []
-            },
-            "creativity-build": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "success",
-              "html_url": "https://github.com/HereLiesAz/infinite-prompts/actions/runs/51716780811/job/159873629731",
-              "started_at": "2026-12-25T03:25:35Z",
-              "completed_at": "2026-12-25T03:27:46Z",
-              "steps_completed": 14,
-              "steps_total": 14,
-              "current_step": null,
-              "failed_steps": []
-            },
-            "wasm-build": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "success",
-              "html_url": "https://github.com/HereLiesAz/infinite-prompts/actions/runs/51716780811/job/159873629807",
-              "started_at": "2026-12-25T03:25:34Z",
-              "completed_at": "2026-12-25T03:25:59Z",
-              "steps_completed": 10,
-              "steps_total": 10,
-              "current_step": null,
-              "failed_steps": []
-            },
-            "desktop-package-smoke": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "success",
-              "html_url": "https://github.com/HereLiesAz/infinite-prompts/actions/runs/51716780811/job/159873629830",
-              "started_at": "2026-12-25T03:25:34Z",
-              "completed_at": "2026-12-25T03:27:38Z",
-              "steps_completed": 8,
-              "steps_total": 8,
-              "current_step": null,
-              "failed_steps": []
-            },
-            "shared-test": {
-              "run_attempt": 1,
-              "status": "in_progress",
-              "conclusion": null,
-              "html_url": "https://github.com/HereLiesAz/infinite-prompts/actions/runs/51716780811/job/159873629718",
-              "started_at": "2026-12-25T03:25:35Z",
-              "completed_at": null,
-              "steps_completed": 0,
-              "steps_total": 0,
-              "current_step": null,
-              "failed_steps": []
-            },
-            "desktop-test": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "success",
-              "html_url": "https://github.com/HereLiesAz/infinite-prompts/actions/runs/51716780811/job/159873629469",
-              "started_at": "2026-12-25T03:25:35Z",
-              "completed_at": "2026-12-25T03:27:57Z",
-              "steps_completed": 9,
-              "steps_total": 9,
-              "current_step": null,
-              "failed_steps": []
-            }
-          },
-          "reports": {
-            "test": {
-              "status": "success",
-              "summary": "Infinite Prompts regression and syntax checks",
-              "data": null,
-              "run_attempt": "1",
-              "reported_at": "2026-12-25T03:25:58.658Z"
-            }
-          },
-          "created_at": "2026-12-25T03:25:30.059Z",
-          "sha": "ef453cf691362b34d1829841467a18c97d4cacee",
-          "branch": "claude/magical-brahmagupta-rra0el",
-          "status": "completed",
-          "updated_at": "2026-12-25T03:31:04Z",
-          "source_updated_at": "2026-12-25T03:31:04Z",
-          "run_number": 174,
-          "run_attempt": 1,
-          "event": "pull_request",
-          "conclusion": "failure",
-          "html_url": "https://github.com/HereLiesAz/infinite-prompts/actions/runs/51716780811",
-          "started_at": "2026-12-25T03:25:28Z"
         }
       ]
     }

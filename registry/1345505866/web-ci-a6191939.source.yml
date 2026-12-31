@@ -1,0 +1,41 @@
+name: Web CI
+on:
+  pull_request:
+    paths:
+      - web/**
+      - .github/workflows/web-ci.yml
+permissions:
+  contents: read
+concurrency:
+  group: web-ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+jobs:
+  web:
+    name: Web install, tests, and build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Install dependencies
+        working-directory: web
+        run: npm ci
+      - name: Verify patched dependency tree
+        working-directory: web
+        run: npm ls wrangler miniflare ws node-html-parser css-select css-what domutils
+      - name: Unit tests
+        working-directory: web
+        run: npm test
+      - name: Production build
+        working-directory: web
+        run: npm run build
+      - if: always()
+        uses: HereLiesAz/workflows/.github/actions/ci-report@4ae30430e415ed78fbffbbc0d6724e8d47b8f082
+        with:
+          summary: "web npm ci, npm test, npm run build ${{ job.status }}"

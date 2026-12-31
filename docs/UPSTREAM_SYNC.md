@@ -37,6 +37,8 @@ are explicit and tested. Otherwise, report the conflict for a deliberate code-le
 
 ## Lunch Heir ownership
 
+The daily sync remains scheduled, and a push that changes only `.github/workflows/upstream-sync.yml` now triggers an immediate central sync. This gives tracker/profile changes a deterministic verification path without syncing on ordinary application pushes; the sync commit does not touch the protected tracker, so it cannot loop.
+
 The purpose profile protects:
 - `.github/workflows/`, `.github/workflow-request.yml`, `version.properties` and
   `.version-state.json` (central automation, release configuration and version contract);

@@ -306,9 +306,9 @@ jobs:
           output: ${{ runner.temp }}/codeql-sarif
       - name: Validate tolerated CodeQL diagnostics
         if: ${{ fromJSON(inputs.purpose_profile_json).tolerate_kotlin_version_too_new == true && matrix.language == 'java-kotlin' && (steps.init.outcome == 'failure' || steps.analyze.outcome == 'failure') }}
-        env:
-          SARIF_DIR: ${{ runner.temp }}/codeql-sarif
-        run: python scripts/check_codeql_sarif_compatibility.py "$SARIF_DIR"
+        uses: HereLiesAz/workflows/.github/actions/codeql-sarif-compatibility@28e421e644c44eb9bf09ac60d32be84ff0de7e4c
+        with:
+          sarif-dir: ${{ runner.temp }}/codeql-sarif
       - name: Upload SARIF results to target repository
         if: ${{ github.repository != 'Azcamehere/workflows-overflow' }}
         env:

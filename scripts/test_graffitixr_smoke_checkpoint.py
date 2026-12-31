@@ -1,9 +1,15 @@
 #!/usr/bin/env python3
 """Regression test for the GraffitiXR CPU smoke checkpoint hand-off."""
 
+import json
 from pathlib import Path
 
-source = Path("registry/936307432/distortion-head-smoke-eba13149.source.yml").read_text(encoding="utf-8")
+from semantic_catalog import purpose_profile_for_source
+
+root = Path(__file__).resolve().parents[1]
+manifest = json.loads((root / "registry/936307432/manifest.json").read_text(encoding="utf-8"))
+entry = manifest["workflows"][".github/workflows/distortion-head-smoke.yml"]
+source = (root / entry["registry_source"]).read_text(encoding="utf-8")
 
 assert "torch==2.9.1+cpu" in source
 assert '--head "$RUNNER_TEMP/distortion-head/head_last.pth"' in source
@@ -11,4 +17,10 @@ assert "head_best.pth" not in source
 assert "Upload smoke-test model" in source
 assert "if-no-files-found: error" in source
 
-print("Validated GraffitiXR smoke exports the guaranteed last checkpoint.")
+profile = purpose_profile_for_source(entry["source_sha256"])
+assert profile is not None
+smoke_leg = profile["matrix"]["include"][0]
+assert "head_last.pth" in smoke_leg["command"]
+assert "head_best.pth" not in smoke_leg["command"]
+
+print("Validated GraffitiXR smoke source and semantic profile use the guaranteed last checkpoint.")

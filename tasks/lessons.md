@@ -71,3 +71,5 @@ Rules written after corrections. Read before changing controller workflows or re
 - 2026-12-31: Do not grandfather a newly added second local CI workflow to silence the one-local-CI guard. If a CPU smoke workflow fits the reviewed central `ci-matrix` executor, move it centrally and retain its original event/path contract in an inert target tracker; keep target-specific write-back workflows local when their permissions require it.
 
 - 2026-12-31: An Android compileSdk bump and the runner's installed SDK platform are separate requirements. When AAR metadata requires a minor API level, update the target module's compileSdk and explicitly install that matching platform in every centralized CI/release build leg that compiles it; do not assume the runner image's default platform is new enough.
+
+- 2026-12-31: A target workflow's setup-java version is not the only authority for centralized releases. Audit `PURPOSE_PROFILES` by source hash as well as pending release-request JSON; an active semantic profile can silently override the source workflow's JDK.

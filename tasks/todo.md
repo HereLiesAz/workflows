@@ -62,4 +62,6 @@
 - [x] Keep the smoke on the available CPU PyTorch 2.9.1 wheel.
 - [x] Export `head_last.pth`, which `train.py` writes unconditionally; the tiny validation set may contain only one class, leaving AUC undefined and `head_best.pth` absent.
 - [x] Add a controller regression test that checks the registered smoke source exports the guaranteed checkpoint and fails if it regresses to `head_best.pth`.
-- [ ] Verify a new target push reruns the central smoke and uploads the ONNX artifact.
+- [x] Fix the second stale checkpoint reference: the central semantic profile now exports `head_last.pth`, matching the registered source workflow.
+- [x] Add a regression test that resolves the current manifest source hash and asserts the source and semantic profile agree on `head_last.pth`.
+- [ ] Merge the profile fix, retrigger the central smoke, and verify the ONNX artifact upload plus OpenCV DNN parity.

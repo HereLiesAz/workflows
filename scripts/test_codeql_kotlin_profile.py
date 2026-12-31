@@ -10,12 +10,10 @@ profile = PURPOSE_PROFILES[AZPHALT_CODEQL_SOURCE]
 workflow = Path(".github/workflows/codeql-scan.yml").read_text(encoding="utf-8")
 
 assert profile["java_version"] == "21"
-assert profile["disable_kotlin_extraction"] is True
-assert "java-kotlin" in profile["languages"]
-assert "CODEQL_EXTRACTOR_JAVA_AGENT_DISABLE_KOTLIN" in workflow
-assert "disable_kotlin_extraction" in workflow
-assert "Report Kotlin extraction limitation" in workflow
-assert "Kotlin extraction is temporarily disabled for Azphalt" in workflow
+assert profile["languages"] == ["actions", "javascript-typescript"]
+assert profile["skip_kotlin_scan"] is True
+assert "Kotlin 2.5.0" in profile["kotlin_skip_reason"]
+assert "disable_kotlin_extraction" not in profile
 assert "v4.39.7" in workflow
 
-print("Validated Azphalt JDK 21 CodeQL profile and scoped Kotlin extractor disable.")
+print("WARNING: Azphalt Kotlin source analysis is temporarily skipped; Actions and JavaScript/TypeScript scans remain enabled.")

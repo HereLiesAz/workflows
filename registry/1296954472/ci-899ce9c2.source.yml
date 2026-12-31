@@ -56,7 +56,7 @@ jobs:
       - uses: actions/setup-java@v6
         with:
           distribution: corretto
-          java-version: '17'
+          java-version: '21'
       - name: Write google-services.json when Firebase is configured
         env:
           GOOGLE_SERVICES: ${{ secrets.GOOGLE_SERVICES }}

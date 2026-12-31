@@ -111,7 +111,10 @@ jobs:
           java-version: '21'
 
       - name: Install Android API 37.2
-        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37.2"
+        run: |
+          set +o pipefail
+          if yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37.2"; then :; else exit $?; fi
+          set -o pipefail
 
       - uses: actions/setup-node@v4
         with:

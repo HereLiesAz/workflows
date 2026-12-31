@@ -16,4 +16,5 @@
 - [x] Set Azphalt's registered CI, CodeQL and multi-platform release profiles to JDK 21.
 - [x] Update the registered Azphalt workflow source snapshots and generated CI workflow to JDK 21.
 - [x] Update all staged Infinite Prompts Android and desktop release profiles to JDK 21.
-- [ ] Verify central workflow validation and post-sync target runs.
+- [x] Centralize GraffitiXR's CPU-only distortion-head smoke workflow through the reviewed `ci-matrix` profile, eliminating the second local CI lane.
+- [ ] Verify central workflow validation, target tracker sync, and the routed distortion-head smoke run.

@@ -9,3 +9,11 @@
 - [x] Verify the controller regression suite and re-sync the target repository's managed tracker. Validation [52504544879](https://github.com/HereLiesAz/workflows/actions/runs/52504544879) passed after the direct-source refactor; sync [52504017803](https://github.com/HereLiesAz/workflows/actions/runs/52504017803) completed, and the target file has no proxy marker, OIDC permission or gateway dependency.
 - [x] Confirm the central release's terminal outcome is reflected in the target commit status and Check Run. Central run [52504159692](https://github.com/HereLiesAz/workflows/actions/runs/52504159692) completed successfully, and Rifling commit `46097360f3aa89c0cbd875e14e6d1154ef476544` has a successful status and terminal Check Run pointing to that run.
 - [x] Exercise another repository re-sync after adding tracker-marker source recovery. Sync [52505914333](https://github.com/HereLiesAz/workflows/actions/runs/52505914333) completed successfully; target commit `ba4e1b14a2239499cbe80060aa542717f5a7cf07` was written, the registry source hash remained `28da03bee80979b975e8dd8f5d9d278de59957a9b31e665638038b1bd48f426d`, and the generated target tracker stayed inert.
+
+
+## JDK 21 runner standardization (2026-12-31)
+
+- [x] Set Azphalt's registered CI, CodeQL and multi-platform release profiles to JDK 21.
+- [x] Update the registered Azphalt workflow source snapshots and generated CI workflow to JDK 21.
+- [x] Update all staged Infinite Prompts Android and desktop release profiles to JDK 21.
+- [ ] Verify central workflow validation and post-sync target runs.

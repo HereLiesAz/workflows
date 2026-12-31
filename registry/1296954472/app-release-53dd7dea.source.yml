@@ -110,6 +110,9 @@ jobs:
           distribution: corretto
           java-version: '21'
 
+      - name: Install Android API 37.2
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37.2"
+
       - uses: actions/setup-node@v4
         with:
           node-version: 22

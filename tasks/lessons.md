@@ -79,3 +79,5 @@ Rules written after corrections. Read before changing controller workflows or re
 - 2026-12-31: Any registry manifest change to a workflow's `status` or `ci` classification must regenerate `worker/src/event-consumers.js`; the event list can stay identical while the target-local CI ledger metadata changes.
 
 - 2026-12-31: Editing a registered workflow source snapshot changes its digest. Update the registry manifest `source_sha256`, semantic workflow source-hash set, matching purpose-profile alias, and target tracker `central-source-sha256` together; the hardening test validates the whole chain.
+
+- 2026-12-31: When CodeQL's Kotlin extractor lags the compiler, never blanket `continue-on-error` the scan. Scope continuation to the affected language/profile, parse the produced SARIF tool-execution notifications, tolerate only the exact upstream `java/extractor-agent/kotlin-version-too-new` diagnostic, and fail on missing SARIF or any other error. Preserve the diagnostic in uploaded SARIF and emit a visible warning until upstream support ships.

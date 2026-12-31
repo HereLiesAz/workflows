@@ -87,3 +87,5 @@ Rules written after corrections. Read before changing controller workflows or re
 - 2026-12-31: For PyTorch CPU-only CI, pin a wheel that is currently published on `https://download.pytorch.org/whl/cpu` for the selected Python version. A stale exact pin fails before the smoke starts; verify the index and update the registered workflow source hash, manifest, semantic profile alias, and target tracker digest together.
 
 - 2026-12-31: Central dispatch honors the registered workflow's `paths` filters only when changed-file data is available. Release trackers must use positive source/build path filters, not `paths-ignore: version.properties` alone or an unfiltered `push`; otherwise unrelated tracker/doc pushes can publish app releases. Keep target tracker, central source snapshot, manifest digest, and semantic profile alias synchronized.
+
+- 2026-12-31: A registered `ci-matrix` purpose profile can override the source workflow's `pre_command`. When changing a central workflow dependency, update both the source snapshot and the effective semantic profile, then assert the profile's final command in controller tests.

@@ -475,11 +475,11 @@ SEMANTIC_WORKFLOWS: Final[dict[str, dict[str, object]]] = {
     },
     ".github/workflows/upstream-sync.yml": {
         "name": "Upstream Sync",
-        "canonical_hash": "9c18b4ee550bfa782109be54e56ce328da4aed3d6b1e0e2c5531d30d0299f2c2",
+        "canonical_hash": "3aef79ff141cf954965c5a5a548b7d6ae49cf2876438c3e206d5074496dda2e6",
         "generalized": True,
         "source_hashes": {
             # Reviewed scheduled trigger contract for HereLiesAz/lunchheir.
-            "9c18b4ee550bfa782109be54e56ce328da4aed3d6b1e0e2c5531d30d0299f2c2",
+            "3aef79ff141cf954965c5a5a548b7d6ae49cf2876438c3e206d5074496dda2e6",
         },
     },
 }
@@ -1314,7 +1314,7 @@ PURPOSE_PROFILES: Final[dict[str, dict[str, object]]] = {
     },
     # Lunch Heir follows Lawnchair's 16-dev nightly source while keeping its
     # repository-owned automation, request contract and four-part version state.
-    "9c18b4ee550bfa782109be54e56ce328da4aed3d6b1e0e2c5531d30d0299f2c2": {
+    "3aef79ff141cf954965c5a5a548b7d6ae49cf2876438c3e206d5074496dda2e6": {
         "upstream_repository": "LawnchairLauncher/lawnchair",
         "upstream_branch": "16-dev",
         "target_branch": "16-dev",

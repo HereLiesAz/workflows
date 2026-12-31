@@ -2,6 +2,10 @@ name: Upstream Sync
 on:
   schedule:
     - cron: "23 5 * * *"
+  push:
+    branches: [16-dev]
+    paths:
+      - ".github/workflows/upstream-sync.yml"
   workflow_dispatch:
 permissions: {}
 jobs:

@@ -48,3 +48,10 @@
 - [x] Preserve Java extraction and the JavaScript/TypeScript and Actions language scans; no blanket `continue-on-error`.
 - [x] Add controller regression coverage for the scoped profile.
 - [ ] Verify the central Azphalt CodeQL run after merge. Re-enable Kotlin extraction when the supported CodeQL bundle includes Kotlin 2.5.0.
+
+
+## Lunch Heir upstream sync trigger (2026-12-31)
+
+- [x] Add a path-filtered push trigger for changes to `.github/workflows/upstream-sync.yml`, retaining the daily schedule and manual dispatch.
+- [x] Update the reviewed source, registry snapshot, manifest digest, semantic profile binding, regression test, and target tracker header together.
+- [ ] Merge the inert target tracker update and verify the immediate central Upstream Sync run. Confirm the temporary three-file conflict quarantine preserves all downstream behavior.

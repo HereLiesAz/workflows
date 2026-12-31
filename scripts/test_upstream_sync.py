@@ -232,9 +232,12 @@ def test_lunchheir_profile_and_reviewed_binding() -> None:
     catalog = (root / "scripts" / "semantic_catalog.py").read_text(encoding="utf-8")
     source = root / "docs" / "reviewed-sources" / "lunchheir-upstream-sync.yml"
     digest = hashlib.sha256(source.read_bytes()).hexdigest()
-    expected = "9c18b4ee550bfa782109be54e56ce328da4aed3d6b1e0e2c5531d30d0299f2c2"
+    expected = "3aef79ff141cf954965c5a5a548b7d6ae49cf2876438c3e206d5074496dda2e6"
     assert digest == expected, f"reviewed target source hash changed: {digest}"
     assert expected in catalog
+    reviewed_source = source.read_text(encoding="utf-8")
+    assert '  push:\n' in reviewed_source
+    assert '.github/workflows/upstream-sync.yml' in reviewed_source
     assert '"upstream_repository": "LawnchairLauncher/lawnchair"' in catalog
     assert '"upstream_branch": "16-dev"' in catalog
     assert '"target_branch": "16-dev"' in catalog

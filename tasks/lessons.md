@@ -81,3 +81,5 @@ Rules written after corrections. Read before changing controller workflows or re
 - 2026-12-31: Editing a registered workflow source snapshot changes its digest. Update the registry manifest `source_sha256`, semantic workflow source-hash set, matching purpose-profile alias, and target tracker `central-source-sha256` together; the hardening test validates the whole chain.
 
 - 2026-12-31: Do not leave a smoke workflow tied only to a deleted feature branch. Retarget it to a maintained branch or dispatch path, and update the registered source snapshot, manifest digest, semantic source-hash set, purpose-profile alias, and target tracker header as one change.
+
+- 2026-12-31: A workflow reclassified as target-local must not retain a generated central executor. Remove the orphan executor rather than inventing an active manifest binding; the target-local workflow remains the source of CI truth.

@@ -75,3 +75,5 @@ Rules written after corrections. Read before changing controller workflows or re
 - 2026-12-31: A target workflow's setup-java version is not the only authority for centralized releases. Audit `PURPOSE_PROFILES` by source hash as well as pending release-request JSON; an active semantic profile can silently override the source workflow's JDK.
 
 - 2026-12-31: When adding a semantic purpose profile, anchor the insertion to the actual `PURPOSE_PROFILES` assignment and its closing brace, not a later helper-function marker that may close a different collection. Keep a source-hash regression assertion in `test_target_ci.py` so the profile remains discoverable.
+
+- 2026-12-31: Any registry manifest change to a workflow's `status` or `ci` classification must regenerate `worker/src/event-consumers.js`; the event list can stay identical while the target-local CI ledger metadata changes.

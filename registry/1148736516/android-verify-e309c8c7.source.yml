@@ -31,7 +31,7 @@ on:
 
 concurrency:
   group: android-verify-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -66,6 +66,16 @@ jobs:
         with:
           node-version: "22"
           cache: npm
+
+      - name: Set up Python 3.14
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: scripts/verification-requirements.txt
+
+      - name: Install repository verification dependencies
+        run: python -m pip install --disable-pip-version-check -r scripts/verification-requirements.txt
 
       - name: Verify repository invariants
         run: |

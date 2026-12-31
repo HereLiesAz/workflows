@@ -69,7 +69,7 @@ jobs:
       - name: Export and verify OpenCV DNN graph
         run: |
           python scripts/distortion_head/export_onnx.py \
-            --head "$RUNNER_TEMP/distortion-head/head_best.pth" \
+            --head "$RUNNER_TEMP/distortion-head/head_last.pth" \
             --output "$RUNNER_TEMP/distortion-head/distortion_head.onnx" --require-opencv
 
       - name: Upload smoke-test model

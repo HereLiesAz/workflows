@@ -356,6 +356,12 @@ export const EVENT_CONSUMERS = {
       "pull_request",
       "push",
       "workflow_dispatch"
+    ],
+    "ci": [
+      {
+        "path": ".github/workflows/android-verify.yml",
+        "name": "Android admin verification"
+      }
     ]
   },
   "1162249949": {
@@ -491,12 +497,6 @@ export const EVENT_CONSUMERS = {
       "push",
       "repository_dispatch",
       "workflow_dispatch"
-    ],
-    "ci": [
-      {
-        "path": ".github/workflows/ci.yml",
-        "name": "CI"
-      }
     ]
   },
   "1302006906": {

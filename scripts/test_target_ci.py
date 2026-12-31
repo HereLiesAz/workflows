@@ -107,7 +107,7 @@ assert target_ci_reason(experiment, CI_VALIDATION_WORKFLOW, None, True) is None
 assert target_ci_reason(moved, CI_VALIDATION_WORKFLOW, {"kind": "ci-matrix", "central_ci": True}, True) is None
 assert "HereLiesAz/workflows" in CENTRAL_ONLY_MESSAGE
 
-_smoke_profile = PURPOSE_PROFILES["54c09cfa8690e222f610ac254024d314f479bba7ebcd4c041c2512256e92d82a"]
+_smoke_profile = PURPOSE_PROFILES["58b4b785238c8ebd8beb91dd79b8b9d3990634aa08e08c53f1b57e84d684e0d2"]
 _smoke_leg = next(
     leg for leg in _smoke_profile["matrix"]["include"]
     if leg["name"] == "distortion-head-smoke"

@@ -332,6 +332,9 @@ jobs:
       - name: Regression-test Azphalt CodeQL Kotlin profile
         run: python scripts/test_codeql_kotlin_profile.py
 
+      - name: Regression-test GraffitiXR smoke checkpoint path
+        run: python scripts/test_graffitixr_smoke_checkpoint.py
+
       - name: Regression-test target-local CI classification
         run: python scripts/test_target_ci.py
 

@@ -27,6 +27,6 @@
 ## Azphalt CodeQL Kotlin 2.5 compatibility (2026-12-31)
 
 - [x] Pin CodeQL Action v4.39.7, including the security fix in the latest stable action release.
-- [x] Apply the upstream Kotlin-version diagnostic workaround only to Azphalt's registered `java-kotlin` scan: continue init/analyze only for the exact profile flag and validate SARIF before upload.
+- [x] Use CodeQL's supported `CODEQL_EXTRACTOR_JAVA_AGENT_DISABLE_KOTLIN=true` switch only for Azphalt's `java-kotlin` build; preserve JDK 21, Java extraction, and all other configured languages, with a visible warning.
 - [x] Keep JDK 21 and all other CodeQL languages unchanged; fail on missing SARIF or any unexpected error-level tool notification.
 - [ ] Verify the central Azphalt CodeQL run after the profile/template change is merged; Kotlin analysis remains incomplete until CodeQL ships Kotlin 2.5.0 support (upstream issue #23167).

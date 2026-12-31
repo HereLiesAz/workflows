@@ -3,7 +3,21 @@ name: Compile and Release APK
 on:
   push:
     branches: [main]
-    paths-ignore: [version.properties]
+    paths:
+      - "app/**"
+      - "core/**"
+      - "feature/**"
+      - "config/**"
+      - "collab/**"
+      - "gradle/**"
+      - ".github/scripts/**"
+      - "**/*.gradle"
+      - "**/*.gradle.kts"
+      - "gradle.properties"
+      - "build.gradle.kts"
+      - "settings.gradle.kts"
+      - "gradlew"
+      - "gradlew.bat"
   workflow_dispatch:
 
 # Least-privilege default token; jobs needing more declare their own permissions block.

@@ -83,3 +83,5 @@ Rules written after corrections. Read before changing controller workflows or re
 - 2026-12-31: Do not leave a smoke workflow tied only to a deleted feature branch. Retarget it to a maintained branch or dispatch path, and update the registered source snapshot, manifest digest, semantic source-hash set, purpose-profile alias, and target tracker header as one change.
 
 - 2026-12-31: A workflow reclassified as target-local must not retain a generated central executor. Remove the orphan executor rather than inventing an active manifest binding; the target-local workflow remains the source of CI truth.
+
+- 2026-12-31: When CodeQL's Kotlin extractor lags the compiler, use the documented `CODEQL_EXTRACTOR_JAVA_AGENT_DISABLE_KOTLIN=true` environment switch for the affected `java-kotlin` build rather than continuing past a failed Gradle compile. Keep Java extraction and other languages enabled, emit a visible warning that Kotlin is not scanned, and remove the override when the supported CodeQL bundle ships.

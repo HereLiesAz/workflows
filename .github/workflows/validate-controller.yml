@@ -330,6 +330,7 @@ jobs:
         run: python scripts/generate_event_consumers.py --routing --direct
 
       - name: Regression-test target-local CI classification
+        run: python scripts/test_codeql_sarif_compatibility.py
         run: python scripts/test_target_ci.py
 
       - name: Check the gateway schedule matches registered crons

@@ -67,7 +67,7 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -87,7 +87,7 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
       - run: ./android/gradlew -p shared --no-daemon jvmTest compileKotlinWasmJs
   desktop-test:
     runs-on: ubuntu-latest
@@ -101,7 +101,7 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
       # Compiles the Compose Desktop app and runs its tests. The embedded browser needs a display and a downloaded
       # Chromium, so a real launch is not covered here (see docs/DESKTOP.md).
       - run: ./android/gradlew -p desktop --no-daemon test
@@ -120,7 +120,7 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
       # Proves jpackage packaging and the version wiring on Linux (.deb). The .msi and .dmg are built by the central
       # release workflow on their own runners; nothing here is signed or published.
       - run: ./android/gradlew -p desktop --no-daemon packageDeb
@@ -144,7 +144,7 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -165,7 +165,7 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'

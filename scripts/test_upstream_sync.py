@@ -242,6 +242,9 @@ def test_lunchheir_profile_and_reviewed_binding() -> None:
     for protected in (
         '".github/workflows"', '".github/workflow-request.yml"',
         '"version.properties"', '".version-state.json"', '"branding"', '"README.md"',
+        '"lawnchair/src/app/lawnchair/LawnchairApp.kt"',
+        '"src/com/android/launcher3/model/ModelDbController.java"',
+        '"src/com/android/launcher3/model/PackageUpdatedTask.java"',
         '"lawnchair/src/app/lawnchair/backup/DailyBackupManager.kt"',
         '"lawnchair/src/app/lawnchair/backup/DailyBackupWorker.kt"',
         '"lawnchair/src/app/lawnchair/backup/SharedPrefsXml.kt"',

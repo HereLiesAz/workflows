@@ -74,6 +74,12 @@ export const EVENT_CONSUMERS = {
     "events": [
       "push",
       "workflow_dispatch"
+    ],
+    "ci": [
+      {
+        "path": ".github/workflows/pruna-superpoint-eval.yml",
+        "name": "PrunaSuperPoint evaluation APK"
+      }
     ]
   },
   "962304765": {

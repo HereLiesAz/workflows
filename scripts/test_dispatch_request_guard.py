@@ -96,3 +96,20 @@ verify_independent_dispatches(True, False)
 verify_independent_dispatches(False, True)
 verify_independent_dispatches(True, True)
 print("independent dispatch isolation ok")
+
+
+# The registered smoke source and its resolved semantic profile must export the
+# same guaranteed checkpoint. A one-batch single-class validation may not
+# produce head_best.pth, while train.py always writes head_last.pth.
+from semantic_catalog import purpose_profile_for_source
+
+_registry_root = Path(__file__).resolve().parents[1]
+_manifest = json.loads((_registry_root / "registry/936307432/manifest.json").read_text(encoding="utf-8"))
+_smoke_entry = _manifest["workflows"][".github/workflows/distortion-head-smoke.yml"]
+_smoke_source = (_registry_root / _smoke_entry["registry_source"]).read_text(encoding="utf-8")
+_smoke_profile = purpose_profile_for_source(_smoke_entry["source_sha256"])
+assert _smoke_profile is not None
+_smoke_leg = _smoke_profile["matrix"]["include"][0]
+assert "head_last.pth" in _smoke_source and "head_best.pth" not in _smoke_source
+assert "head_last.pth" in _smoke_leg["command"] and "head_best.pth" not in _smoke_leg["command"]
+print("distortion smoke source/profile checkpoint contract ok")

@@ -55,3 +55,11 @@
 - [x] Add a path-filtered push trigger for changes to `.github/workflows/upstream-sync.yml`, retaining the daily schedule and manual dispatch.
 - [x] Update the reviewed source, registry snapshot, manifest digest, semantic profile binding, regression test, and target tracker header together.
 - [ ] Merge the inert target tracker update and verify the immediate central Upstream Sync run. Confirm the temporary three-file conflict quarantine preserves all downstream behavior.
+
+
+## GraffitiXR distortion-head CPU smoke (2026-12-31)
+
+- [x] Keep the smoke on the available CPU PyTorch 2.9.1 wheel.
+- [x] Export `head_last.pth`, which `train.py` writes unconditionally; the tiny validation set may contain only one class, leaving AUC undefined and `head_best.pth` absent.
+- [x] Add a controller regression test that checks the registered smoke source exports the guaranteed checkpoint and fails if it regresses to `head_best.pth`.
+- [ ] Verify a new target push reruns the central smoke and uploads the ONNX artifact.

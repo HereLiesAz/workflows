@@ -251,7 +251,9 @@ jobs:
           # so sdkmanager exits 1. The build installs what it needs; the action only provides the SDK.
           packages: ''
       - name: Initialize CodeQL
-        uses: github/codeql-action/init@9b3254085494b55a0f7c4c2b3d2d52cc712ce370 # v4.39.1
+        id: init
+        continue-on-error: ${{ fromJSON(inputs.purpose_profile_json).tolerate_kotlin_version_too_new == true && matrix.language == 'java-kotlin' }}
+        uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           languages: ${{ matrix.language }}
       - name: Build analyzed project when required
@@ -281,7 +283,7 @@ jobs:
           fi
       - name: Autobuild compiled language
         if: ${{ steps.build.outputs.manual != 'true' && contains(fromJSON('["c-cpp","csharp","go","java-kotlin","rust","swift"]'), matrix.language) }}
-        uses: github/codeql-action/autobuild@9b3254085494b55a0f7c4c2b3d2d52cc712ce370 # v4.39.1
+        uses: github/codeql-action/autobuild@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
       # codeql-action/analyze's built-in `upload: always` (the
       # default) POSTs results using the GITHUB_REPOSITORY/GITHUB_SHA
       # of the *running* workflow — which for a central-dispatch run is
@@ -295,11 +297,18 @@ jobs:
       # instead, and the next step uploads it explicitly to the real
       # target repository/commit via the REST API.
       - name: Perform CodeQL analysis
-        uses: github/codeql-action/analyze@9b3254085494b55a0f7c4c2b3d2d52cc712ce370 # v4.39.1
+        id: analyze
+        continue-on-error: ${{ fromJSON(inputs.purpose_profile_json).tolerate_kotlin_version_too_new == true && matrix.language == 'java-kotlin' }}
+        uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           category: /language:${{ matrix.language }}
           upload: never
           output: ${{ runner.temp }}/codeql-sarif
+      - name: Validate tolerated CodeQL diagnostics
+        if: ${{ fromJSON(inputs.purpose_profile_json).tolerate_kotlin_version_too_new == true && matrix.language == 'java-kotlin' && (steps.init.outcome == 'failure' || steps.analyze.outcome == 'failure') }}
+        env:
+          SARIF_DIR: ${{ runner.temp }}/codeql-sarif
+        run: python scripts/check_codeql_sarif_compatibility.py "$SARIF_DIR"
       - name: Upload SARIF results to target repository
         if: ${{ github.repository != 'Azcamehere/workflows-overflow' }}
         env:

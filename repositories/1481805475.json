@@ -4,11 +4,34 @@
     "id": 1481805475,
     "full_name": "HereLiesAz/infinite-prompts"
   },
-  "updated_at": "2026-12-31T23:04:23.879Z",
+  "updated_at": "2026-12-31T23:04:31.010Z",
   "workflows": {
     ".github/workflows/ci.yml": {
       "name": "CI",
       "runs": [
+        {
+          "run_id": 53052690733,
+          "jobs": {
+            "android-test": {
+              "run_attempt": 1,
+              "status": "queued",
+              "conclusion": null,
+              "html_url": "https://github.com/HereLiesAz/infinite-prompts/actions/runs/53052690733/job/164278619607",
+              "started_at": "2026-12-31T23:04:05Z",
+              "completed_at": null,
+              "steps_completed": 0,
+              "steps_total": 0,
+              "current_step": null,
+              "failed_steps": []
+            }
+          },
+          "reports": {},
+          "created_at": "2026-12-31T23:04:31.010Z",
+          "sha": "6e287fe0cb0ee119e3af69ccb9075f872fffc278",
+          "branch": "codex/convey-orb-contextual-morph",
+          "status": "queued",
+          "updated_at": "2026-12-31T23:04:31.010Z"
+        },
         {
           "run_id": 53052638118,
           "jobs": {
@@ -630,38 +653,6 @@
           "branch": "codex/convey-orb-contextual-morph",
           "status": "queued",
           "updated_at": "2026-12-31T22:59:59.819Z"
-        },
-        {
-          "run_id": 53051984128,
-          "jobs": {
-            "desktop-test": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "success",
-              "html_url": "https://github.com/HereLiesAz/infinite-prompts/actions/runs/53051984128/job/164276355942",
-              "started_at": "2026-12-31T22:58:49Z",
-              "completed_at": "2026-12-31T23:00:34Z",
-              "steps_completed": 9,
-              "steps_total": 9,
-              "current_step": null,
-              "failed_steps": []
-            }
-          },
-          "reports": {
-            "test": {
-              "status": "success",
-              "summary": "Infinite Prompts regression and syntax checks",
-              "data": null,
-              "run_attempt": "1",
-              "reported_at": "2026-12-31T22:59:44.052Z"
-            }
-          },
-          "created_at": "2026-12-31T22:59:44.052Z",
-          "sha": "b90c44b56cc0df9b76e39d8a7b372bcccf873c71",
-          "event": "pull_request",
-          "branch": "refs/pull/57/merge",
-          "updated_at": "2026-12-31T23:00:58.342Z",
-          "status": "in_progress"
         }
       ]
     }

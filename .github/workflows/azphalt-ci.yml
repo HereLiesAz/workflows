@@ -207,7 +207,10 @@ jobs:
           GOOGLE_SERVICES: ${{ secrets.GOOGLE_SERVICES }}
         run: node .github/scripts/write-google-services.mjs
       - name: Install Android API 37.2
-        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37.2"
+        run: |
+          set +o pipefail
+          if yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37.2"; then :; else exit $?; fi
+          set -o pipefail
       - working-directory: apps/storefront-cmp
         run: "./gradlew wasmJsBrowserDistribution --no-daemon --stacktrace\n./gradlew assembleDebug --no-daemon --stacktrace\n./gradlew desktopTest --no-daemon --stacktrace\n./gradlew :azp:test --no-daemon --stacktrace\n"
     needs: central_check_start

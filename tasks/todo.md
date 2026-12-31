@@ -20,5 +20,5 @@
 - [x] Merge GraffitiXR PR #2265; all 12 SphereSLAM 0.29.1 verification hashes are committed, and GitHub Actions passed `:app:checkDebugAarMetadata` and `:app:testDebugUnitTest` with dependency verification enabled.
 - [x] Centralize GraffitiXR's CPU-only distortion-head smoke workflow through the reviewed `ci-matrix` profile, eliminating the second local CI lane while retaining the PrunaSuperPoint branch-writing workflow locally.
 - [x] Raise Azphalt's storefront compileSdk to API 37.2 and install that platform in its central CI and app-release build legs.
-- [ ] Merge Azphalt PR #415 after the API 37.2 Android metadata/compile verification workflow passes.
+- [x] Merge Azphalt PR #415 after the API 37.2 Android metadata/compile verification workflow passed; verify the resulting central Android release builds.
 - [ ] Trigger and verify the routed GraffitiXR distortion-head smoke on `distortion/pruna-backbone` or via manual dispatch.

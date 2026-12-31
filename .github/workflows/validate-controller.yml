@@ -329,6 +329,9 @@ jobs:
       - name: Generate exact registry routing filters for Worker tests
         run: python scripts/generate_event_consumers.py --routing --direct
 
+      - name: Regression-test Azphalt CodeQL Kotlin profile
+        run: python scripts/test_codeql_kotlin_profile.py
+
       - name: Regression-test target-local CI classification
         run: python scripts/test_target_ci.py
 

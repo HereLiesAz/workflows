@@ -100,6 +100,7 @@ SEMANTIC_WORKFLOWS: Final[dict[str, dict[str, object]]] = {
             "e27bd12865d67d2b1c70163a463a38a043c90869fd8d319a4097d7b2412852ed",
             "bc33a453efa94395260c9b521a0fc01da92a27a8da0181d2c598770148ee6007",
             "f637fcde293eeaaa50671b2f6313751cd044a6419c37ebba3678dd702940d94a",
+            "4c526da8887bef3484fade080b30662f8a8579ed8747ee9bde334c3e3b0a15b1",
             "48cc88893221e4dbfa9bdede0cec35d7fcd6932f3d4d472cf496284e59d19c18",
             "441264e5b5c2542d4213fa4b25dc3c4eaf061a4ea8b2cd64ebe4dba0aed61d84",
             # HereLiesAz/LogKitty:.github/workflows/play-publish.yml without its bare `on: push`
@@ -192,6 +193,7 @@ SEMANTIC_WORKFLOWS: Final[dict[str, dict[str, object]]] = {
             "ccc871738c362676351da341dfbf003900ea0578380395818594fb2ed6852579",
             "66b945d96e416473a7bf667158784b6b6175b8afbcc922bc073d17a22387fa24",
             "e08a634fe8fb99a0752804e8cb65714b4f33a05b2ebc8c54e85c9a25848fa601",
+            "65705d89ce197bd3182605ff1126a62cf538b2ae3f074f4299018b5f4885b376",
             "f74f4d32dcd258fd1e13fccce422b3900ce7eb50cfbd20e31a5dc9848f179348",
             "67ce04785215b3aacb24ff9d7703d6e87bfed3aacdf4ab3bd780540c47bb18cb",
             "0734d0c56fd8fc16abd5aee34a30f1170e6b42abafae354aff05eee485e54704",
@@ -307,6 +309,8 @@ SEMANTIC_WORKFLOWS: Final[dict[str, dict[str, object]]] = {
             "c8435d12d12aaeebac528e3c1f0dac2701d7653fb2c49586312ccf359b892130",
             # Maintained-main trigger for the registered distortion-head CPU smoke.
             "95b4ec957725970357df6219b173b3e80abe2853ad87812113b7cecfb53e8900",
+            # PyTorch CPU wheel pin refreshed after 2.8.0 left the index.
+            "54c09cfa8690e222f610ac254024d314f479bba7ebcd4c041c2512256e92d82a",
         },
     },
     ".github/workflows/multi-platform-app-release.yml": {
@@ -326,6 +330,7 @@ SEMANTIC_WORKFLOWS: Final[dict[str, dict[str, object]]] = {
             "2150463fc5eba564d0d1a6069b40aef1f36333d8a30d0f2cd0ec8938000a802b",
             # Azphalt app-release source with JDK 21 and API 37.2 SDK installation.
             "98c7d07f00c0720691142ddefb3f76bac49c7cf47bb5c9e1d5e68cf49c5eb536",
+            "a57d43996f5e210dae163ca23ecc843eb926cc5143ace96e3803ecc369e0b979",
             "91d73e21d7385b0155e9193b8d718f1e9d3ecb5fce92401f0fc06d9bd41aadb8",
             "d8c9826d6991f1fd657934457f0a73d3e018ccbc802e0186c4b40a501d621337",
             # HereLiesAz/morphont:.github/workflows/desktop-release.yml — Compose Desktop installers
@@ -1395,6 +1400,7 @@ PURPOSE_PROFILES["4e221871e3f6cbfb9946b3410bb350af49f3d43c603774cac0045f571b63f9
 PURPOSE_PROFILES["98c7d07f00c0720691142ddefb3f76bac49c7cf47bb5c9e1d5e68cf49c5eb536"] = PURPOSE_PROFILES["2150463fc5eba564d0d1a6069b40aef1f36333d8a30d0f2cd0ec8938000a802b"]
 PURPOSE_PROFILES["ecd857b014d32f0f4ef2fd3d66dfd00b596bb49fca34a56d83f511ec14ba05bd"] = PURPOSE_PROFILES["37131af38d354a990188382a11ac85f23a67e4e72d054eb32b614b7ca17a6a61"]
 PURPOSE_PROFILES["95b4ec957725970357df6219b173b3e80abe2853ad87812113b7cecfb53e8900"] = PURPOSE_PROFILES["c8435d12d12aaeebac528e3c1f0dac2701d7653fb2c49586312ccf359b892130"]
+PURPOSE_PROFILES["54c09cfa8690e222f610ac254024d314f479bba7ebcd4c041c2512256e92d82a"] = PURPOSE_PROFILES["95b4ec957725970357df6219b173b3e80abe2853ad87812113b7cecfb53e8900"]
 
 GENERAL_CURATED_NAMES: Final[dict[str, str]] = {
     ".github/workflows/jules-glee.yml": "Glee Audit",
@@ -1482,3 +1488,8 @@ def purpose_profile_for_source(source_sha256: str) -> dict[str, object] | None:
 def uses_purpose_profile(path: str) -> bool:
     rule = SEMANTIC_WORKFLOWS.get(path)
     return bool(rule and rule.get("generalized"))
+
+# Narrowed main-push release triggers; aliases retain the existing project build profiles.
+PURPOSE_PROFILES["4c526da8887bef3484fade080b30662f8a8579ed8747ee9bde334c3e3b0a15b1"] = PURPOSE_PROFILES["f637fcde293eeaaa50671b2f6313751cd044a6419c37ebba3678dd702940d94a"]
+PURPOSE_PROFILES["65705d89ce197bd3182605ff1126a62cf538b2ae3f074f4299018b5f4885b376"] = PURPOSE_PROFILES["e08a634fe8fb99a0752804e8cb65714b4f33a05b2ebc8c54e85c9a25848fa601"]
+PURPOSE_PROFILES["a57d43996f5e210dae163ca23ecc843eb926cc5143ace96e3803ecc369e0b979"] = PURPOSE_PROFILES["98c7d07f00c0720691142ddefb3f76bac49c7cf47bb5c9e1d5e68cf49c5eb536"]

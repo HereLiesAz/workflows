@@ -3,9 +3,22 @@ name: Build & Publish AAB (Play)
 # Builds a SIGNED Android App Bundle and publishes it to Play.
 on:
   push:
-    branches: [ main ]
-    paths-ignore:
-      - version.properties
+    branches: [main]
+    paths:
+      - "app/**"
+      - "core/**"
+      - "feature/**"
+      - "config/**"
+      - "collab/**"
+      - "gradle/**"
+      - ".github/scripts/**"
+      - "**/*.gradle"
+      - "**/*.gradle.kts"
+      - "gradle.properties"
+      - "build.gradle.kts"
+      - "settings.gradle.kts"
+      - "gradlew"
+      - "gradlew.bat"
   workflow_dispatch:
     inputs:
       publish:

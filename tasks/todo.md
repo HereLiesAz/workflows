@@ -17,4 +17,5 @@
 - [x] Update the registered Azphalt workflow source snapshots and generated CI workflow to JDK 21.
 - [x] Update all staged Infinite Prompts Android and desktop release profiles to JDK 21.
 - [x] Centralize GraffitiXR's CPU-only distortion-head smoke workflow through the reviewed `ci-matrix` profile, eliminating the second local CI lane.
-- [ ] Verify central workflow validation, target tracker sync, and the routed distortion-head smoke run.
+- [x] Raise Azphalt's storefront compileSdk to API 37.2 and install that platform in its central CI and app-release build legs.
+- [ ] Merge the paired Azphalt API 37.2 target change, then verify central workflow validation, target tracker sync, and the routed distortion-head smoke run.

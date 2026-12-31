@@ -26,6 +26,8 @@
 - [x] Regenerate `worker/src/event-consumers.js` so Azphalt's newly target-local `ci.yml` is recorded in the Worker CI-status ledger.
 - [x] Merge GraffitiXR tracker PR #2266; central smoke dispatch reached `Prepare` but failed because the PyTorch CPU index no longer serves pinned `torch==2.8.0`.
 - [x] Update the registered smoke source to `torch==2.9.1+cpu` and refresh its manifest digest and purpose-profile alias.
+- [x] Align the `ci-matrix` profile's `pre_command` with the source snapshot; the first rerun exposed that the profile still overrode the source with `torch==2.8.0`.
+- [x] Add a regression assertion for the effective `distortion-head-smoke` profile command.
 - [ ] Merge the matching GraffitiXR tracker digest update and verify the CPU smoke plus ONNX artifact upload.
 
 - [x] Narrow GraffitiXR Play/APK release triggers to Android source/build files so tracker-only workflow changes do not publish releases.

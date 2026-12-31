@@ -298,6 +298,8 @@ SEMANTIC_WORKFLOWS: Final[dict[str, dict[str, object]]] = {
             # HereLiesAz/azphalt:.github/workflows/ci.yml — the pnpm workspace, the conformance
             # fixtures and the Compose storefront (purpose profile below).
             "37131af38d354a990188382a11ac85f23a67e4e72d054eb32b614b7ca17a6a61",
+            # Azphalt CI source after JDK 21 and API 37.2 SDK setup.
+            "ecd857b014d32f0f4ef2fd3d66dfd00b596bb49fca34a56d83f511ec14ba05bd",
             "60c8cb4ab8364f08369e2fae3b9a8322825d0a596405966da26a7889e98501a8",
             "b662b29aa007235e906bac5ae76e05b1f0573f4599f76125dfbeda4acfd89864",
             # HereLiesAz/GraffitiXR:.github/workflows/distortion-head-smoke.yml — CPU smoke,
@@ -1389,6 +1391,7 @@ PURPOSE_PROFILES["dbc249a3b37c86235ed2cee281b8051ddb656124780c28ac529026f965e285
 PURPOSE_PROFILES["264ea94dabf740a867036e7b2019817fa7687865414d719062d571a51cb9cee7"] = PURPOSE_PROFILES["6649c58e422ab9b7f0b9ffcd8063f5af06360d14d60d48a054e8668342379c1d"]
 PURPOSE_PROFILES["4e221871e3f6cbfb9946b3410bb350af49f3d43c603774cac0045f571b63f9c6"] = PURPOSE_PROFILES["2e0dbfd3bdf85dc17d80ad765ab390f518c724cca7a4e6b5680ff91a1f384948"]
 PURPOSE_PROFILES["98c7d07f00c0720691142ddefb3f76bac49c7cf47bb5c9e1d5e68cf49c5eb536"] = PURPOSE_PROFILES["2150463fc5eba564d0d1a6069b40aef1f36333d8a30d0f2cd0ec8938000a802b"]
+PURPOSE_PROFILES["ecd857b014d32f0f4ef2fd3d66dfd00b596bb49fca34a56d83f511ec14ba05bd"] = PURPOSE_PROFILES["37131af38d354a990188382a11ac85f23a67e4e72d054eb32b614b7ca17a6a61"]
 
 GENERAL_CURATED_NAMES: Final[dict[str, str]] = {
     ".github/workflows/jules-glee.yml": "Glee Audit",

@@ -46,6 +46,7 @@ assert target_ci_reason(moved, None, {"central_ci": True}), "central_ci needs th
 for _hash in (
     "2f7350d3dcefaff348cdf107e321f2320b84af6d737bae3208b286930ce04d0b",
     "d2cabcbb053ecb592e8d5d21f49420f2c8ffad732ac431de067d9bd481f72544",
+    "c8435d12d12aaeebac528e3c1f0dac2701d7653fb2c49586312ccf359b892130",
 ):
     assert reviewed_override_for_source(_hash) == CI_VALIDATION_WORKFLOW
     _profile = purpose_profile_for_source(_hash)

@@ -329,8 +329,10 @@ jobs:
       - name: Generate exact registry routing filters for Worker tests
         run: python scripts/generate_event_consumers.py --routing --direct
 
-      - name: Regression-test target-local CI classification
+      - name: Regression-test CodeQL SARIF compatibility
         run: python scripts/test_codeql_sarif_compatibility.py
+
+      - name: Regression-test target-local CI classification
         run: python scripts/test_target_ci.py
 
       - name: Check the gateway schedule matches registered crons

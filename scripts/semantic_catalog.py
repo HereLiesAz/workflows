@@ -232,6 +232,8 @@ SEMANTIC_WORKFLOWS: Final[dict[str, dict[str, object]]] = {
             "6649c58e422ab9b7f0b9ffcd8063f5af06360d14d60d48a054e8668342379c1d",
             # Current registered Azphalt source; retains the reviewed manual Kotlin build.
             "dbc249a3b37c86235ed2cee281b8051ddb656124780c28ac529026f965e2852e",
+            # Current source after the JDK 21 runner update.
+            "264ea94dabf740a867036e7b2019817fa7687865414d719062d571a51cb9cee7",
         },
     },
     ".github/workflows/website-sftp-deploy.yml": {
@@ -306,6 +308,8 @@ SEMANTIC_WORKFLOWS: Final[dict[str, dict[str, object]]] = {
     ".github/workflows/multi-platform-app-release.yml": {
         "name": "Multi-Platform App Release",
         "canonical_hash": "2150463fc5eba564d0d1a6069b40aef1f36333d8a30d0f2cd0ec8938000a802b",
+            # Azphalt app-release source with JDK 21 and API 37.2 SDK installation.
+            "98c7d07f00c0720691142ddefb3f76bac49c7cf47bb5c9e1d5e68cf49c5eb536",
         "generalized": True,
         "source_hashes": {
             # Infinite Prompts: exact reviewed desktop-release trigger; the central executor builds all four architectures.
@@ -1382,7 +1386,9 @@ PURPOSE_PROFILES: Final[dict[str, dict[str, object]]] = {
 
 # The current registered source retains the reviewed nested-build profile.
 PURPOSE_PROFILES["dbc249a3b37c86235ed2cee281b8051ddb656124780c28ac529026f965e2852e"] = PURPOSE_PROFILES["6649c58e422ab9b7f0b9ffcd8063f5af06360d14d60d48a054e8668342379c1d"]
+PURPOSE_PROFILES["264ea94dabf740a867036e7b2019817fa7687865414d719062d571a51cb9cee7"] = PURPOSE_PROFILES["6649c58e422ab9b7f0b9ffcd8063f5af06360d14d60d48a054e8668342379c1d"]
 PURPOSE_PROFILES["4e221871e3f6cbfb9946b3410bb350af49f3d43c603774cac0045f571b63f9c6"] = PURPOSE_PROFILES["2e0dbfd3bdf85dc17d80ad765ab390f518c724cca7a4e6b5680ff91a1f384948"]
+PURPOSE_PROFILES["98c7d07f00c0720691142ddefb3f76bac49c7cf47bb5c9e1d5e68cf49c5eb536"] = PURPOSE_PROFILES["2150463fc5eba564d0d1a6069b40aef1f36333d8a30d0f2cd0ec8938000a802b"]
 
 GENERAL_CURATED_NAMES: Final[dict[str, str]] = {
     ".github/workflows/jules-glee.yml": "Glee Audit",

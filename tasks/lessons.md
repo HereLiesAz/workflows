@@ -77,3 +77,5 @@ Rules written after corrections. Read before changing controller workflows or re
 - 2026-12-31: When adding a semantic purpose profile, anchor the insertion to the actual `PURPOSE_PROFILES` assignment and its closing brace, not a later helper-function marker that may close a different collection. Keep a source-hash regression assertion in `test_target_ci.py` so the profile remains discoverable.
 
 - 2026-12-31: Any registry manifest change to a workflow's `status` or `ci` classification must regenerate `worker/src/event-consumers.js`; the event list can stay identical while the target-local CI ledger metadata changes.
+
+- 2026-12-31: Editing a registered workflow source snapshot changes its digest. Update the registry manifest `source_sha256`, semantic workflow source-hash set, matching purpose-profile alias, and target tracker `central-source-sha256` together; the hardening test validates the whole chain.

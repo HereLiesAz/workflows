@@ -308,8 +308,6 @@ SEMANTIC_WORKFLOWS: Final[dict[str, dict[str, object]]] = {
     ".github/workflows/multi-platform-app-release.yml": {
         "name": "Multi-Platform App Release",
         "canonical_hash": "2150463fc5eba564d0d1a6069b40aef1f36333d8a30d0f2cd0ec8938000a802b",
-            # Azphalt app-release source with JDK 21 and API 37.2 SDK installation.
-            "98c7d07f00c0720691142ddefb3f76bac49c7cf47bb5c9e1d5e68cf49c5eb536",
         "generalized": True,
         "source_hashes": {
             # Infinite Prompts: exact reviewed desktop-release trigger; the central executor builds all four architectures.
@@ -322,6 +320,8 @@ SEMANTIC_WORKFLOWS: Final[dict[str, dict[str, object]]] = {
             # (Windows, macOS, Linux), webOS/Tizen TV packages and the Roku channel.
             "7d870343f471c1c3f1a3d2e0a6712af45c74b500a3b0b32f6069ac3493eb09c0",
             "2150463fc5eba564d0d1a6069b40aef1f36333d8a30d0f2cd0ec8938000a802b",
+            # Azphalt app-release source with JDK 21 and API 37.2 SDK installation.
+            "98c7d07f00c0720691142ddefb3f76bac49c7cf47bb5c9e1d5e68cf49c5eb536",
             "91d73e21d7385b0155e9193b8d718f1e9d3ecb5fce92401f0fc06d9bd41aadb8",
             "d8c9826d6991f1fd657934457f0a73d3e018ccbc802e0186c4b40a501d621337",
             # HereLiesAz/morphont:.github/workflows/desktop-release.yml — Compose Desktop installers

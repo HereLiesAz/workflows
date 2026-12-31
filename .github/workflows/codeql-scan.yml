@@ -257,7 +257,7 @@ jobs:
         run: echo "::warning::Kotlin extraction is temporarily disabled for Azphalt because CodeQL 2.27.7 does not support Kotlin 2.5.0. Java analysis and the other configured languages remain enabled."
 
       - name: Initialize CodeQL
-        uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.1
+        uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           languages: ${{ matrix.language }}
       - name: Build analyzed project when required
@@ -287,7 +287,7 @@ jobs:
           fi
       - name: Autobuild compiled language
         if: ${{ steps.build.outputs.manual != 'true' && contains(fromJSON('["c-cpp","csharp","go","java-kotlin","rust","swift"]'), matrix.language) }}
-        uses: github/codeql-action/autobuild@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.1
+        uses: github/codeql-action/autobuild@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
       # codeql-action/analyze's built-in `upload: always` (the
       # default) POSTs results using the GITHUB_REPOSITORY/GITHUB_SHA
       # of the *running* workflow — which for a central-dispatch run is
@@ -301,7 +301,7 @@ jobs:
       # instead, and the next step uploads it explicitly to the real
       # target repository/commit via the REST API.
       - name: Perform CodeQL analysis
-        uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.1
+        uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           category: /language:${{ matrix.language }}
           upload: never

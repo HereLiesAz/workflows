@@ -4,7 +4,7 @@
     "id": 1085343418,
     "full_name": "HereLiesAz/IDEaz"
   },
-  "updated_at": "2026-12-31T04:37:32.428Z",
+  "updated_at": "2026-12-31T04:37:35.998Z",
   "workflows": {
     ".github/workflows/pr-ci.yml": {
       "name": "PR CI",
@@ -44,15 +44,22 @@
           "jobs": {
             "build": {
               "run_attempt": 1,
-              "status": "in_progress",
-              "conclusion": null,
+              "status": "completed",
+              "conclusion": "failure",
               "html_url": "https://github.com/HereLiesAz/IDEaz/actions/runs/52902184008/job/163779344062",
               "started_at": "2026-12-31T04:34:03Z",
-              "completed_at": null,
-              "steps_completed": 0,
-              "steps_total": 1,
-              "current_step": "Set up job",
-              "failed_steps": []
+              "completed_at": "2026-12-31T04:37:29Z",
+              "steps_completed": 10,
+              "steps_total": 10,
+              "current_step": null,
+              "failed_steps": [
+                {
+                  "name": "Unit tests and debug build",
+                  "conclusion": "failure",
+                  "number": 5,
+                  "completed_at": "2026-12-31T04:37:26Z"
+                }
+              ]
             }
           },
           "reports": {
@@ -75,7 +82,7 @@
           "conclusion": "failure",
           "html_url": "https://github.com/HereLiesAz/IDEaz/actions/runs/52902184008",
           "started_at": "2026-12-31T04:33:57Z",
-          "updated_at": "2026-12-31T04:37:30Z"
+          "updated_at": "2026-12-31T04:37:35.998Z"
         },
         {
           "run_id": 52901465044,

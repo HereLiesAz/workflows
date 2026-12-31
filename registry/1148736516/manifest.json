@@ -1,5 +1,5 @@
 {
-  "last_sync_at": "2026-12-27T22:00:35+00:00",
+  "last_sync_at": "2026-12-31T21:40:32+00:00",
   "repository": {
     "default_branch": "main",
     "full_name": "HereLiesAz/hereliesaz.github.io",
@@ -10,6 +10,16 @@
   "schema": 2,
   "worker_url_configured": true,
   "workflows": {
+    ".github/workflows/android-verify.yml": {
+      "ci": true,
+      "name": "Android admin verification",
+      "reason": "declares CI with the ci-report action; CI runs in the target repository",
+      "registry_source": "registry/1148736516/android-verify-e309c8c7.source.yml",
+      "required_secrets": [],
+      "source_sha256": "e78e74865e0452c441c2441239d7ceb44f63f9f444459cf6a04d08786f8c8776",
+      "status": "local",
+      "updated_at": "2026-12-31T21:40:27+00:00"
+    },
     ".github/workflows/dedup_scan.yml": {
       "binding": "repository",
       "central_workflow": ".github/workflows/hereliesaz-github-io-dedup-scan.yml",
@@ -19,7 +29,7 @@
       "registry_source": "registry/1148736516/dedup_scan-ef9cdf45.source.yml",
       "source_sha256": "64ee29958462a0b479fe133d5ca5f507e4700a988fc60d36a30382dd50e2b48d",
       "status": "active",
-      "updated_at": "2026-12-27T22:00:30+00:00"
+      "updated_at": "2026-12-31T21:40:28+00:00"
     },
     ".github/workflows/deploy.yml": {
       "blockers": [
@@ -30,17 +40,17 @@
       "registry_source": "registry/1148736516/deploy-f130ad0d.source.yml",
       "source_sha256": "a0bc703a6f9f7ec36aaa2ede4d07c918d81b5fa8da073a1624ed40960bd4b267",
       "status": "local",
-      "updated_at": "2026-12-27T22:00:31+00:00"
+      "updated_at": "2026-12-31T21:40:29+00:00"
     },
     ".github/workflows/label.yml": {
       "blockers": [
-        "job 'label__label' step 1 uses repository-bound action 'actions/labeler@bf12e9b00b37c5c0ca2b87b79b2daf7891dbda13'"
+        "job 'label' step 1 uses repository-bound action 'actions/labeler@bf12e9b00b37c5c0ca2b87b79b2daf7891dbda13'"
       ],
       "name": "Labeler",
       "registry_source": "registry/1148736516/label-04cea97c.source.yml",
-      "source_sha256": "a079d204796f50dcbc9c706cc58ebea551f8b642b3eda8d06d2b7250095f2ed1",
+      "source_sha256": "8c38c67132be4b5306173f402dffb66ee0ec3de77075c5b81777c578a7787ced",
       "status": "local",
-      "updated_at": "2026-12-27T22:00:31+00:00"
+      "updated_at": "2026-12-31T21:40:29+00:00"
     },
     ".github/workflows/publish_admin_staging.yml": {
       "binding": "repository",
@@ -51,7 +61,7 @@
       "registry_source": "registry/1148736516/publish_admin_staging-b67d7468.source.yml",
       "source_sha256": "0e5a476aa9356266b64c60ada22b39521fe088529f449d9bf68b9e576814c464",
       "status": "active",
-      "updated_at": "2026-12-27T22:00:32+00:00"
+      "updated_at": "2026-12-31T21:40:30+00:00"
     },
     ".github/workflows/remove_painting.yml": {
       "binding": "repository",
@@ -62,7 +72,7 @@
       "registry_source": "registry/1148736516/remove_painting-14ebc6c0.source.yml",
       "source_sha256": "7a7b1b4c069c90d543d5c264ede087427fec305f152c02207c4dc7fc7bbaf0e0",
       "status": "active",
-      "updated_at": "2026-12-27T22:00:33+00:00"
+      "updated_at": "2026-12-31T21:40:31+00:00"
     },
     ".github/workflows/theater_bake.yml": {
       "binding": "repository",
@@ -73,7 +83,7 @@
       "registry_source": "registry/1148736516/theater_bake-b037f320.source.yml",
       "source_sha256": "e45843dd83ceec9c81cdeb67f774f9c0f4dc45b56fd366fcfbae6fcef6ab8b73",
       "status": "active",
-      "updated_at": "2026-12-27T22:00:35+00:00"
+      "updated_at": "2026-12-31T21:40:32+00:00"
     }
   }
 }

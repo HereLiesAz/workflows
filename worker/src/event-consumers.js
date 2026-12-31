@@ -1378,6 +1378,12 @@ export const EVENT_CONSUMERS = {
     "events": [
       "push",
       "workflow_dispatch"
+    ],
+    "ci": [
+      {
+        "path": ".github/workflows/web-ci.yml",
+        "name": "Web CI"
+      }
     ]
   },
   "1345844890": {

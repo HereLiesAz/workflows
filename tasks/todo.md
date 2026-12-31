@@ -32,3 +32,10 @@
 
 - [x] Narrow GraffitiXR Play/APK release triggers to Android source/build files so tracker-only workflow changes do not publish releases.
 - [x] Narrow Azphalt multi-platform app-release trigger to storefront Compose app/workspace build inputs; ignore docs and retired generated output.
+
+
+## Lunch Heir upstream sync conflicts (2026-12-31)
+
+- [x] Preserve the three overlapping downstream files for the initial upstream history merge so backup, smart-folder and themed-icon behavior is not silently overwritten.
+- [ ] After the history merge, manually reconcile upstream `LauncherDbMigration` and deck-install API changes with Lunch Heir's downstream behavior in `LawnchairApp.kt`, `ModelDbController.java` and `PackageUpdatedTask.java`.
+- [ ] Remove the three temporary conflict-quarantine paths from the Lunch Heir `preserve_paths` profile and verify the next upstream sync.

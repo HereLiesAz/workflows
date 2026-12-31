@@ -53,6 +53,15 @@ folder gesture sources into `gestures/folder`, downstream-only Kotlin files rema
 their original `folder` path (their declared package remains `app.lawnchair.folder`).
 This avoids false conflicts and does not choose either side for shared files.
 
+### Temporary shared-file conflict quarantine
+
+The current `16-dev` merge reports semantic conflicts in:
+- `lawnchair/src/app/lawnchair/LawnchairApp.kt` (downstream WorkManager, smart-folder refresh and WebSnapshot scheduling versus upstream lifecycle/recents changes);
+- `src/com/android/launcher3/model/ModelDbController.java` (downstream backup database migration versus upstream `LauncherDbMigration`);
+- `src/com/android/launcher3/model/PackageUpdatedTask.java` (downstream smart-folder filing and themed-icon behavior versus upstream deck-install API changes).
+
+For this one history merge, the profile explicitly preserves those three downstream files so their behavior is not silently discarded. This is a quarantine, not permanent ownership: after the upstream history is merged, manually reconcile the upstream migration and deck API changes into the downstream behavior, then remove all three paths from `preserve_paths`. Do not leave shared core files permanently frozen at old upstream revisions.
+
 ## Tests and operations
 
 Run the integration suite with:

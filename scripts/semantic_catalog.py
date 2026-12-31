@@ -1321,11 +1321,18 @@ PURPOSE_PROFILES: Final[dict[str, dict[str, object]]] = {
         # Downstream-owned automation, release/version state, branding, docs and
         # feature-specific files. Shared source files are deliberately not blanket-
         # preserved: Git merges them normally and unresolved behavioral conflicts fail.
+        # Temporary conflict quarantine: these three shared files contain overlapping
+        # downstream backup/smart-folder behavior and upstream database/deck changes.
+        # Preserve the downstream versions for the history merge, then reconcile the
+        # upstream behavior manually and remove these entries before the next sync.
         # Upstream moves its common folder gesture sources into gestures/folder.
         # Keep downstream-only Kotlin additions at their existing package path.
         "disable_directory_renames": True,
         "preserve_paths": [
             "README.md",
+            "lawnchair/src/app/lawnchair/LawnchairApp.kt",
+            "src/com/android/launcher3/model/ModelDbController.java",
+            "src/com/android/launcher3/model/PackageUpdatedTask.java",
             ".github/workflows",
             ".github/workflow-request.yml",
             "version.properties",

@@ -4,11 +4,34 @@
     "id": 1481805475,
     "full_name": "HereLiesAz/infinite-prompts"
   },
-  "updated_at": "2026-12-31T23:30:41.063Z",
+  "updated_at": "2026-12-31T23:30:47.782Z",
   "workflows": {
     ".github/workflows/ci.yml": {
       "name": "CI",
       "runs": [
+        {
+          "run_id": 53055708712,
+          "jobs": {
+            "wasm-build": {
+              "run_attempt": 1,
+              "status": "queued",
+              "conclusion": null,
+              "html_url": "https://github.com/HereLiesAz/infinite-prompts/actions/runs/53055708712/job/164288425820",
+              "started_at": "2026-12-31T23:30:23Z",
+              "completed_at": null,
+              "steps_completed": 0,
+              "steps_total": 0,
+              "current_step": null,
+              "failed_steps": []
+            }
+          },
+          "reports": {},
+          "created_at": "2026-12-31T23:30:47.782Z",
+          "sha": "03c2c11548c357f5157c7c64aaa217ee9e0efd26",
+          "branch": "codex/android-batch-downloader-orb-targeting",
+          "status": "queued",
+          "updated_at": "2026-12-31T23:30:47.782Z"
+        },
         {
           "run_id": 53055640921,
           "jobs": {
@@ -1226,79 +1249,6 @@
           "conclusion": "failure",
           "html_url": "https://github.com/HereLiesAz/infinite-prompts/actions/runs/53052931685",
           "started_at": "2026-12-31T23:06:02Z"
-        },
-        {
-          "run_id": 53052834661,
-          "jobs": {
-            "desktop-test": {
-              "run_attempt": 1,
-              "status": "queued",
-              "conclusion": null,
-              "html_url": "https://github.com/HereLiesAz/infinite-prompts/actions/runs/53052834661/job/164279067472",
-              "started_at": "2026-12-31T23:05:16Z",
-              "completed_at": null,
-              "steps_completed": 0,
-              "steps_total": 0,
-              "current_step": null,
-              "failed_steps": []
-            },
-            "android-release-smoke": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "success",
-              "html_url": "https://github.com/HereLiesAz/infinite-prompts/actions/runs/53052834661/job/164279067366",
-              "started_at": "2026-12-31T23:05:54Z",
-              "completed_at": "2026-12-31T23:11:12Z",
-              "steps_completed": 12,
-              "steps_total": 12,
-              "current_step": null,
-              "failed_steps": []
-            },
-            "android-test": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "failure",
-              "html_url": "https://github.com/HereLiesAz/infinite-prompts/actions/runs/53052834661/job/164279067294",
-              "started_at": "2026-12-31T23:05:59Z",
-              "completed_at": "2026-12-31T23:08:17Z",
-              "steps_completed": 11,
-              "steps_total": 11,
-              "current_step": null,
-              "failed_steps": [
-                {
-                  "name": "Run ./gradlew --no-daemon :app:testDebugUnitTest",
-                  "conclusion": "failure",
-                  "number": 6,
-                  "completed_at": "2026-12-31T23:08:13Z"
-                }
-              ]
-            },
-            "desktop-package-smoke": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "success",
-              "html_url": "https://github.com/HereLiesAz/infinite-prompts/actions/runs/53052834661/job/164279067306",
-              "started_at": "2026-12-31T23:06:11Z",
-              "completed_at": "2026-12-31T23:08:45Z",
-              "steps_completed": 8,
-              "steps_total": 8,
-              "current_step": null,
-              "failed_steps": []
-            }
-          },
-          "reports": {},
-          "created_at": "2026-12-31T23:05:43.488Z",
-          "sha": "8e3ce4d84f2744f83ac9eb0d6de45b31df24017b",
-          "branch": "codex/convey-orb-contextual-morph",
-          "status": "completed",
-          "updated_at": "2026-12-31T23:11:15.056Z",
-          "source_updated_at": "2026-12-31T23:11:12Z",
-          "run_number": 259,
-          "run_attempt": 1,
-          "event": "pull_request",
-          "conclusion": "failure",
-          "html_url": "https://github.com/HereLiesAz/infinite-prompts/actions/runs/53052834661",
-          "started_at": "2026-12-31T23:05:15Z"
         }
       ]
     }

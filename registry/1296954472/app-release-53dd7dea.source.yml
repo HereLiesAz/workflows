@@ -15,6 +15,21 @@ on:
   push:
     branches:
       - main
+    paths:
+      - "apps/storefront-cmp/**"
+      - "packages/**"
+      - "gradle/**"
+      - "**/*.gradle"
+      - "**/*.gradle.kts"
+      - "gradle.properties"
+      - "build.gradle.kts"
+      - "settings.gradle.kts"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - "package.json"
+      - ".changeset/**"
+      - ".github/scripts/**"
+      - "tools/version.mjs"
   workflow_dispatch:
 
 # Serialised and never cancelled: this pushes to the branch it triggers on, so two overlapping runs

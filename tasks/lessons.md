@@ -89,3 +89,5 @@ Rules written after corrections. Read before changing controller workflows or re
 - 2026-12-31: Central dispatch honors the registered workflow's `paths` filters only when changed-file data is available. Release trackers must use positive source/build path filters, not `paths-ignore: version.properties` alone or an unfiltered `push`; otherwise unrelated tracker/doc pushes can publish app releases. Keep target tracker, central source snapshot, manifest digest, and semantic profile alias synchronized.
 
 - 2026-12-31: A registered `ci-matrix` purpose profile can override the source workflow's `pre_command`. When changing a central workflow dependency, update both the source snapshot and the effective semantic profile, then assert the profile's final command in controller tests.
+
+- 2026-12-31: When upstream and downstream edits overlap in shared application files, do not resolve by selecting either whole side. If an immediate history merge needs a temporary path quarantine, explicitly mark it temporary, preserve downstream behavior, then schedule a manual semantic merge and remove the quarantine before the next sync.

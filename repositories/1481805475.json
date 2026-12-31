@@ -4,7 +4,7 @@
     "id": 1481805475,
     "full_name": "HereLiesAz/infinite-prompts"
   },
-  "updated_at": "2026-12-31T22:41:25.464Z",
+  "updated_at": "2026-12-31T22:41:55.180Z",
   "workflows": {
     ".github/workflows/ci.yml": {
       "name": "CI",
@@ -14,15 +14,22 @@
           "jobs": {
             "android-test": {
               "run_attempt": 1,
-              "status": "in_progress",
-              "conclusion": null,
+              "status": "completed",
+              "conclusion": "failure",
               "html_url": "https://github.com/HereLiesAz/infinite-prompts/actions/runs/53049758424/job/164268972434",
               "started_at": "2026-12-31T22:39:18Z",
-              "completed_at": null,
-              "steps_completed": 0,
-              "steps_total": 1,
-              "current_step": "Set up job",
-              "failed_steps": []
+              "completed_at": "2026-12-31T22:41:53Z",
+              "steps_completed": 11,
+              "steps_total": 11,
+              "current_step": null,
+              "failed_steps": [
+                {
+                  "name": "Run ./gradlew --no-daemon :app:testDebugUnitTest",
+                  "conclusion": "failure",
+                  "number": 6,
+                  "completed_at": "2026-12-31T22:41:50Z"
+                }
+              ]
             },
             "shared-test": {
               "run_attempt": 1,
@@ -122,7 +129,7 @@
           "sha": "6b0292a02156beaeefe504d7a8ecd2f04c47267c",
           "branch": "codex/convey-orb-contextual-morph",
           "status": "in_progress",
-          "updated_at": "2026-12-31T22:41:25.464Z",
+          "updated_at": "2026-12-31T22:41:55.180Z",
           "event": "pull_request",
           "source_updated_at": "2026-12-31T22:40:32Z",
           "run_number": 215,

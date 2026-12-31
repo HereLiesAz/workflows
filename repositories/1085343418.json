@@ -4,11 +4,28 @@
     "id": 1085343418,
     "full_name": "HereLiesAz/IDEaz"
   },
-  "updated_at": "2026-12-31T04:50:08.532Z",
+  "updated_at": "2026-12-31T04:50:24.714Z",
   "workflows": {
     ".github/workflows/pr-ci.yml": {
       "name": "PR CI",
       "runs": [
+        {
+          "run_id": 52904153543,
+          "jobs": {},
+          "reports": {},
+          "created_at": "2026-12-31T04:50:24.714Z",
+          "source_updated_at": "2026-12-31T04:50:23Z",
+          "run_number": 211,
+          "run_attempt": 1,
+          "event": "pull_request",
+          "branch": "fix/android-compile-sdk-37-2",
+          "sha": "2a7cfc55ebf570fdcd655144e3d4be7045ab4e57",
+          "status": "queued",
+          "conclusion": null,
+          "html_url": "https://github.com/HereLiesAz/IDEaz/actions/runs/52904153543",
+          "started_at": "2026-12-31T04:50:23Z",
+          "updated_at": "2026-12-31T04:50:23Z"
+        },
         {
           "run_id": 52903616741,
           "jobs": {
@@ -833,51 +850,6 @@
           "html_url": "https://github.com/HereLiesAz/IDEaz/actions/runs/52759521978",
           "started_at": "2026-12-30T13:26:21Z",
           "updated_at": "2026-12-30T13:27:59Z"
-        },
-        {
-          "run_id": 52759374481,
-          "jobs": {
-            "build": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "failure",
-              "html_url": "https://github.com/HereLiesAz/IDEaz/actions/runs/52759374481/job/163295905637",
-              "started_at": "2026-12-30T13:25:34Z",
-              "completed_at": "2026-12-30T13:26:57Z",
-              "steps_completed": 10,
-              "steps_total": 10,
-              "current_step": null,
-              "failed_steps": [
-                {
-                  "name": "Unit tests and debug build",
-                  "conclusion": "failure",
-                  "number": 5,
-                  "completed_at": "2026-12-30T13:26:52Z"
-                }
-              ]
-            }
-          },
-          "reports": {
-            "build": {
-              "status": "failure",
-              "summary": ":app:testDebugUnitTest :app:assembleDebug failure",
-              "data": null,
-              "run_attempt": "1",
-              "reported_at": "2026-12-30T13:26:53.436Z"
-            }
-          },
-          "created_at": "2026-12-30T13:25:35.853Z",
-          "source_updated_at": "2026-12-30T13:26:57Z",
-          "run_number": 190,
-          "run_attempt": 1,
-          "event": "pull_request",
-          "branch": "dependabot/gradle/org.jetbrains.compose-1.13.0",
-          "sha": "d8937a14766e98d3f8093d93e72b8f8e9cc4974b",
-          "status": "completed",
-          "conclusion": "failure",
-          "html_url": "https://github.com/HereLiesAz/IDEaz/actions/runs/52759374481",
-          "started_at": "2026-12-30T13:25:27Z",
-          "updated_at": "2026-12-30T13:26:57Z"
         }
       ]
     }

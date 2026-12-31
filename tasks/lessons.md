@@ -83,3 +83,5 @@ Rules written after corrections. Read before changing controller workflows or re
 - 2026-12-31: Do not leave a smoke workflow tied only to a deleted feature branch. Retarget it to a maintained branch or dispatch path, and update the registered source snapshot, manifest digest, semantic source-hash set, purpose-profile alias, and target tracker header as one change.
 
 - 2026-12-31: A workflow reclassified as target-local must not retain a generated central executor. Remove the orphan executor rather than inventing an active manifest binding; the target-local workflow remains the source of CI truth.
+
+- 2026-12-31: For PyTorch CPU-only CI, pin a wheel that is currently published on `https://download.pytorch.org/whl/cpu` for the selected Python version. A stale exact pin fails before the smoke starts; verify the index and update the registered workflow source hash, manifest, semantic profile alias, and target tracker digest together.

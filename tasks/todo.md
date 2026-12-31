@@ -22,3 +22,11 @@
 - [x] Raise Azphalt's storefront compileSdk to API 37.2 and install that platform in its central CI and app-release build legs.
 - [x] Merge Azphalt PR #415 after the API 37.2 Android metadata/compile verification workflow passed; verify the resulting central Android release builds.
 - [ ] Trigger and verify the routed GraffitiXR distortion-head smoke on `distortion/pruna-backbone` or via manual dispatch.
+
+
+## Azphalt CodeQL Kotlin 2.5 compatibility (2026-12-31)
+
+- [x] Pin CodeQL Action v4.39.7, including the security fix in the latest stable action release.
+- [x] Apply the upstream Kotlin-version diagnostic workaround only to Azphalt's registered `java-kotlin` scan: continue init/analyze only for the exact profile flag and validate SARIF before upload.
+- [x] Keep JDK 21 and all other CodeQL languages unchanged; fail on missing SARIF or any unexpected error-level tool notification.
+- [ ] Verify the central Azphalt CodeQL run after the profile/template change is merged; Kotlin analysis remains incomplete until CodeQL ships Kotlin 2.5.0 support (upstream issue #23167).

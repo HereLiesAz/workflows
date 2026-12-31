@@ -235,8 +235,9 @@ def test_lunchheir_profile_and_reviewed_binding() -> None:
     expected = "3aef79ff141cf954965c5a5a548b7d6ae49cf2876438c3e206d5074496dda2e6"
     assert digest == expected, f"reviewed target source hash changed: {digest}"
     assert expected in catalog
-    assert '"push":' in source.read_text(encoding="utf-8")
-    assert '"upstream-sync.yml"' in source.read_text(encoding="utf-8")
+    reviewed_source = source.read_text(encoding="utf-8")
+    assert '  push:\n' in reviewed_source
+    assert '"upstream-sync.yml"' in reviewed_source
     assert '"upstream_repository": "LawnchairLauncher/lawnchair"' in catalog
     assert '"upstream_branch": "16-dev"' in catalog
     assert '"target_branch": "16-dev"' in catalog

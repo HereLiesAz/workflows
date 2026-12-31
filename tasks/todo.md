@@ -27,3 +27,6 @@
 - [x] Merge GraffitiXR tracker PR #2266; central smoke dispatch reached `Prepare` but failed because the PyTorch CPU index no longer serves pinned `torch==2.8.0`.
 - [x] Update the registered smoke source to `torch==2.9.1+cpu` and refresh its manifest digest and purpose-profile alias.
 - [ ] Merge the matching GraffitiXR tracker digest update and verify the CPU smoke plus ONNX artifact upload.
+
+- [x] Narrow GraffitiXR Play/APK release triggers to Android source/build files so tracker-only workflow changes do not publish releases.
+- [x] Narrow Azphalt multi-platform app-release trigger to storefront Compose app/workspace build inputs; ignore docs and retired generated output.

@@ -22,4 +22,5 @@
 - [x] Raise Azphalt's storefront compileSdk to API 37.2 and install that platform in its central CI and app-release build legs.
 - [x] Merge Azphalt PR #415 after the API 37.2 Android metadata/compile verification workflow passed; verify the resulting central Android release builds.
 - [x] Retarget the GraffitiXR distortion-head smoke to maintained `main`; the configured `distortion/pruna-backbone` branch no longer exists. Update the registered source snapshot, manifest digest, semantic profile mapping, and profile alias together.
+- [x] Remove the orphaned `.github/workflows/azphalt-ci.yml` executor: Azphalt's manifest classifies `.github/workflows/ci.yml` as target-local, so no central CI executor is valid for it.
 - [ ] Merge the matching GraffitiXR tracker update to trigger and verify the central CPU smoke on `main`.

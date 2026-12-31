@@ -91,3 +91,5 @@ Rules written after corrections. Read before changing controller workflows or re
 - 2026-12-31: A registered `ci-matrix` purpose profile can override the source workflow's `pre_command`. When changing a central workflow dependency, update both the source snapshot and the effective semantic profile, then assert the profile's final command in controller tests.
 
 - 2026-12-31: When upstream and downstream edits overlap in shared application files, do not resolve by selecting either whole side. If an immediate history merge needs a temporary path quarantine, explicitly mark it temporary, preserve downstream behavior, then schedule a manual semantic merge and remove the quarantine before the next sync.
+
+- 2026-12-31: When CodeQL's Kotlin extractor lags the compiler, use the documented `CODEQL_EXTRACTOR_JAVA_AGENT_DISABLE_KOTLIN=true` environment switch for the affected `java-kotlin` build rather than continuing past a failed Gradle compile. Keep Java extraction and other languages enabled, emit a visible warning that Kotlin is not scanned, and remove the override when the supported CodeQL bundle ships.

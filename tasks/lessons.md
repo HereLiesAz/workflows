@@ -92,7 +92,7 @@ Rules written after corrections. Read before changing controller workflows or re
 
 - 2026-12-31: When upstream and downstream edits overlap in shared application files, do not resolve by selecting either whole side. If an immediate history merge needs a temporary path quarantine, explicitly mark it temporary, preserve downstream behavior, then schedule a manual semantic merge and remove the quarantine before the next sync.
 
-- 2026-12-31: When CodeQL's Kotlin extractor lags the compiler, use the documented `CODEQL_EXTRACTOR_JAVA_AGENT_DISABLE_KOTLIN=true` environment switch for the affected `java-kotlin` build rather than continuing past a failed Gradle compile. Keep Java extraction and other languages enabled, emit a visible warning that Kotlin is not scanned, and remove the override when the supported CodeQL bundle ships.
+- 2026-12-31: If a project contains Kotlin but no Java sources and the installed CodeQL bundle does not support its Kotlin compiler version, do not disable Kotlin extraction inside the `java-kotlin` job: the Java extractor then sees no source and fails finalization. Omit `java-kotlin` from that project's language matrix, keep other language scans enabled, record the coverage gap explicitly, and re-enable Kotlin when a supported CodeQL bundle is available.
 
 - 2026-12-31: When a centrally managed workflow is scheduled and manually dispatchable but needs immediate post-change verification, add a narrow push trigger for its own tracker file only. Keep the source snapshot, registry digest, semantic profile binding, target tracker triggers, and regression test in sync; avoid broad push triggers that would cause needless syncs or loops.
 

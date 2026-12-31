@@ -166,7 +166,7 @@ class ManifestHashes(unittest.TestCase):
 class ReleaseProfileRegression(unittest.TestCase):
     """Profiles follow the registered source identity and the target build requirements."""
 
-    def test_hardened_azphalt_source_keeps_manual_kotlin_build(self):
+    def test_hardened_azphalt_source_keeps_jdk21_and_skips_unsupported_kotlin(self):
         import semantic_catalog
 
         manifest = json.loads(read("registry/1296954472/manifest.json"))
@@ -178,7 +178,11 @@ class ReleaseProfileRegression(unittest.TestCase):
         self.assertIsNotNone(profile)
         self.assertIn("cd apps/storefront-cmp", profile["build_command"])
         self.assertIn("compileKotlinDesktop :azp:compileKotlin", profile["build_command"])
-        self.assertIn("java-kotlin", profile["languages"])
+        self.assertEqual(profile["java_version"], "21")
+        self.assertEqual(profile["languages"], ["actions", "javascript-typescript"])
+        self.assertTrue(profile["skip_kotlin_scan"])
+        self.assertIn("Kotlin 2.5.0", profile["kotlin_skip_reason"])
+        self.assertNotIn("disable_kotlin_extraction", profile)
 
     def test_kaggle_cli_dependency_is_installed_on_submit_and_collect(self):
         for file in ("ci-validation.yml", "remote-run-result.yml", "kaggle-session-diagnostics.yml"):

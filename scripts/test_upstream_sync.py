@@ -237,7 +237,7 @@ def test_lunchheir_profile_and_reviewed_binding() -> None:
     assert expected in catalog
     reviewed_source = source.read_text(encoding="utf-8")
     assert '  push:\n' in reviewed_source
-    assert '"upstream-sync.yml"' in reviewed_source
+    assert '.github/workflows/upstream-sync.yml' in reviewed_source
     assert '"upstream_repository": "LawnchairLauncher/lawnchair"' in catalog
     assert '"upstream_branch": "16-dev"' in catalog
     assert '"target_branch": "16-dev"' in catalog

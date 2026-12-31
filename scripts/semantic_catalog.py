@@ -307,6 +307,8 @@ SEMANTIC_WORKFLOWS: Final[dict[str, dict[str, object]]] = {
             "c8435d12d12aaeebac528e3c1f0dac2701d7653fb2c49586312ccf359b892130",
             # Maintained-main trigger for the registered distortion-head CPU smoke.
             "95b4ec957725970357df6219b173b3e80abe2853ad87812113b7cecfb53e8900",
+            # PyTorch CPU wheel pin refreshed after 2.8.0 left the index.
+            "54c09cfa8690e222f610ac254024d314f479bba7ebcd4c041c2512256e92d82a",
         },
     },
     ".github/workflows/multi-platform-app-release.yml": {
@@ -1395,6 +1397,7 @@ PURPOSE_PROFILES["4e221871e3f6cbfb9946b3410bb350af49f3d43c603774cac0045f571b63f9
 PURPOSE_PROFILES["98c7d07f00c0720691142ddefb3f76bac49c7cf47bb5c9e1d5e68cf49c5eb536"] = PURPOSE_PROFILES["2150463fc5eba564d0d1a6069b40aef1f36333d8a30d0f2cd0ec8938000a802b"]
 PURPOSE_PROFILES["ecd857b014d32f0f4ef2fd3d66dfd00b596bb49fca34a56d83f511ec14ba05bd"] = PURPOSE_PROFILES["37131af38d354a990188382a11ac85f23a67e4e72d054eb32b614b7ca17a6a61"]
 PURPOSE_PROFILES["95b4ec957725970357df6219b173b3e80abe2853ad87812113b7cecfb53e8900"] = PURPOSE_PROFILES["c8435d12d12aaeebac528e3c1f0dac2701d7653fb2c49586312ccf359b892130"]
+PURPOSE_PROFILES["54c09cfa8690e222f610ac254024d314f479bba7ebcd4c041c2512256e92d82a"] = PURPOSE_PROFILES["95b4ec957725970357df6219b173b3e80abe2853ad87812113b7cecfb53e8900"]
 
 GENERAL_CURATED_NAMES: Final[dict[str, str]] = {
     ".github/workflows/jules-glee.yml": "Glee Audit",

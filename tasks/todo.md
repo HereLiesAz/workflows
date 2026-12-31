@@ -14,8 +14,11 @@
 ## JDK 21 runner standardization (2026-12-31)
 
 - [x] Set Azphalt's registered CI, CodeQL and multi-platform release profiles to JDK 21.
-- [x] Update the registered Azphalt workflow source snapshots and generated CI workflow to JDK 21.
-- [x] Update all staged Infinite Prompts Android and desktop release profiles to JDK 21.
-- [x] Centralize GraffitiXR's CPU-only distortion-head smoke workflow through the reviewed `ci-matrix` profile, eliminating the second local CI lane.
+- [x] Update the registered Azphalt workflow source snapshots, generated CI workflow, registry digests, semantic profile aliases, and target tracker headers.
+- [x] Update Infinite Prompts' active Android GitHub Release profile and all staged Android/desktop release profiles to JDK 21.
+- [x] Merge central workflow PR #417; controller validation, source-hardening checks, Worker event-consumer map checks, and purpose-profile tests passed.
+- [x] Merge GraffitiXR PR #2265; all 12 SphereSLAM 0.29.1 verification hashes are committed, and GitHub Actions passed `:app:checkDebugAarMetadata` and `:app:testDebugUnitTest` with dependency verification enabled.
+- [x] Centralize GraffitiXR's CPU-only distortion-head smoke workflow through the reviewed `ci-matrix` profile, eliminating the second local CI lane while retaining the PrunaSuperPoint branch-writing workflow locally.
 - [x] Raise Azphalt's storefront compileSdk to API 37.2 and install that platform in its central CI and app-release build legs.
-- [ ] Merge the paired Azphalt API 37.2 target change, then verify central workflow validation, target tracker sync, and the routed distortion-head smoke run.
+- [ ] Merge Azphalt PR #415 after its central PR-branch build completes.
+- [ ] Trigger and verify the routed GraffitiXR distortion-head smoke on `distortion/pruna-backbone` or via manual dispatch.

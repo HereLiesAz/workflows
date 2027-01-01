@@ -2,6 +2,7 @@ import { DurableObject, WorkerEntrypoint } from "cloudflare:workers";
 import { RemoteRunRegistryStore } from "./remote-run-registry.js";
 import { applyReport, applyWebhookEvent, ciWorkflowForEvent, reportFromClaims, updateLedger } from "./ci-status.js";
 import { receiveCrashReport } from "./crash-report.js";
+import { receiveShareReport } from "./share-report.js";
 import { claimOnce, releaseOnce } from "./once.js";
 import { receiveTestReport } from "./test-report.js";
 import { EVENT_CONSUMERS } from "./event-consumers.js";
@@ -323,6 +324,15 @@ export default {
           return json({ ok: false, error: "Too many crash reports; try again shortly" }, 429);
         }
         return await receiveCrashReport(request, crashRoute[1], (path, method, body) =>
+          githubApi(env, path, method, body));
+      }
+      const shareRoute = url.pathname.match(/^\/share-report\/([A-Za-z0-9_.-]{1,100})$/);
+      if (request.method === "POST" && shareRoute) {
+        const client = request.headers.get("CF-Connecting-IP") || "unknown";
+        if (!(await claimOnce(env.WEBHOOK_SEEN, `share:${client}:${Math.floor(Date.now() / 60000)}`, 120))) {
+          return json({ ok: false, error: "Too many reports; try again shortly" }, 429);
+        }
+        return await receiveShareReport(request, shareRoute[1], (path, method, body) =>
           githubApi(env, path, method, body));
       }
       const testRoute = url.pathname.match(/^\/test-report\/([A-Za-z0-9_.-]{1,100})$/);

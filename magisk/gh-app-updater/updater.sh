@@ -103,10 +103,10 @@ while :; do
       result=$(pm install -r "$file" 2>&1)
       case "$result" in
         *INSTALL_FAILED_UPDATE_INCOMPATIBLE*)
-          # Android requires a clean reinstall for an incompatible installed package.
-          # This path is reachable only for known non-Play installs (Play was skipped above).
-          # -k retains the app's data directory across uninstall/reinstall.
-          log "REINSTALL_REQUIRED $pkg: Android rejected in-place update; preserving app data"
+          # Android explicitly rejected the installed package's signing identity.
+          # This is the only condition that permits uninstalling a non-Play app.
+          # -k asks Android to retain the app data directory for the reinstall.
+          log "REINSTALL_REQUIRED $pkg: signature incompatibility; preserving app data with uninstall -k"
           uninstall_result=$(pm uninstall -k "$pkg" 2>&1)
           case "$uninstall_result" in
             *Success*)
@@ -118,13 +118,6 @@ while :; do
               result="$uninstall_result"
               ;;
           esac
-          ;;
-      esac
-          else
-            log "UNINSTALL_BLOCKED $pkg: signer differs or cannot be verified; existing app preserved"
-          fi
-          ;;
-      esac
           ;;
       esac
     else

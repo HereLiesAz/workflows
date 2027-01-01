@@ -41,7 +41,7 @@ asset_digest() {
 choose_apk() {
   # Prefer a universal/release APK; never attempt split/config APKs as standalone packages.
   jq -r '[.assets[] | select(.name|test("\\.apk$";"i")) | select(.name|test("(^|[-_.])(config|split)[-_.]";"i")|not)] |
-    sort_by((.name|test("universal";"i")|not),(.name|test("release";"i")|not),.name) | .[0] // empty'
+    sort_by([(.name|test("universal";"i")|not),(.name|test("release";"i")|not),.name]) | .[0] // empty'
 }
 log "Starting public repository scan for $OWNER"
 page=1

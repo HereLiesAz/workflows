@@ -93,6 +93,25 @@ while :; do
       log "UPDATE $pkg $current -> $code from $OWNER/$repo"
       [ "$DRY_RUN" = "1" ] && { rm -f "$file"; continue; }
       result=$(pm install -r "$file" 2>&1)
+      case "$result" in
+        *INSTALL_FAILED_UPDATE_INCOMPATIBLE*)
+          # This is the one failure class where Android requires removing the
+          # existing package before a clean install. Installer attribution was
+          # checked above, and Play Store installs have already been excluded.
+          log "REINSTALL_REQUIRED $pkg: Android rejected in-place update as incompatible; uninstalling this non-Play install"
+          uninstall_result=$(pm uninstall "$pkg" 2>&1)
+          case "$uninstall_result" in
+            *Success*)
+              log "UNINSTALLED_FOR_REINSTALL $pkg"
+              result=$(pm install "$file" 2>&1)
+              ;;
+            *)
+              log "UNINSTALL_FAILED $pkg: $uninstall_result"
+              result="$uninstall_result"
+              ;;
+          esac
+          ;;
+      esac
     else
       log "INSTALL $pkg version=$code from $OWNER/$repo"
       [ "$DRY_RUN" = "1" ] && { rm -f "$file"; continue; }

@@ -7,5 +7,6 @@ done
 grep -q '^id=gh-app-updater$' "$ROOT/module.prop"
 grep -q 'com.android.vending' "$ROOT/updater.sh"
 grep -q 'DIGEST_MISMATCH' "$ROOT/updater.sh"
+grep -q 'INSTALL_FAILED_UPDATE_INCOMPATIBLE' "$ROOT/updater.sh"
 grep -q 'versionCode' "$ROOT/updater.sh"
 echo "Magisk module static checks passed"

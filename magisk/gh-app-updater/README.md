@@ -8,7 +8,7 @@ A root module that scans **public** repositories owned by `HereLiesAz` and insta
 - An installed package with unknown installer attribution is skipped.
 - An update is attempted only when the release APK's versionCode is higher than the installed versionCode.
 - GitHub's release asset SHA-256 digest must be present and must match the downloaded APK.
-- Android Package Manager enforces signing-certificate continuity for updates. A mismatched signer is rejected by Android.
+- Android Package Manager enforces signing-certificate continuity for updates. If and only if an in-place update returns `INSTALL_FAILED_UPDATE_INCOMPATIBLE`, the module uninstalls that already-verified non-Play installation and retries once as a clean install. This can erase app-local data, so it is limited to that explicit Android error. Other failures never trigger uninstall.
 - APK package name and versionCode are read from the APK manifest using `aapt`.
 - Unsupported split APK sets, AABs, and releases without a standalone APK are skipped. The module never guesses how to assemble split packages.
 

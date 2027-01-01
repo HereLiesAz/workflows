@@ -58,7 +58,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.9.1+cpu
-          python -m pip install numpy==1.26.4 opencv-python-headless==4.11.0.86 onnx==1.19.0 'onnxscript>=0.3.2,<0.6'
+          python -m pip install numpy==1.26.4 opencv-python-headless==4.11.0.86 onnx==1.19.0 'onnxscript>=0.3.2,<0.6' 'ml_dtypes>=0.5.3' && python -c 'import ml_dtypes, onnx, onnxscript; assert hasattr(ml_dtypes, "float4_e2m1fn"), "ml_dtypes is missing float4_e2m1fn"'
 
       - name: Train one-batch CPU smoke run
         run: |

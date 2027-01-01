@@ -103,3 +103,5 @@ Rules written after corrections. Read before changing controller workflows or re
 - 2027-01-01: PyTorch 2.9's `torch.onnx.export` requires `onnxscript` in addition to `onnx`. A CPU training smoke can pass through checkpoint creation and still fail at export if the dependency is omitted. Update the registered source workflow and effective `ci-matrix` `pre_command` together, then assert both dependency declarations against the manifest-resolved source hash.
 
 - 2027-01-01: Serialized release queues need a job timeout longer than their maximum polling window. Keep the polling budget, job timeout, and a regression assertion in sync; otherwise a healthy queue can still fail while waiting for earlier releases.
+
+- 2027-01-01: When dependency resolution backtracks to an older transitive package that lacks an API required by a newer exporter, pin the minimum compatible version explicitly in both the registered source and semantic CI profile. Add an import/attribute preflight so dependency drift fails before the expensive smoke stage.

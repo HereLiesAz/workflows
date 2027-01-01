@@ -74,3 +74,6 @@
 - [x] Set the prepare job timeout to 180 minutes so it cannot be killed before the queue window ends.
 - [x] Add a centralization regression assertion for the queue window and job timeout.
 - [ ] Verify the central CI suite and confirm a queued release proceeds after earlier releases finish.
+
+- [x] Pin `ml_dtypes>=0.5.3` in the GraffitiXR source and effective CI profile; the 2027-01-01 rerun otherwise resolved 0.4.1, which lacks ONNX's required `float4_e2m1fn` dtype.
+- [ ] Verify the rerun imports ONNX Script, exports the model, and uploads the ONNX artifact.

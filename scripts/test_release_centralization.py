@@ -1272,4 +1272,10 @@ for _graffitixr_source in (
     assert _profile.get("test_command") == _graffitixr_test_command, (
         f"GraffitiXR release tests must gate this profile: {_graffitixr_source}"
     )
+assert purpose_profile_for_source("4c526da8887bef3484fade080b30662f8a8579ed8747ee9bde334c3e3b0a15b1")["tracks"] == [
+    {"track": "internal", "status": "completed"},
+    {"track": "alpha", "status": "draft"},
+    {"track": "beta", "status": "completed"},
+    {"track": "production", "status": "draft", "preserve_existing": True},
+]
 

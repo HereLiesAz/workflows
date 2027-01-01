@@ -101,3 +101,5 @@ Rules written after corrections. Read before changing controller workflows or re
 - 2026-12-31: When a registered workflow changes its artifact filename, update both the source snapshot and the resolved semantic profile command. A matching source digest does not guarantee the profile command stayed aligned; add a regression test that resolves the manifest's current source hash and compares both paths.
 
 - 2027-01-01: PyTorch 2.9's `torch.onnx.export` requires `onnxscript` in addition to `onnx`. A CPU training smoke can pass through checkpoint creation and still fail at export if the dependency is omitted. Update the registered source workflow and effective `ci-matrix` `pre_command` together, then assert both dependency declarations against the manifest-resolved source hash.
+
+- 2027-01-01: Serialized release queues need a job timeout longer than their maximum polling window. Keep the polling budget, job timeout, and a regression assertion in sync; otherwise a healthy queue can still fail while waiting for earlier releases.

@@ -157,6 +157,7 @@ jobs:
   prepare:
     needs: central_check_start
     runs-on: ubuntu-latest
+    timeout-minutes: 180 # 2h queue window plus preparation/cleanup.
     environment: ${{ inputs.target_repository_name }}
     permissions:
       actions: read
@@ -175,7 +176,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for attempt in $(seq 1 360); do
+          for attempt in $(seq 1 720); do
             gh api "repos/$GITHUB_REPOSITORY/actions/workflows/multi-platform-app-release.yml/runs?per_page=100" > "$RUNNER_TEMP/release-runs.json"
             blockers="$(jq --argjson current "$CURRENT_RUN" --arg title "$QUEUE_TITLE" '[.workflow_runs[] | select((.status == "queued" or .status == "in_progress") and .id < $current and .display_title == $title)] | length' "$RUNNER_TEMP/release-runs.json")"
             if [ "$blockers" -eq 0 ]; then exit 0; fi

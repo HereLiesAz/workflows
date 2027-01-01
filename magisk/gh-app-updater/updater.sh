@@ -35,6 +35,14 @@ installed_version() {
   dumpsys package "$1" 2>/dev/null | awk '
     /versionCode=/ { for(i=1;i<=NF;i++) if($i ~ /^versionCode=/){sub(/^versionCode=/,"",$i); sub(/[^0-9].*/,"",$i); print $i; exit} }'
 }
+installed_base_apk() {
+  pm path "$1" 2>/dev/null | sed -n 's/^package://p' | head -n1
+}
+signer_sha256() {
+  command -v apksigner >/dev/null 2>&1 || return 1
+  apksigner verify --print-certs "$1" 2>/dev/null |
+    sed -n 's/.*certificate SHA-256 digest: *//p' | head -n1 | tr 'A-F' 'a-f'
+}
 asset_digest() {
   printf '%s' "$1" | sed -n 's/^sha256://p'
 }
@@ -95,21 +103,25 @@ while :; do
       result=$(pm install -r "$file" 2>&1)
       case "$result" in
         *INSTALL_FAILED_UPDATE_INCOMPATIBLE*)
-          # This is the one failure class where Android requires removing the
-          # existing package before a clean install. Installer attribution was
-          # checked above, and Play Store installs have already been excluded.
-          log "REINSTALL_REQUIRED $pkg: Android rejected in-place update as incompatible; uninstalling this non-Play install"
-          uninstall_result=$(pm uninstall "$pkg" 2>&1)
-          case "$uninstall_result" in
-            *Success*)
-              log "UNINSTALLED_FOR_REINSTALL $pkg"
-              result=$(pm install "$file" 2>&1)
-              ;;
-            *)
-              log "UNINSTALL_FAILED $pkg: $uninstall_result"
-              result="$uninstall_result"
-              ;;
-          esac
+          # Retry only if apksigner proves that the existing and replacement APKs
+          # have identical signing certificates. Never bypass signer identity.
+          installed_apk=$(installed_base_apk "$pkg")
+          old_signer=""
+          new_signer=""
+          [ -n "$installed_apk" ] && [ -r "$installed_apk" ] && old_signer=$(signer_sha256 "$installed_apk")
+          new_signer=$(signer_sha256 "$file")
+          if [ -n "$old_signer" ] && [ -n "$new_signer" ] && [ "$old_signer" = "$new_signer" ]; then
+            log "REINSTALL_REQUIRED $pkg: verified identical signer; preserving app data"
+            uninstall_result=$(pm uninstall -k "$pkg" 2>&1)
+            case "$uninstall_result" in
+              *Success*) result=$(pm install "$file" 2>&1) ;;
+              *) log "UNINSTALL_FAILED $pkg: $uninstall_result"; result="$uninstall_result" ;;
+            esac
+          else
+            log "UNINSTALL_BLOCKED $pkg: signer differs or cannot be verified; existing app preserved"
+          fi
+          ;;
+      esac
           ;;
       esac
     else

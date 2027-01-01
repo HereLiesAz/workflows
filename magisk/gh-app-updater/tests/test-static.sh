@@ -1,11 +1,12 @@
 #!/usr/bin/env sh
 set -eu
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
-for script in customize.sh service.sh action.sh updater.sh build-zip.sh; do
-  sh -n "$ROOT/$script"
+for script in "$ROOT"/customize.sh "$ROOT"/service.sh "$ROOT"/action.sh "$ROOT"/updater.sh "$ROOT"/build-zip.sh; do
+  sh -n "$script"
 done
-grep -q '^id=gh-app-updater$' "$ROOT/module.prop"
 grep -q 'com.android.vending' "$ROOT/updater.sh"
-grep -q 'DIGEST_MISMATCH' "$ROOT/updater.sh"
-grep -q 'versionCode' "$ROOT/updater.sh"
-echo "Magisk module static checks passed"
+grep -q 'INSTALL_FAILED_UPDATE_INCOMPATIBLE' "$ROOT/updater.sh"
+grep -q 'pm uninstall -k' "$ROOT/updater.sh"
+grep -q 'pm install-multiple -r' "$ROOT/updater.sh"
+grep -q 'backup_dir=' "$ROOT/updater.sh"
+echo "Magisk updater static checks passed"

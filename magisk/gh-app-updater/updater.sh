@@ -93,6 +93,51 @@ while :; do
       log "UPDATE $pkg $current -> $code from $OWNER/$repo"
       [ "$DRY_RUN" = "1" ] && { rm -f "$file"; continue; }
       result=$(pm install -r "$file" 2>&1)
+      case "$result" in
+        *INSTALL_FAILED_UPDATE_INCOMPATIBLE*|*"signatures do not match"*)
+          # Only this explicit Package Manager error justifies uninstalling first.
+          # Preserve the complete installed APK set so a failed replacement can be rolled back.
+          backup_dir="$CACHE/rollback-$pkg"
+          rm -rf "$backup_dir"
+          mkdir -p "$backup_dir"
+          old_paths=$(pm path "$pkg" 2>/dev/null | sed 's/^package://')
+          backup_ok=1
+          old_index=0
+          for old_path in $old_paths; do
+            [ -r "$old_path" ] || { backup_ok=0; break; }
+            cp "$old_path" "$backup_dir/$old_index.apk" || { backup_ok=0; break; }
+            old_index=$((old_index+1))
+          done
+          if [ "$backup_ok" -ne 1 ] || [ "$old_index" -eq 0 ]; then
+            log "UNINSTALL_SKIPPED $pkg: could not back up installed APK set after signature mismatch"
+            rm -rf "$backup_dir"
+          else
+            log "REINSTALL_REQUIRED $pkg: signature mismatch; backed up $old_index installed APK file(s)"
+            uninstall_result=$(pm uninstall -k "$pkg" 2>&1)
+            case "$uninstall_result" in
+              *Success*)
+                result=$(pm install "$file" 2>&1)
+                case "$result" in
+                  *Success*) log "REINSTALLED $pkg version=$code after required uninstall"; rm -rf "$backup_dir" ;;
+                  *)
+                    log "REINSTALL_FAILED $pkg: $result; attempting to restore previous APK set"
+                    if [ "$old_index" -eq 1 ]; then
+                      restore_result=$(pm install -r "$backup_dir/0.apk" 2>&1)
+                    else
+                      restore_result=$(pm install-multiple -r "$backup_dir"/*.apk 2>&1)
+                    fi
+                    case "$restore_result" in
+                      *Success*) log "ROLLBACK_RESTORED $pkg previous APK set" ;;
+                      *) log "ROLLBACK_FAILED $pkg: $restore_result; previous APK backup retained at $backup_dir" ;;
+                    esac
+                    ;;
+                esac
+                ;;
+              *) log "UNINSTALL_FAILED $pkg: $uninstall_result" ;;
+            esac
+          fi
+          ;;
+      esac
     else
       log "INSTALL $pkg version=$code from $OWNER/$repo"
       [ "$DRY_RUN" = "1" ] && { rm -f "$file"; continue; }

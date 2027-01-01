@@ -131,6 +131,9 @@ limits and sanitizing):
   into one issue per crash signature (found through the issues listing by `crash-<signature>` label,
   not the lagging search index). Reported text is escaped against Markdown, HTML, `@mention` and
   link injection.
+- `POST /share-report/<repo>` (`worker/src/share-report.js`): a report a person chose to share from
+  The Aive, filed as a public issue labelled `shared-report`. Strict shape, 64 KiB, at most 20 issues
+  a day; the sender's text is escaped inside `<pre>`.
 - `POST /test-report/<repo>` (`worker/src/test-report.js`): on-device test runs. One issue per
   tested build (`device-test-<build>`, found through the issues listing, not the lagging search
   index; when two first reports race, the newer issue closes as a duplicate of the older), one

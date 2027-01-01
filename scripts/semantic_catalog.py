@@ -456,6 +456,8 @@ SEMANTIC_WORKFLOWS: Final[dict[str, dict[str, object]]] = {
             # HereLiesAz/aive:.github/workflows/connector-deploy.yml — tests and deploys the
             # Claude connector in connector/ and sets its two Worker secrets (profile below).
             "461ba61a5837a98e8984f1c7850afb54c2fb7a9293956e982646ed815401a9ee",
+            # The same source without workflow_dispatch, as registered.
+            "87d214e8ec5e1c2241d5e2ab14fbefe514a1d4943fd5e727adea0b355d78512b",
             # HereLiesAz/illumera:.github/workflows/originals-deploy.yml — tests and deploys the
             # Originals addon and its cron crawler in originals/; sets TMDB_API_KEY (profile below).
             "e4fc4ab5c4a78c41bcf9b2fc94e1d7692fc8c475a08d935d608d7c30443d23f6",
@@ -686,7 +688,7 @@ PURPOSE_PROFILES: Final[dict[str, dict[str, object]]] = {
     "cc3b3d2f63a2ff31d475af991e561c7ff8003b432b51c8b1c41a084ad82c0171": {"working_directory": "ml/capture-relay", "test_command": "npm test"},
     # The Aive's remote-access relay and Claude connector Workers (relay/, connector/; no npm dependencies).
     "ee3f8edad7ea0ac0b65b3c568c130a957692c7bbf94feb09c2439c50e99e67c8": {"working_directory": "relay", "test_command": "npm test"},
-    "461ba61a5837a98e8984f1c7850afb54c2fb7a9293956e982646ed815401a9ee": {"working_directory": "connector", "test_command": "npm test", "worker_secrets": ["CONNECTOR_KEK", "GOOGLE_CLIENT_SECRET"]},
+    "461ba61a5837a98e8984f1c7850afb54c2fb7a9293956e982646ed815401a9ee": {"working_directory": "connector", "test_command": "npm test", "worker_secrets": ["CONNECTOR_KEK", "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"]},
     # MeatPiety data worker (worker/; no npm dependencies).
     "da493be094cc21116b49dd988a62ba66d89c803681a5b1c7d6f3bbb5e3664a58": {"working_directory": "worker", "test_command": "npm test", "worker_secrets": ["BLS_KEY"]},
     # azphalt's storefront Worker: a pnpm-workspace member, so it installs and builds from the repo
@@ -1506,3 +1508,4 @@ def uses_purpose_profile(path: str) -> bool:
 PURPOSE_PROFILES["4c526da8887bef3484fade080b30662f8a8579ed8747ee9bde334c3e3b0a15b1"] = PURPOSE_PROFILES["f637fcde293eeaaa50671b2f6313751cd044a6419c37ebba3678dd702940d94a"]
 PURPOSE_PROFILES["65705d89ce197bd3182605ff1126a62cf538b2ae3f074f4299018b5f4885b376"] = PURPOSE_PROFILES["e08a634fe8fb99a0752804e8cb65714b4f33a05b2ebc8c54e85c9a25848fa601"]
 PURPOSE_PROFILES["a57d43996f5e210dae163ca23ecc843eb926cc5143ace96e3803ecc369e0b979"] = PURPOSE_PROFILES["98c7d07f00c0720691142ddefb3f76bac49c7cf47bb5c9e1d5e68cf49c5eb536"]
+PURPOSE_PROFILES["87d214e8ec5e1c2241d5e2ab14fbefe514a1d4943fd5e727adea0b355d78512b"] = PURPOSE_PROFILES["461ba61a5837a98e8984f1c7850afb54c2fb7a9293956e982646ed815401a9ee"]

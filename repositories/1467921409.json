@@ -4,7 +4,7 @@
     "id": 1467921409,
     "full_name": "HereLiesAz/stencil-artist"
   },
-  "updated_at": "2027-01-01T04:44:02.756Z",
+  "updated_at": "2027-01-01T04:44:09.094Z",
   "workflows": {
     ".github/workflows/ci.yml": {
       "name": "CI",
@@ -88,15 +88,22 @@
           "jobs": {
             "Core tests (JVM and Wasm)": {
               "run_attempt": 1,
-              "status": "in_progress",
-              "conclusion": null,
+              "status": "completed",
+              "conclusion": "failure",
               "html_url": "https://github.com/HereLiesAz/stencil-artist/actions/runs/53089832341/job/164398569253",
               "started_at": "2027-01-01T04:41:30Z",
-              "completed_at": null,
-              "steps_completed": 0,
-              "steps_total": 1,
-              "current_step": "Set up job",
-              "failed_steps": []
+              "completed_at": "2027-01-01T04:44:07Z",
+              "steps_completed": 21,
+              "steps_total": 21,
+              "current_step": null,
+              "failed_steps": [
+                {
+                  "name": "Core tests",
+                  "conclusion": "failure",
+                  "number": 6,
+                  "completed_at": "2027-01-01T04:43:58Z"
+                }
+              ]
             },
             "Depth Anything vs MiDaS (CPU)": {
               "run_attempt": 1,
@@ -143,7 +150,7 @@
           "conclusion": null,
           "html_url": "https://github.com/HereLiesAz/stencil-artist/actions/runs/53089832341",
           "started_at": "2027-01-01T04:41:27Z",
-          "updated_at": "2027-01-01T04:44:02.756Z"
+          "updated_at": "2027-01-01T04:44:09.094Z"
         },
         {
           "run_id": 53071598743,

@@ -4,7 +4,7 @@
     "id": 1467921409,
     "full_name": "HereLiesAz/stencil-artist"
   },
-  "updated_at": "2027-01-01T00:53:35.108Z",
+  "updated_at": "2027-01-01T00:53:45.120Z",
   "workflows": {
     ".github/workflows/ci.yml": {
       "name": "CI",
@@ -26,15 +26,22 @@
             },
             "Core tests (JVM and Wasm)": {
               "run_attempt": 1,
-              "status": "in_progress",
-              "conclusion": null,
+              "status": "completed",
+              "conclusion": "failure",
               "html_url": "https://github.com/HereLiesAz/stencil-artist/actions/runs/53064964508/job/164318669534",
               "started_at": "2027-01-01T00:51:30Z",
-              "completed_at": null,
-              "steps_completed": 0,
-              "steps_total": 1,
-              "current_step": "Set up job",
-              "failed_steps": []
+              "completed_at": "2027-01-01T00:53:43Z",
+              "steps_completed": 21,
+              "steps_total": 21,
+              "current_step": null,
+              "failed_steps": [
+                {
+                  "name": "Web distribution build",
+                  "conclusion": "failure",
+                  "number": 14,
+                  "completed_at": "2027-01-01T00:53:31Z"
+                }
+              ]
             },
             "Android build and lint": {
               "run_attempt": 1,
@@ -114,7 +121,7 @@
           "sha": "172ffbf942988b8ecdc92e63612a17931285e0c6",
           "branch": "main",
           "status": "in_progress",
-          "updated_at": "2027-01-01T00:53:35.108Z",
+          "updated_at": "2027-01-01T00:53:45.120Z",
           "source_updated_at": "2027-01-01T00:51:36Z",
           "run_number": 542,
           "run_attempt": 1,

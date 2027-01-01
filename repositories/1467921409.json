@@ -4,7 +4,7 @@
     "id": 1467921409,
     "full_name": "HereLiesAz/stencil-artist"
   },
-  "updated_at": "2027-01-01T04:46:20.196Z",
+  "updated_at": "2027-01-01T04:47:15.857Z",
   "workflows": {
     ".github/workflows/ci.yml": {
       "name": "CI",
@@ -127,12 +127,20 @@
               "failed_steps": []
             }
           },
-          "reports": {},
+          "reports": {
+            "test": {
+              "status": "failure",
+              "summary": "Job failure. Core tests on JVM and Wasm: failure; service worker cache tests: skipped; MTN 94 packshot: skipped; web resource tests: skipped; CI script tests: skipped; catalogue builder tests: skipped; web build: skipped; web build licences and private files: skipped; web CSP: skipped",
+              "data": null,
+              "run_attempt": "1",
+              "reported_at": "2027-01-01T04:47:15.857Z"
+            }
+          },
           "created_at": "2027-01-01T04:45:27.864Z",
           "sha": "daa8b4ebaebc554744ab9cddc7277aee2eeb2c19",
           "branch": "claude/dazzling-bell-66f1i1",
           "status": "queued",
-          "updated_at": "2027-01-01T04:45:45.019Z",
+          "updated_at": "2027-01-01T04:47:15.857Z",
           "source_updated_at": "2027-01-01T04:45:26Z",
           "run_number": 558,
           "run_attempt": 1,

@@ -4,11 +4,28 @@
     "id": 1387531037,
     "full_name": "HereLiesAz/CaptureTheFlag"
   },
-  "updated_at": "2027-01-01T09:28:37.997Z",
+  "updated_at": "2027-01-01T09:32:57.274Z",
   "workflows": {
     ".github/workflows/ci.yml": {
       "name": "CI",
       "runs": [
+        {
+          "run_id": 53119854358,
+          "jobs": {},
+          "reports": {},
+          "created_at": "2027-01-01T09:32:57.274Z",
+          "source_updated_at": "2027-01-01T09:32:55Z",
+          "run_number": 99,
+          "run_attempt": 1,
+          "event": "push",
+          "branch": "fix/shared-compose-api-37-2",
+          "sha": "8ae86705911a106584e846bb276817f98db47e47",
+          "status": "queued",
+          "conclusion": null,
+          "html_url": "https://github.com/HereLiesAz/CaptureTheFlag/actions/runs/53119854358",
+          "started_at": "2027-01-01T09:32:55Z",
+          "updated_at": "2027-01-01T09:32:55Z"
+        },
         {
           "run_id": 53119243218,
           "jobs": {
@@ -714,51 +731,6 @@
           "html_url": "https://github.com/HereLiesAz/CaptureTheFlag/actions/runs/52758316838",
           "started_at": "2026-12-30T13:19:11Z",
           "updated_at": "2026-12-30T13:21:02Z"
-        },
-        {
-          "run_id": 52758281564,
-          "jobs": {
-            "test": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "failure",
-              "html_url": "https://github.com/HereLiesAz/CaptureTheFlag/actions/runs/52758281564/job/163292213479",
-              "started_at": "2026-12-30T13:19:05Z",
-              "completed_at": "2026-12-30T13:20:50Z",
-              "steps_completed": 10,
-              "steps_total": 10,
-              "current_step": null,
-              "failed_steps": [
-                {
-                  "name": "Run ./gradlew :node:test :shared:allTests",
-                  "conclusion": "failure",
-                  "number": 5,
-                  "completed_at": "2026-12-30T13:20:42Z"
-                }
-              ]
-            }
-          },
-          "reports": {
-            "test": {
-              "status": "failure",
-              "summary": "Node and shared tests",
-              "data": null,
-              "run_attempt": "1",
-              "reported_at": "2026-12-30T13:20:46.783Z"
-            }
-          },
-          "created_at": "2026-12-30T13:19:03.003Z",
-          "source_updated_at": "2026-12-30T13:20:51Z",
-          "run_number": 79,
-          "run_attempt": 1,
-          "event": "pull_request",
-          "branch": "dependabot/gradle/io.ktor-ktor-server-core-3.6.2",
-          "sha": "bb080a533756c93d84548b074fb78575433b8c90",
-          "status": "completed",
-          "conclusion": "failure",
-          "html_url": "https://github.com/HereLiesAz/CaptureTheFlag/actions/runs/52758281564",
-          "started_at": "2026-12-30T13:18:59Z",
-          "updated_at": "2026-12-30T13:21:00.618Z"
         }
       ]
     }

@@ -180,7 +180,7 @@ jobs:
           fi
           if wants GOOGLE_CLIENT_ID; then
             test -n "${REQUIRED_GOOGLE_CLIENT_ID:-}" || {
-              echo "::error::Missing required secret GOOGLE_CLIENT_ID — Google OAuth client id, set on Workers whose profile lists it in worker_secrets."
+              echo "::error::Missing required secret GOOGLE_CLIENT_ID — Google OAuth client id for the same Workers (a secret or a variable of this repository)."
               exit 1
             }
           fi

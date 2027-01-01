@@ -4,11 +4,28 @@
     "id": 1085343418,
     "full_name": "HereLiesAz/IDEaz"
   },
-  "updated_at": "2027-01-01T21:24:15.498Z",
+  "updated_at": "2027-01-01T21:27:46.580Z",
   "workflows": {
     ".github/workflows/pr-ci.yml": {
       "name": "PR CI",
       "runs": [
+        {
+          "run_id": 53202263795,
+          "jobs": {},
+          "reports": {},
+          "created_at": "2027-01-01T21:27:46.580Z",
+          "source_updated_at": "2027-01-01T21:27:45Z",
+          "run_number": 218,
+          "run_attempt": 1,
+          "event": "pull_request",
+          "branch": "claude/cool-fermi-382yuz",
+          "sha": "4ff989519e10f6121a4dc0f5fd6256415512db0c",
+          "status": "queued",
+          "conclusion": null,
+          "html_url": "https://github.com/HereLiesAz/IDEaz/actions/runs/53202263795",
+          "started_at": "2027-01-01T21:27:45Z",
+          "updated_at": "2027-01-01T21:27:45Z"
+        },
         {
           "run_id": 53201815213,
           "jobs": {
@@ -786,51 +803,6 @@
           "html_url": "https://github.com/HereLiesAz/IDEaz/actions/runs/52760466729",
           "started_at": "2026-12-30T13:32:01Z",
           "updated_at": "2026-12-30T13:33:15Z"
-        },
-        {
-          "run_id": 52760269928,
-          "jobs": {
-            "build": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "failure",
-              "html_url": "https://github.com/HereLiesAz/IDEaz/actions/runs/52760269928/job/163298955150",
-              "started_at": "2026-12-30T13:30:59Z",
-              "completed_at": "2026-12-30T13:32:05Z",
-              "steps_completed": 10,
-              "steps_total": 10,
-              "current_step": null,
-              "failed_steps": [
-                {
-                  "name": "Unit tests and debug build",
-                  "conclusion": "failure",
-                  "number": 5,
-                  "completed_at": "2026-12-30T13:32:01Z"
-                }
-              ]
-            }
-          },
-          "reports": {
-            "build": {
-              "status": "failure",
-              "summary": ":app:testDebugUnitTest :app:assembleDebug failure",
-              "data": null,
-              "run_attempt": "1",
-              "reported_at": "2026-12-30T13:32:01.739Z"
-            }
-          },
-          "created_at": "2026-12-30T13:30:56.760Z",
-          "sha": "05e63b5fb5276a9d61a11ff593d735952af95e3e",
-          "branch": "dependabot/npm_and_yarn/templates/react/tanstack/react-query-5.108.10",
-          "status": "completed",
-          "updated_at": "2026-12-30T13:32:06Z",
-          "source_updated_at": "2026-12-30T13:32:06Z",
-          "run_number": 197,
-          "run_attempt": 1,
-          "event": "pull_request",
-          "conclusion": "failure",
-          "html_url": "https://github.com/HereLiesAz/IDEaz/actions/runs/52760269928",
-          "started_at": "2026-12-30T13:30:52Z"
         }
       ]
     }

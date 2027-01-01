@@ -4,7 +4,7 @@
     "id": 1481805475,
     "full_name": "HereLiesAz/infinite-prompts"
   },
-  "updated_at": "2027-01-01T09:20:06.616Z",
+  "updated_at": "2027-01-01T09:21:12.446Z",
   "workflows": {
     ".github/workflows/ci.yml": {
       "name": "CI",
@@ -38,15 +38,22 @@
             },
             "android-release-smoke": {
               "run_attempt": 1,
-              "status": "queued",
-              "conclusion": null,
+              "status": "completed",
+              "conclusion": "failure",
               "html_url": "https://github.com/HereLiesAz/infinite-prompts/actions/runs/53118217144/job/164487261584",
-              "started_at": "2027-01-01T09:17:23Z",
-              "completed_at": null,
-              "steps_completed": 0,
-              "steps_total": 0,
+              "started_at": "2027-01-01T09:17:25Z",
+              "completed_at": "2027-01-01T09:21:11Z",
+              "steps_completed": 12,
+              "steps_total": 12,
               "current_step": null,
-              "failed_steps": []
+              "failed_steps": [
+                {
+                  "name": "Run ./gradlew --no-daemon :app:assembleRelease :app:bundleRelease",
+                  "conclusion": "failure",
+                  "number": 6,
+                  "completed_at": "2027-01-01T09:21:08Z"
+                }
+              ]
             },
             "creativity-build": {
               "run_attempt": 1,
@@ -129,7 +136,7 @@
           "sha": "facfba7d2cfbfc1d3d65a9cf889d03d9011666e0",
           "branch": "fix/android-release-kotlin-compile",
           "status": "in_progress",
-          "updated_at": "2027-01-01T09:20:06.616Z",
+          "updated_at": "2027-01-01T09:21:12.446Z",
           "source_updated_at": "2027-01-01T09:17:34Z",
           "run_number": 445,
           "run_attempt": 1,

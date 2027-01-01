@@ -10,11 +10,11 @@ INTERACTIVE=0
 [ "${1:-}" = "--interactive" ] && INTERACTIVE=1
 ADMIN_REPO="hereliesaz.github.io"
 ADMIN_PACKAGE="com.hereliesaz.admin"
-ADMIN_CHOICE="$STATE_DIR/install-admin-app"
 STATE_DIR=/data/adb/gh-app-updater
 CACHE="$STATE_DIR/cache"
 LOG="$STATE_DIR/updater.log"
 LOCK="$STATE_DIR/scan.lockdir"
+ADMIN_CHOICE="$STATE_DIR/install-admin-app"
 mkdir -p "$CACHE" "$STATE_DIR"
 if ! mkdir "$LOCK" 2>/dev/null; then echo "Another scan is running"; exit 0; fi
 trap 'rmdir "$LOCK" 2>/dev/null || true' EXIT INT TERM

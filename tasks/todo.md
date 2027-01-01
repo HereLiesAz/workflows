@@ -28,6 +28,7 @@
 - [x] Update the registered smoke source to `torch==2.9.1+cpu` and refresh its manifest digest and purpose-profile alias.
 - [x] Align the `ci-matrix` profile's `pre_command` with the source snapshot; the first rerun exposed that the profile still overrode the source with `torch==2.8.0`.
 - [x] Add a regression assertion for the effective `distortion-head-smoke` profile command.
+- [x] Add the missing ONNX Script dependency required by PyTorch 2.9 export to the GraffitiXR source workflow, semantic profile, manifest digest, and target tracker header; add regression assertions.
 - [ ] Merge the matching GraffitiXR tracker digest update and verify the CPU smoke plus ONNX artifact upload.
 
 - [x] Narrow GraffitiXR Play/APK release triggers to Android source/build files so tracker-only workflow changes do not publish releases.

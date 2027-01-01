@@ -71,6 +71,16 @@ while :; do
     pkg=$(printf '%s\n' "$badging" | sed -n "s/^package: name='\\([^']*\\)'.*/\\1/p" | head -n1)
     code=$(printf '%s\n' "$badging" | sed -n "s/^package:.*versionCode='\\([0-9]*\\)'.*/\\1/p" | head -n1)
     [ -n "$pkg" ] && [ -n "$code" ] || { log "SKIP $OWNER/$repo $name: package/version metadata missing"; rm -f "$file"; continue; }
+    # Reject APKs whose native libraries cannot run on this device.
+    native_line=$(printf '%s\\n' "$badging" | sed -n "s/^native-code: //p")
+    if [ -n "$native_line" ]; then
+      device_abis=$(getprop ro.product.cpu.abilist 2>/dev/null | tr ',' ' ')
+      compatible=0
+      for abi in $device_abis; do
+        case " $native_line " in *"'$abi'"*) compatible=1 ;; esac
+      done
+      [ "$compatible" -eq 1 ] || { log "SKIP $OWNER/$repo $name: APK native ABI is incompatible with this device"; rm -f "$file"; continue; }
+    fi
     installer=$(installed_installer "$pkg")
     if pm list packages 2>/dev/null | grep -Fqx "package:$pkg"; then
       case "$installer" in

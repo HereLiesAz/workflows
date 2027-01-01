@@ -20,9 +20,19 @@ A root module that scans **public** repositories owned by `HereLiesAz` and insta
 
 The module deliberately fails closed if a required utility is missing. Install a trusted Android-compatible `aapt` binary and expose it in PATH before enabling automatic installation. Do not substitute an untrusted binary.
 
+## Build the flashable ZIP
+
+From the repository root:
+
+```sh
+magisk/gh-app-updater/build-zip.sh
+```
+
+The script creates `magisk/gh-app-updater/gh-app-updater.zip` with `module.prop` at the archive root, ready for Magisk to flash.
+
 ## Install
 
-1. Build or download the flashable ZIP from the repository's release artifacts.
+1. Clone this repository and run `magisk/gh-app-updater/build-zip.sh` to create the flashable ZIP, or download a published module ZIP when available.
 2. Flash it in Magisk and reboot.
 3. Edit `/data/adb/modules/gh-app-updater/config.sh` if needed.
 4. Run a dry scan first by setting `DRY_RUN=1`, then invoke the module action from Magisk.

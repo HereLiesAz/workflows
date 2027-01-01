@@ -671,6 +671,17 @@ test("valid signed workflow_job enters the durable progress inbox before the nor
   assert.equal(wrong.status,401);assert.equal(calls.length,1);
 });
 
+test("a switched-off progress relay records nothing",async()=>{
+  const {EVENT_CONSUMERS}=await import("../src/event-consumers.js");
+  const [repoId,entry]=Object.entries(EVENT_CONSUMERS)[0];
+  const calls=[];
+  const env={...ENV,PROGRESS_RELAY_ENABLED:"false",WORKFLOW_PROGRESS_INBOX:{getByName:()=>({ingest:async()=>calls.push(1)})}};
+  const body=JSON.stringify({action:"queued",repository:{id:Number(repoId),full_name:entry.repository,owner:{id:103241502,login:"HereLiesAz"},private:false},
+    workflow_job:{id:456,run_id:123,run_attempt:1,name:"Build",status:"queued"}});
+  const response=await worker.fetch(webhook(body,{"X-GitHub-Event":"workflow_job","X-Hub-Signature-256":signBody(body)}),env);
+  assert.equal(response.status,202);assert.equal(calls.length,0);
+});
+
 test("secondary has a separate signing key and cannot issue an origin push",async()=>{
   const secondary={id:1504479950,full_name:"Azcamehere/workflows-overflow",owner:{id:178749432,login:"Azcamehere"},private:false};
   const secret=createHmac("sha256",ENV.DISPATCH_TOKEN).update("Azcamehere/workflows:executor-webhook-signing:v1").digest("hex");

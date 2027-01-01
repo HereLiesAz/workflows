@@ -17,6 +17,8 @@
     { "tag": "workflow-progress-v1", "new_sqlite_classes": ["WorkflowProgressInbox", "WorkflowProgressStream"] },
     { "tag": "remote-run-registry-v1", "new_sqlite_classes": ["RemoteRunRegistry"] }
   ],
+  // Keep in step with the root wrangler.jsonc: the progress relay is off (free-tier row writes).
+  "vars": { "PROGRESS_RELAY_ENABLED": "false" },
   // Hourly remote-run expiry sweep; keep in step with the root wrangler.jsonc, which is what deploys.
   "triggers": { "crons": ["17 * * * *"] }
   // Optional replay protection: create a KV namespace and bind it as WEBHOOK_SEEN, e.g.

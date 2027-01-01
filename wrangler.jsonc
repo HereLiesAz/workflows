@@ -34,6 +34,9 @@
   // reset by the other. Set to "false" and merge to stop new secondary assignments.
   "vars": {
     "SECONDARY_EXECUTOR_ENABLED": "true",
+    // Off: the live progress relay writes Durable Object rows for every run and job event, which
+    // exhausts the free daily limit and fails every Durable Object in the account.
+    "PROGRESS_RELAY_ENABLED": "false",
     // Capacity gate: hold a bound dispatch in the Worker until a pool has a free slot (running +
     // pending < slots), instead of queueing it at GitHub. The free-tier limit is 20 concurrent jobs per account,
     // shared by every repo in it, so the primary counts only 10 to leave room for the account's other repos.

@@ -34,6 +34,11 @@ An API failure during multi-workflow routing is recorded against the affected di
 
 ## Live progress subscriptions
 
+**Currently off** (`PROGRESS_RELAY_ENABLED: "false"` in `wrangler.jsonc`). It writes several Durable
+Object rows per run and job event, enough to exhaust the free daily limit of 100,000 and fail every
+Durable Object in the account. While off, no events are recorded and streams only replay old ones.
+Use the outcome records instead. Set it to `"true"` on a paid Workers plan.
+
 The Worker also relays signed `workflow_run` and `workflow_job` lifecycle events independently of
 Actions capacity. Each registered public repository has its own durable replay stream. Central runs
 resolve through the immutable outcome binding to the original repository and source workflow;

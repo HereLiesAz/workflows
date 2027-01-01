@@ -221,7 +221,8 @@ export class WorkflowProgressInbox extends DurableObject {
     });
   }
   ingest(event,digest){return this.inbox.ingest(event,digest);}
-  alarm(){return this.inbox.alarm();}
+  // Inboxes left over from before the relay was switched off discard themselves.
+  alarm(){return progressRelayEnabled(this.env)?this.inbox.alarm():this.ctx.storage.deleteAll();}
 }
 
 /** Only the Worker handles subscriber authentication; the binding is private. */
@@ -623,9 +624,15 @@ async function applySmartCancellation(env, repository, run) {
   return decision;
 }
 
+/** The live progress relay costs several Durable Object row writes per run and job event, enough on its
+ * own to exhaust the free daily limit. "false" stops all of its writes (docs/WORKFLOW_OUTCOMES.md). */
+function progressRelayEnabled(env) {
+  return env.PROGRESS_RELAY_ENABLED !== "false";
+}
+
 async function routeWebhook(env, eventName, event, delivery, ctx, replayKey,secondary=false) {
   let progressError=null;
-  if(env.WORKFLOW_PROGRESS_INBOX){
+  if(env.WORKFLOW_PROGRESS_INBOX&&progressRelayEnabled(env)){
     const record=lifecycleRecord(eventName,event);
     if(record&&(Object.hasOwn(EVENT_CONSUMERS,record.execution_repository_id)||
         !!poolForName(record.execution_repository))){
@@ -1301,7 +1308,7 @@ function requireDispatchToken(env) {
 function outcomeOptions(env, ctx = null) {
   return {
     hash: sha256Hex, ownerId: OWNER_ID, appId: env.GH_APP_ID,
-    ...(env.WORKFLOW_PROGRESS ? {reportProgress: async outcome => {
+    ...(env.WORKFLOW_PROGRESS && progressRelayEnabled(env) ? {reportProgress: async outcome => {
       const event={type:"logs",kind:"central",repository:outcome.repository,repository_id:outcome.repository_id,
         workflow_path:outcome.workflow_path,execution_repository:outcome.execution_repository,run_id:outcome.run_id,
         attempt:outcome.attempt,sha:outcome.target_sha,ref:outcome.target_ref,conclusion:outcome.conclusion,

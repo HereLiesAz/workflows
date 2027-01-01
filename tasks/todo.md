@@ -1,5 +1,27 @@
 # Remaining implementation tasks
 
+## Recent GitHub Actions failure audit (2026-12-25 through 2027-01-01)
+
+Scope: audit all 220 failed central-executor runs in the seven-day window, group retries by workflow/target commit/root error, and repair confirmed active causes in the central controller and affected public target repositories. Do not treat a later successful retry as an unresolved defect. Do not rerun publishing workflows against stale target SHAs or change release credentials/secrets.
+
+- [x] Read `tasks/lessons.md`, existing open tasks, workflow policy, outcomes and upstream-sync contracts before changing automation.
+- [x] Inventory all 220 failed runs and group them by workflow name, commit and target.
+- [x] Inspect representative failed job logs and identify failed steps, not merely failed workflow summaries.
+- [ ] Reconcile every failed run against later completed attempts; mark recovered, still failing, cancelled/superseded, or externally blocked.
+- [ ] Inspect current target-repository source and commit history for each unresolved application failure; avoid reapplying fixes already present on main.
+- [ ] Fix confirmed active root causes in minimal, reviewable branches; preserve repository-specific release policy and Android compatibility.
+- [ ] Add or update regression tests for controller, workflow/profile and application-code changes.
+- [ ] Run the narrowest relevant tests/builds, then verify the affected central Actions workflows on current target SHAs.
+- [ ] Verify that each distinct failure family has a successful current run or a documented external blocker; distinguish cancellation, queue contention and transient GitHub API failures from code defects.
+- [ ] Update this tracker and `tasks/lessons.md` with verified outcomes and preventive rules.
+
+Verification requirements:
+- Central controller: Python compilation, workflow collection/hygiene audits, all wired regression scripts, and a successful `Validate controller` run.
+- Target repositories: run the exact failing unit/build/test command where possible; confirm the corresponding central release/CI run succeeds on the repaired target SHA.
+- Publication workflows: never retry an immutable package version that already exists; verify idempotent behavior or allocate a new valid version before publishing.
+- Sync workflows: confirm no unsafe merge/push occurs on semantic conflicts; rerun only after the relevant branch/registry state is current.
+- Final report: list run IDs grouped by root cause, commits/PRs, verification run IDs, and any remaining blocker.
+
 - [~] Add GraffitiXR unit-test gates to both central APK/AAB release profiles (PR pending); then trigger a fresh Android Play Release on the overflow executor.
 - [ ] Trigger Lunch Heir synchronization.
 

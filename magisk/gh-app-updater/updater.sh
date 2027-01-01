@@ -72,7 +72,7 @@ while :; do
     code=$(printf '%s\n' "$badging" | sed -n "s/^package:.*versionCode='\\([0-9]*\\)'.*/\\1/p" | head -n1)
     [ -n "$pkg" ] && [ -n "$code" ] || { log "SKIP $OWNER/$repo $name: package/version metadata missing"; rm -f "$file"; continue; }
     # Reject APKs whose native libraries cannot run on this device.
-    native_line=$(printf '%s\\n' "$badging" | sed -n "s/^native-code: //p")
+    native_line=$(printf '%s\n' "$badging" | sed -n "s/^native-code: //p")
     if [ -n "$native_line" ]; then
       device_abis=$(getprop ro.product.cpu.abilist 2>/dev/null | tr ',' ' ')
       compatible=0

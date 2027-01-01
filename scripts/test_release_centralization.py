@@ -808,7 +808,12 @@ assert _stencil_profile["build_command"] == "./gradlew :androidApp:bundleRelease
 assert _stencil_profile["aab_glob"] == "androidApp/build/outputs/bundle/release/*.aab"
 assert _stencil_profile["mapping_file"] == "androidApp/build/outputs/mapping/release/mapping.txt"
 assert _stencil_profile["publish_on_push"] is True and _stencil_profile["publish_default"] is True
-assert _stencil_profile["tracks"] == [{"track": "internal", "status": "completed"}, {"track": "alpha", "status": "completed"}]
+assert _stencil_profile["tracks"] == [
+    {"track": "internal", "status": "completed"},
+    {"track": "alpha", "status": "completed"},
+    {"track": "beta", "status": "completed"},
+    {"track": "production", "status": "draft", "preserve_existing": True},
+]
 
 # MCPserved's 0.x public identity must never be rewritten to satisfy native packaging.
 _desktop_doc = load_yaml(Path(".github/workflows/desktop-package.yml").read_text(encoding="utf-8"))
@@ -1267,4 +1272,10 @@ for _graffitixr_source in (
     assert _profile.get("test_command") == _graffitixr_test_command, (
         f"GraffitiXR release tests must gate this profile: {_graffitixr_source}"
     )
+assert purpose_profile_for_source("4c526da8887bef3484fade080b30662f8a8579ed8747ee9bde334c3e3b0a15b1")["tracks"] == [
+    {"track": "internal", "status": "completed"},
+    {"track": "alpha", "status": "draft"},
+    {"track": "beta", "status": "completed"},
+    {"track": "production", "status": "draft", "preserve_existing": True},
+]
 

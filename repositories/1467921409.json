@@ -4,7 +4,7 @@
     "id": 1467921409,
     "full_name": "HereLiesAz/stencil-artist"
   },
-  "updated_at": "2027-01-01T04:47:15.857Z",
+  "updated_at": "2027-01-01T04:47:22.960Z",
   "workflows": {
     ".github/workflows/ci.yml": {
       "name": "CI",
@@ -68,15 +68,22 @@
           "jobs": {
             "Core tests (JVM and Wasm)": {
               "run_attempt": 1,
-              "status": "queued",
-              "conclusion": null,
+              "status": "completed",
+              "conclusion": "failure",
               "html_url": "https://github.com/HereLiesAz/stencil-artist/actions/runs/53090225630/job/164399815391",
-              "started_at": "2027-01-01T04:45:27Z",
-              "completed_at": null,
-              "steps_completed": 0,
-              "steps_total": 0,
+              "started_at": "2027-01-01T04:45:33Z",
+              "completed_at": "2027-01-01T04:47:20Z",
+              "steps_completed": 21,
+              "steps_total": 21,
               "current_step": null,
-              "failed_steps": []
+              "failed_steps": [
+                {
+                  "name": "Core tests",
+                  "conclusion": "failure",
+                  "number": 6,
+                  "completed_at": "2027-01-01T04:47:12Z"
+                }
+              ]
             },
             "Depth Anything vs MiDaS (CPU)": {
               "run_attempt": 1,
@@ -140,7 +147,7 @@
           "sha": "daa8b4ebaebc554744ab9cddc7277aee2eeb2c19",
           "branch": "claude/dazzling-bell-66f1i1",
           "status": "queued",
-          "updated_at": "2027-01-01T04:47:15.857Z",
+          "updated_at": "2027-01-01T04:47:22.960Z",
           "source_updated_at": "2027-01-01T04:45:26Z",
           "run_number": 558,
           "run_attempt": 1,

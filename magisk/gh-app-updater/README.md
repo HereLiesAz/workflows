@@ -42,9 +42,17 @@ The script creates `magisk/gh-app-updater/gh-app-updater.zip` with `module.prop`
 
 Logs: `/data/adb/gh-app-updater/updater.log` and `service.log`.
 
+## Optional HereLiesAz.com Admin app
+
+The `hereliesaz.github.io` repository publishes the HereLiesAz.com Admin Android app (package `com.hereliesaz.admin`). It is **opt-in** and is not installed by unattended background scans until you explicitly enable it. Run the manual action from an interactive root shell to receive this prompt:
+
+> Install/update HereLiesAz.com Admin? This app is only useful to someone who has the password for the HereLiesAz.com admin area.
+
+Your answer is saved in `/data/adb/gh-app-updater/install-admin-app`. Answering no keeps it excluded. To change your choice later, remove that file and run the manual action again. If you answer yes, the normal Play Store protection, checksum, package/version, ABI, and signature safeguards still apply.
+
 ## Manual scan
 
-Run as root:
+Run as root from an interactive terminal to receive the optional admin-app prompt:
 
 ```sh
 /data/adb/modules/gh-app-updater/action.sh

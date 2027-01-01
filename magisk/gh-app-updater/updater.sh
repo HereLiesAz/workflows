@@ -6,10 +6,15 @@ CONFIG="$MODDIR/config.sh"
 [ -r "$CONFIG" ] && . "$CONFIG"
 OWNER="${GITHUB_OWNER:-HereLiesAz}"
 DRY_RUN="${DRY_RUN:-0}"
+INTERACTIVE=0
+[ "${1:-}" = "--interactive" ] && INTERACTIVE=1
+ADMIN_REPO="hereliesaz.github.io"
+ADMIN_PACKAGE="com.hereliesaz.admin"
 STATE_DIR=/data/adb/gh-app-updater
 CACHE="$STATE_DIR/cache"
 LOG="$STATE_DIR/updater.log"
 LOCK="$STATE_DIR/scan.lockdir"
+ADMIN_CHOICE="$STATE_DIR/install-admin-app"
 mkdir -p "$CACHE" "$STATE_DIR"
 if ! mkdir "$LOCK" 2>/dev/null; then echo "Another scan is running"; exit 0; fi
 trap 'rmdir "$LOCK" 2>/dev/null || true' EXIT INT TERM
@@ -62,6 +67,23 @@ while :; do
   printf '%s' "$repos" | jq -r '.[].name' | while IFS= read -r repo; do
     [ -z "$repo" ] && continue
     excluded "$repo" && { log "EXCLUDED $repo"; continue; }
+    if [ "$repo" = "$ADMIN_REPO" ]; then
+      choice=""
+      [ -r "$ADMIN_CHOICE" ] && choice=$(cat "$ADMIN_CHOICE")
+      if [ -z "$choice" ] && [ "$INTERACTIVE" = "1" ] && [ -t 0 ]; then
+        echo
+        echo "Optional app: HereLiesAz.com Admin"
+        echo "This app is only useful to someone who has the password for the HereLiesAz.com admin area."
+        printf "Install/update HereLiesAz.com Admin? [y/N] "
+        IFS= read -r answer
+        case "$answer" in
+          y|Y|yes|YES) choice=1 ;;
+          *) choice=0 ;;
+        esac
+        printf '%s\\n' "$choice" > "$ADMIN_CHOICE"
+      fi
+      [ "$choice" = "1" ] || { log "ADMIN_APP_SKIPPED: opt-in not enabled"; continue; }
+    fi
     repo_count=$((repo_count+1))
     release=$(api "$API/repos/$OWNER/$repo/releases/latest" 2>/dev/null) || { log "NO_LATEST_RELEASE $repo"; continue; }
     [ "$(printf '%s' "$release" | jq -r '.draft // false')" = "true" ] && continue

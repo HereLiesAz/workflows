@@ -8,7 +8,9 @@ A root module that scans **public** repositories owned by `HereLiesAz` and insta
 - An installed package with unknown installer attribution is skipped.
 - An update is attempted only when the release APK's versionCode is higher than the installed versionCode.
 - GitHub's release asset SHA-256 digest must be present and must match the downloaded APK.
-- Android Package Manager enforces signing-certificate continuity for updates. A mismatched signer is rejected by Android.
+- Android Package Manager enforces signing-certificate continuity for updates. If an in-place update reports `INSTALL_FAILED_UPDATE_INCOMPATIBLE`, the module retries with uninstall/reinstall **only** when `apksigner` is available and confirms the installed APK and release APK have the same SHA-256 signing certificate. Reinstall uses `pm uninstall -k` to retain app data.
+- If the signer differs or cannot be verified, the module does not uninstall the existing app. This prevents a release APK from taking over an unrelated package identity.
+- Google Play installs are excluded before either the update or uninstall path.
 - APK package name and versionCode are read from the APK manifest using `aapt`.
 - Unsupported split APK sets, AABs, and releases without a standalone APK are skipped. The module never guesses how to assemble split packages.
 
@@ -17,6 +19,7 @@ A root module that scans **public** repositories owned by `HereLiesAz` and insta
 - Magisk 26+ (service-mode module)
 - Android with `pm`, `dumpsys`, and `flock`
 - `curl`, `jq`, `aapt`, and `sha256sum` available in PATH
+- `apksigner` is optional, but required for the guarded uninstall/reinstall fallback
 
 The module deliberately fails closed if a required utility is missing. Install a trusted Android-compatible `aapt` binary and expose it in PATH before enabling automatic installation. Do not substitute an untrusted binary.
 

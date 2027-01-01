@@ -4,7 +4,7 @@
     "id": 1481805475,
     "full_name": "HereLiesAz/infinite-prompts"
   },
-  "updated_at": "2027-01-01T00:19:12.670Z",
+  "updated_at": "2027-01-01T00:19:34.191Z",
   "workflows": {
     ".github/workflows/ci.yml": {
       "name": "CI",
@@ -349,6 +349,25 @@
               "steps_total": 11,
               "current_step": null,
               "failed_steps": []
+            },
+            "android-release-smoke": {
+              "run_attempt": 1,
+              "status": "completed",
+              "conclusion": "failure",
+              "html_url": "https://github.com/HereLiesAz/infinite-prompts/actions/runs/53060796780/job/164305044831",
+              "started_at": "2027-01-01T00:15:55Z",
+              "completed_at": "2027-01-01T00:19:31Z",
+              "steps_completed": 12,
+              "steps_total": 12,
+              "current_step": null,
+              "failed_steps": [
+                {
+                  "name": "Run ./gradlew --no-daemon :app:assembleRelease :app:bundleRelease",
+                  "conclusion": "failure",
+                  "number": 6,
+                  "completed_at": "2027-01-01T00:19:29Z"
+                }
+              ]
             }
           },
           "reports": {},
@@ -356,7 +375,7 @@
           "sha": "cf4a52e6e80646e493fd22fabd701ddef721f585",
           "branch": "codex/android-batch-downloader-orb-targeting",
           "status": "in_progress",
-          "updated_at": "2027-01-01T00:16:34.497Z"
+          "updated_at": "2027-01-01T00:19:34.191Z"
         },
         {
           "run_id": 53060744199,

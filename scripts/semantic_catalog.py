@@ -313,6 +313,8 @@ SEMANTIC_WORKFLOWS: Final[dict[str, dict[str, object]]] = {
             "58b4b785238c8ebd8beb91dd79b8b9d3990634aa08e08c53f1b57e84d684e0d2",
             # ONNX Script is required by PyTorch 2.9's ONNX exporter.
             "2c8d61cec7590e9729e8b53b2cabac7286fd589a4267fb73cbe540f1fa8b9df2",
+            # Pin the ONNX dtype dependency to a version exposing float4_e2m1fn.
+            "cd2f6a5d3ba75563cabea7e369adfbd9f6dc55a8c39e6b9bda36edd9a351394a",
         },
     },
     ".github/workflows/multi-platform-app-release.yml": {
@@ -1403,7 +1405,7 @@ PURPOSE_PROFILES: Final[dict[str, dict[str, object]]] = {
                 {
                     "name": "distortion-head-smoke",
                     "timeout_minutes": 20,
-                    "pre_command": "python -m pip install --upgrade pip && python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.9.1+cpu && python -m pip install numpy==1.26.4 opencv-python-headless==4.11.0.86 onnx==1.19.0 'onnxscript>=0.3.2,<0.6'",
+                    "pre_command": "python -m pip install --upgrade pip && python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.9.1+cpu && python -m pip install numpy==1.26.4 opencv-python-headless==4.11.0.86 onnx==1.19.0 'onnxscript>=0.3.2,<0.6' 'ml_dtypes>=0.5.3' && python -c 'import ml_dtypes, onnx, onnxscript; assert hasattr(ml_dtypes, "float4_e2m1fn"), "ml_dtypes is missing float4_e2m1fn"'",
                     "command": "python - <<'PY'\nimport json\nfrom pathlib import Path\nimport py_compile\nnotebook_path = Path(\"scripts/distortion_head/train_kaggle.ipynb\")\nbuilder_path = Path(\"scripts/distortion_head/_build_kaggle_notebook.py\")\nfor script in (\"scripts/distortion_head/superpoint_backbone.py\", \"scripts/distortion_head/train.py\", \"scripts/distortion_head/export_onnx.py\", str(builder_path)):\n    py_compile.compile(script, doraise=True)\nnotebook = json.loads(notebook_path.read_text())\nfor index, cell in enumerate(notebook[\"cells\"]):\n    if cell[\"cell_type\"] == \"code\":\n        compile(\"\".join(cell[\"source\"]), f\"{notebook_path}:cell-{index}\", \"exec\")\nsources = notebook_path.read_text() + builder_path.read_text()\nfor forbidden in (\"magicleap/SuperPointPretrainedNetwork\", \"superpoint_v1.pth\", \"0x0.st\", \"tmpfiles.org\", \"transfer.sh\"):\n    if forbidden in sources:\n        raise SystemExit(f\"forbidden legacy or upload reference remains: {forbidden}\")\nif \"ccf30088721dba97a9612d1bdd9b8d1bb49ac642\" not in sources:\n    raise SystemExit(\"pinned MIT rpautrat source commit missing\")\nprint(f\"Validated {len(notebook['cells'])} notebook cells; no legacy weights or upload cells.\")\nPY\nmkdir -p build/ci-artifacts\npython scripts/distortion_head/train.py --steps 1 --batch 2 --epochs 1 --workers 0 --train-len 4 --val-len 4 --out build/ci-artifacts/training\npython scripts/distortion_head/export_onnx.py --head build/ci-artifacts/training/head_last.pth --output build/ci-artifacts/distortion_head.onnx --require-opencv",
                     "report_path": "build/ci-artifacts/distortion_head.onnx",
                     "retention_days": 7
@@ -1428,6 +1430,7 @@ PURPOSE_PROFILES["ecd857b014d32f0f4ef2fd3d66dfd00b596bb49fca34a56d83f511ec14ba05
 PURPOSE_PROFILES["95b4ec957725970357df6219b173b3e80abe2853ad87812113b7cecfb53e8900"] = PURPOSE_PROFILES["c8435d12d12aaeebac528e3c1f0dac2701d7653fb2c49586312ccf359b892130"]
 PURPOSE_PROFILES["58b4b785238c8ebd8beb91dd79b8b9d3990634aa08e08c53f1b57e84d684e0d2"] = PURPOSE_PROFILES["95b4ec957725970357df6219b173b3e80abe2853ad87812113b7cecfb53e8900"]
 PURPOSE_PROFILES["2c8d61cec7590e9729e8b53b2cabac7286fd589a4267fb73cbe540f1fa8b9df2"] = PURPOSE_PROFILES["58b4b785238c8ebd8beb91dd79b8b9d3990634aa08e08c53f1b57e84d684e0d2"]
+PURPOSE_PROFILES["cd2f6a5d3ba75563cabea7e369adfbd9f6dc55a8c39e6b9bda36edd9a351394a"] = PURPOSE_PROFILES["2c8d61cec7590e9729e8b53b2cabac7286fd589a4267fb73cbe540f1fa8b9df2"]
 
 GENERAL_CURATED_NAMES: Final[dict[str, str]] = {
     ".github/workflows/jules-glee.yml": "Glee Audit",

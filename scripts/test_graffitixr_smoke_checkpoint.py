@@ -21,8 +21,10 @@ assert "if-no-files-found: error" in source
 profile = purpose_profile_for_source(entry["source_sha256"])
 assert profile is not None
 smoke_leg = profile["matrix"]["include"][0]
+assert "ml_dtypes>=0.5.3" in smoke_leg["pre_command"]
+assert "float4_e2m1fn" in smoke_leg["pre_command"]
 assert "onnxscript>=0.3.2,<0.6" in smoke_leg["pre_command"]
 assert "head_last.pth" in smoke_leg["command"]
 assert "head_best.pth" not in smoke_leg["command"]
 
-print("Validated GraffitiXR smoke source and semantic profile use the guaranteed last checkpoint.")
+print("Validated GraffitiXR smoke source, ONNX dtype preflight, and guaranteed last checkpoint.")

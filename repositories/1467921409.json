@@ -4,11 +4,34 @@
     "id": 1467921409,
     "full_name": "HereLiesAz/stencil-artist"
   },
-  "updated_at": "2027-01-01T00:53:46.704Z",
+  "updated_at": "2027-01-01T01:20:05.210Z",
   "workflows": {
     ".github/workflows/ci.yml": {
       "name": "CI",
       "runs": [
+        {
+          "run_id": 53068307525,
+          "jobs": {
+            "Core tests (JVM and Wasm)": {
+              "run_attempt": 1,
+              "status": "queued",
+              "conclusion": null,
+              "html_url": "https://github.com/HereLiesAz/stencil-artist/actions/runs/53068307525/job/164329608632",
+              "started_at": "2027-01-01T01:20:04Z",
+              "completed_at": null,
+              "steps_completed": 0,
+              "steps_total": 0,
+              "current_step": null,
+              "failed_steps": []
+            }
+          },
+          "reports": {},
+          "created_at": "2027-01-01T01:20:05.210Z",
+          "sha": "941ec4e3adcdabe5e3ade65f325f76b1464491a3",
+          "branch": "claude/dazzling-bell-66f1i1",
+          "status": "queued",
+          "updated_at": "2027-01-01T01:20:05.210Z"
+        },
         {
           "run_id": 53064964508,
           "jobs": {
@@ -1802,106 +1825,6 @@
           "conclusion": "success",
           "html_url": "https://github.com/HereLiesAz/stencil-artist/actions/runs/52304245338",
           "started_at": "2026-12-28T13:24:22Z"
-        },
-        {
-          "run_id": 52301962321,
-          "jobs": {
-            "Depth Anything vs MiDaS (CPU)": {
-              "run_attempt": 1,
-              "status": "in_progress",
-              "conclusion": null,
-              "html_url": "https://github.com/HereLiesAz/stencil-artist/actions/runs/52301962321/job/161750791574",
-              "started_at": "2026-12-28T13:10:56Z",
-              "completed_at": null,
-              "steps_completed": 1,
-              "steps_total": 5,
-              "current_step": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
-              "failed_steps": []
-            },
-            "Android build and lint": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "success",
-              "html_url": "https://github.com/HereLiesAz/stencil-artist/actions/runs/52301962321/job/161750791571",
-              "started_at": "2026-12-28T13:10:59Z",
-              "completed_at": "2026-12-28T13:15:10Z",
-              "steps_completed": 16,
-              "steps_total": 16,
-              "current_step": null,
-              "failed_steps": []
-            },
-            "Core tests (JVM and Wasm)": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "success",
-              "html_url": "https://github.com/HereLiesAz/stencil-artist/actions/runs/52301962321/job/161750791605",
-              "started_at": "2026-12-28T13:10:56Z",
-              "completed_at": "2026-12-28T13:16:34Z",
-              "steps_completed": 21,
-              "steps_total": 21,
-              "current_step": null,
-              "failed_steps": []
-            },
-            "Report depth comparison": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "skipped",
-              "html_url": "https://github.com/HereLiesAz/stencil-artist/actions/runs/52301962321/job/161750851067",
-              "started_at": "2026-12-28T13:11:00Z",
-              "completed_at": "2026-12-28T13:11:00Z",
-              "steps_completed": 0,
-              "steps_total": 0,
-              "current_step": null,
-              "failed_steps": []
-            },
-            "Desktop build and package": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "success",
-              "html_url": "https://github.com/HereLiesAz/stencil-artist/actions/runs/52301962321/job/161750791264",
-              "started_at": "2026-12-28T13:11:01Z",
-              "completed_at": "2026-12-28T13:13:50Z",
-              "steps_completed": 13,
-              "steps_total": 13,
-              "current_step": null,
-              "failed_steps": []
-            }
-          },
-          "reports": {
-            "desktop": {
-              "status": "success",
-              "summary": "Job success. Desktop tests: success; Deb package: success; package carries models and no private fonts: success",
-              "data": null,
-              "run_attempt": "1",
-              "reported_at": "2026-12-28T13:13:46.787Z"
-            },
-            "android": {
-              "status": "success",
-              "summary": "Job success. Debug APK build and lint: success; Compose resources in APK: success; APK carries licences and no private fonts: success; Play bundle and R8 mapping: success; bundle has no private fonts: success",
-              "data": null,
-              "run_attempt": "1",
-              "reported_at": "2026-12-28T13:15:06.552Z"
-            },
-            "test": {
-              "status": "success",
-              "summary": "Job success. Core tests on JVM and Wasm: success; service worker cache tests: success; MTN 94 packshot: success; web resource tests: success; CI script tests: success; catalogue builder tests: success; web build: success; web build licences and private files: success; web CSP: success",
-              "data": null,
-              "run_attempt": "1",
-              "reported_at": "2026-12-28T13:16:30.806Z"
-            }
-          },
-          "created_at": "2026-12-28T13:10:54.745Z",
-          "source_updated_at": "2026-12-28T13:16:34Z",
-          "run_number": 523,
-          "run_attempt": 1,
-          "event": "pull_request",
-          "branch": "claude/vigilant-ramanujan-ea2rut",
-          "sha": "59a050fa3504aabcb70bc30716bd1db4bbe16cf2",
-          "status": "completed",
-          "conclusion": "success",
-          "html_url": "https://github.com/HereLiesAz/stencil-artist/actions/runs/52301962321",
-          "started_at": "2026-12-28T13:10:53Z",
-          "updated_at": "2026-12-28T13:16:34Z"
         }
       ]
     },

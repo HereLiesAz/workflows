@@ -9,10 +9,10 @@ DRY_RUN="${DRY_RUN:-0}"
 STATE_DIR=/data/adb/gh-app-updater
 CACHE="$STATE_DIR/cache"
 LOG="$STATE_DIR/updater.log"
-LOCK="$STATE_DIR/scan.lock"
+LOCK="$STATE_DIR/scan.lockdir"
 mkdir -p "$CACHE" "$STATE_DIR"
-exec 9>"$LOCK"
-flock -n 9 || { echo "Another scan is running"; exit 0; }
+if ! mkdir "$LOCK" 2>/dev/null; then echo "Another scan is running"; exit 0; fi
+trap 'rmdir "$LOCK" 2>/dev/null || true' EXIT INT TERM
 log() { echo "[$(date '+%Y-%m-%d %H:%M:%S')] $*" | tee -a "$LOG"; }
 need() { command -v "$1" >/dev/null 2>&1 || { log "ERROR: required command missing: $1"; exit 1; }; }
 for c in curl jq aapt sha256sum pm dumpsys awk sed grep; do need "$c"; done

@@ -4,7 +4,7 @@
     "id": 1481805475,
     "full_name": "HereLiesAz/infinite-prompts"
   },
-  "updated_at": "2027-01-01T00:45:53.045Z",
+  "updated_at": "2027-01-01T00:46:06.274Z",
   "workflows": {
     ".github/workflows/ci.yml": {
       "name": "CI",
@@ -86,15 +86,22 @@
             },
             "android-test": {
               "run_attempt": 1,
-              "status": "in_progress",
-              "conclusion": null,
+              "status": "completed",
+              "conclusion": "failure",
               "html_url": "https://github.com/HereLiesAz/infinite-prompts/actions/runs/53064110592/job/164315875500",
               "started_at": "2027-01-01T00:44:06Z",
-              "completed_at": null,
-              "steps_completed": 0,
-              "steps_total": 1,
-              "current_step": "Set up job",
-              "failed_steps": []
+              "completed_at": "2027-01-01T00:46:05Z",
+              "steps_completed": 12,
+              "steps_total": 12,
+              "current_step": null,
+              "failed_steps": [
+                {
+                  "name": "Run ./gradlew --no-daemon :app:testDebugUnitTest",
+                  "conclusion": "failure",
+                  "number": 7,
+                  "completed_at": "2027-01-01T00:46:01Z"
+                }
+              ]
             },
             "test": {
               "run_attempt": 1,
@@ -129,7 +136,7 @@
           "conclusion": null,
           "html_url": "https://github.com/HereLiesAz/infinite-prompts/actions/runs/53064110592",
           "started_at": "2027-01-01T00:43:52Z",
-          "updated_at": "2027-01-01T00:45:53.045Z"
+          "updated_at": "2027-01-01T00:46:06.274Z"
         },
         {
           "run_id": 53061384203,

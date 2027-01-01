@@ -66,3 +66,11 @@
 - [x] Fix the second stale checkpoint reference: the central semantic profile now exports `head_last.pth`, matching the registered source workflow.
 - [x] Add a regression test that resolves the current manifest source hash and asserts the source and semantic profile agree on `head_last.pth`.
 - [ ] Merge the profile fix, retrigger the central smoke, and verify the ONNX artifact upload plus OpenCV DNN parity.
+
+
+## Shared release queue timeout (2027-01-01)
+
+- [x] Increase serialized multi-platform release queue allowance from 60 to 120 minutes.
+- [x] Set the prepare job timeout to 180 minutes so it cannot be killed before the queue window ends.
+- [x] Add a centralization regression assertion for the queue window and job timeout.
+- [ ] Verify the central CI suite and confirm a queued release proceeds after earlier releases finish.

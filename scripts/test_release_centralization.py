@@ -1279,3 +1279,11 @@ assert purpose_profile_for_source("4c526da8887bef3484fade080b30662f8a8579ed8747e
     {"track": "production", "status": "draft", "preserve_existing": True},
 ]
 
+
+
+# Serialized release queue wait must fit within the prepare job's timeout.
+_release_prepare = load_yaml(multi_platform_release)["jobs"]["prepare"]
+_release_queue_step = next(step for step in _release_prepare["steps"] if step.get("name") == "Wait for earlier mutating release")
+assert _release_prepare["timeout-minutes"] == 180
+assert "seq 1 720" in _release_queue_step["run"]
+assert "sleep 10" in _release_queue_step["run"]

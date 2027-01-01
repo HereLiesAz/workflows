@@ -113,6 +113,7 @@ _smoke_leg = next(
     if leg["name"] == "distortion-head-smoke"
 )
 assert "torch==2.9.1+cpu" in _smoke_leg["pre_command"]
+assert "onnxscript>=0.3.2,<0.6" in _smoke_leg["pre_command"]
 
 import sync_repository
 import sync_repository_catalog as _core

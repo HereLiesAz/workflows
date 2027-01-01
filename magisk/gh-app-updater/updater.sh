@@ -93,6 +93,25 @@ while :; do
       log "UPDATE $pkg $current -> $code from $OWNER/$repo"
       [ "$DRY_RUN" = "1" ] && { rm -f "$file"; continue; }
       result=$(pm install -r "$file" 2>&1)
+      case "$result" in
+        *INSTALL_FAILED_UPDATE_INCOMPATIBLE*)
+          # Uninstall only after Package Manager explicitly rejects the update
+          # because the signing identity is incompatible. Play installs and
+          # unknown installer sources were excluded before reaching this block.
+          log "REINSTALL_REQUIRED $pkg: incompatible update signature"
+          uninstall_result=$(pm uninstall "$pkg" 2>&1)
+          case "$uninstall_result" in
+            *Success*)
+              log "UNINSTALLED $pkg after confirmed update incompatibility"
+              result=$(pm install "$file" 2>&1)
+              ;;
+            *)
+              log "UNINSTALL_FAILED $pkg: $uninstall_result"
+              result="$uninstall_result"
+              ;;
+          esac
+          ;;
+      esac
     else
       log "INSTALL $pkg version=$code from $OWNER/$repo"
       [ "$DRY_RUN" = "1" ] && { rm -f "$file"; continue; }

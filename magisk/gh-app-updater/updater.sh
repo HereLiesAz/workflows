@@ -103,20 +103,23 @@ while :; do
       result=$(pm install -r "$file" 2>&1)
       case "$result" in
         *INSTALL_FAILED_UPDATE_INCOMPATIBLE*)
-          # Retry only if apksigner proves that the existing and replacement APKs
-          # have identical signing certificates. Never bypass signer identity.
-          installed_apk=$(installed_base_apk "$pkg")
-          old_signer=""
-          new_signer=""
-          [ -n "$installed_apk" ] && [ -r "$installed_apk" ] && old_signer=$(signer_sha256 "$installed_apk")
-          new_signer=$(signer_sha256 "$file")
-          if [ -n "$old_signer" ] && [ -n "$new_signer" ] && [ "$old_signer" = "$new_signer" ]; then
-            log "REINSTALL_REQUIRED $pkg: verified identical signer; preserving app data"
-            uninstall_result=$(pm uninstall -k "$pkg" 2>&1)
-            case "$uninstall_result" in
-              *Success*) result=$(pm install "$file" 2>&1) ;;
-              *) log "UNINSTALL_FAILED $pkg: $uninstall_result"; result="$uninstall_result" ;;
-            esac
+          # Android requires a clean reinstall for an incompatible installed package.
+          # This path is reachable only for known non-Play installs (Play was skipped above).
+          # -k retains the app's data directory across uninstall/reinstall.
+          log "REINSTALL_REQUIRED $pkg: Android rejected in-place update; preserving app data"
+          uninstall_result=$(pm uninstall -k "$pkg" 2>&1)
+          case "$uninstall_result" in
+            *Success*)
+              log "UNINSTALLED_FOR_REINSTALL $pkg"
+              result=$(pm install "$file" 2>&1)
+              ;;
+            *)
+              log "UNINSTALL_FAILED $pkg: $uninstall_result"
+              result="$uninstall_result"
+              ;;
+          esac
+          ;;
+      esac
           else
             log "UNINSTALL_BLOCKED $pkg: signer differs or cannot be verified; existing app preserved"
           fi

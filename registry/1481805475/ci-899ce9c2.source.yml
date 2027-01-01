@@ -148,6 +148,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - run: node --check app/gecko-ext/automation.js
+        working-directory: android
       - run: ./gradlew --no-daemon :app:testDebugUnitTest
         working-directory: android
   android-release-smoke:

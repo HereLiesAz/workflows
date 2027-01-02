@@ -4,11 +4,28 @@
     "id": 1085343418,
     "full_name": "HereLiesAz/IDEaz"
   },
-  "updated_at": "2027-01-02T05:52:45.469Z",
+  "updated_at": "2027-01-02T12:29:52.737Z",
   "workflows": {
     ".github/workflows/pr-ci.yml": {
       "name": "PR CI",
       "runs": [
+        {
+          "run_id": 53297551540,
+          "jobs": {},
+          "reports": {},
+          "created_at": "2027-01-02T12:29:52.737Z",
+          "source_updated_at": "2027-01-02T12:29:51Z",
+          "run_number": 225,
+          "run_attempt": 1,
+          "event": "pull_request",
+          "branch": "claude/cool-fermi-382yuz",
+          "sha": "72c2baea290bb759ce11693922ac253de526efef",
+          "status": "queued",
+          "conclusion": null,
+          "html_url": "https://github.com/HereLiesAz/IDEaz/actions/runs/53297551540",
+          "started_at": "2027-01-02T12:29:51Z",
+          "updated_at": "2027-01-02T12:29:51Z"
+        },
         {
           "run_id": 53256083598,
           "jobs": {
@@ -811,51 +828,6 @@
           "html_url": "https://github.com/HereLiesAz/IDEaz/actions/runs/52901451248",
           "started_at": "2026-12-31T04:28:09Z",
           "updated_at": "2026-12-31T04:28:22Z"
-        },
-        {
-          "run_id": 52900523336,
-          "jobs": {
-            "build": {
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "failure",
-              "html_url": "https://github.com/HereLiesAz/IDEaz/actions/runs/52900523336/job/163773927445",
-              "started_at": "2026-12-31T04:20:46Z",
-              "completed_at": "2026-12-31T04:24:39Z",
-              "steps_completed": 10,
-              "steps_total": 10,
-              "current_step": null,
-              "failed_steps": [
-                {
-                  "name": "Unit tests and debug build",
-                  "conclusion": "failure",
-                  "number": 5,
-                  "completed_at": "2026-12-31T04:24:33Z"
-                }
-              ]
-            }
-          },
-          "reports": {
-            "build": {
-              "status": "failure",
-              "summary": ":app:testDebugUnitTest :app:assembleDebug failure",
-              "data": null,
-              "run_attempt": "1",
-              "reported_at": "2026-12-31T04:24:36.518Z"
-            }
-          },
-          "created_at": "2026-12-31T04:20:39.999Z",
-          "source_updated_at": "2026-12-31T04:24:40Z",
-          "run_number": 205,
-          "run_attempt": 1,
-          "event": "pull_request",
-          "branch": "fix/android-compile-sdk-37-2",
-          "sha": "10abb7150005a58a3757e88403da64fc03120c9e",
-          "status": "completed",
-          "conclusion": "failure",
-          "html_url": "https://github.com/HereLiesAz/IDEaz/actions/runs/52900523336",
-          "started_at": "2026-12-31T04:20:39Z",
-          "updated_at": "2026-12-31T04:24:40Z"
         }
       ]
     }

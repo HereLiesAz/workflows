@@ -96,7 +96,7 @@ while :; do
       device_abis=$(getprop ro.product.cpu.abilist 2>/dev/null | tr ',' ' ')
       compatible=0
       for abi in $device_abis; do
-        case "$native_line" in *"$abi"*) compatible=1 ;; esac
+        case " $native_line " in *"'$abi'"*) compatible=1 ;; esac
       done
       [ "$compatible" -eq 1 ] || { log "SKIP $OWNER/$repo $name: APK native ABI is incompatible with this device"; rm -f "$file"; continue; }
     fi

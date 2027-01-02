@@ -40,14 +40,6 @@ installed_version() {
   dumpsys package "$1" 2>/dev/null | awk '
     /versionCode=/ { for(i=1;i<=NF;i++) if($i ~ /^versionCode=/){sub(/^versionCode=/,"",$i); sub(/[^0-9].*/,"",$i); print $i; exit} }'
 }
-installed_base_apk() {
-  pm path "$1" 2>/dev/null | sed -n 's/^package://p' | head -n1
-}
-signer_sha256() {
-  command -v apksigner >/dev/null 2>&1 || return 1
-  apksigner verify --print-certs "$1" 2>/dev/null |
-    sed -n 's/.*certificate SHA-256 digest: *//p' | head -n1 | tr 'A-F' 'a-f'
-}
 asset_digest() {
   printf '%s' "$1" | sed -n 's/^sha256://p'
 }
@@ -125,10 +117,10 @@ while :; do
       result=$(pm install -r "$file" 2>&1)
       case "$result" in
         *INSTALL_FAILED_UPDATE_INCOMPATIBLE*)
-          # Android requires a clean reinstall for an incompatible installed package.
-          # This path is reachable only for known non-Play installs (Play was skipped above).
-          # -k retains the app's data directory across uninstall/reinstall.
-          log "REINSTALL_REQUIRED $pkg: Android rejected in-place update; preserving app data"
+          # Android explicitly requires removing the existing package before this APK can be installed.
+          # This path is only reachable for a newer, known non-Play installation.
+          # -k asks Package Manager to retain the app data directory.
+          log "REINSTALL_REQUIRED $pkg: Android reported INSTALL_FAILED_UPDATE_INCOMPATIBLE; retaining app data"
           uninstall_result=$(pm uninstall -k "$pkg" 2>&1)
           case "$uninstall_result" in
             *Success*)
@@ -140,13 +132,6 @@ while :; do
               result="$uninstall_result"
               ;;
           esac
-          ;;
-      esac
-          else
-            log "UNINSTALL_BLOCKED $pkg: signer differs or cannot be verified; existing app preserved"
-          fi
-          ;;
-      esac
           ;;
       esac
     else

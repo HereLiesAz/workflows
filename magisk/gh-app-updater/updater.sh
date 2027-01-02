@@ -116,10 +116,20 @@ while :; do
         *INSTALL_FAILED_UPDATE_INCOMPATIBLE*|*"signatures do not match"*)
           # Only an explicit signature conflict permits uninstalling this known non-Play app.
           # Preserve every installed APK (base and splits) before attempting the reinstall.
-                    backup_dir="$CACHE/rollback-$pkg-$(date +%s)-$"
-          backup_ok=1
+                    backup_dir="$CACHE/rollback-$pkg-$(date +%s)"
+          backup_ok=0
+          backup_created=0
+          backup_suffix=0
           old_index=0
-          mkdir -p "$backup_dir" || backup_ok=0
+          while [ "$backup_suffix" -le 20 ]; do
+            if mkdir "$backup_dir" 2>/dev/null; then
+              backup_ok=1
+              backup_created=1
+              break
+            fi
+            backup_suffix=$((backup_suffix+1))
+            backup_dir="$CACHE/rollback-$pkg-$(date +%s)-$backup_suffix"
+          done
           if [ "$backup_ok" -eq 1 ]; then
             old_paths=$(pm path "$pkg" 2>/dev/null | sed 's/^package://')
             for old_path in $old_paths; do
@@ -131,7 +141,7 @@ while :; do
           fi
           if [ "$backup_ok" -ne 1 ] || [ "$old_index" -eq 0 ]; then
             log "UNINSTALL_SKIPPED $pkg: could not back up the complete installed APK set"
-            rm -rf "$backup_dir"
+            [ "$backup_created" -eq 1 ] && rm -rf "$backup_dir"
           else
             log "REINSTALL_REQUIRED $pkg: signature conflict; backed up $old_index APK file(s)"
             uninstall_result=$(pm uninstall -k "$pkg" 2>&1)

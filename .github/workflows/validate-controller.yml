@@ -66,7 +66,7 @@ jobs:
         run: python -m py_compile scripts/*.py
 
       - name: Test Magisk Android release updater scripts
-        run: magisk/gh-app-updater/tests/test-static.sh
+        run: sh magisk/gh-app-updater/tests/test-static.sh
 
       - name: Require every regression script to be wired in
         # The test_*.py scripts are plain assert scripts that pytest cannot discover, so one left

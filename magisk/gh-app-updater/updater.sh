@@ -6,15 +6,12 @@ CONFIG="$MODDIR/config.sh"
 [ -r "$CONFIG" ] && . "$CONFIG"
 OWNER="${GITHUB_OWNER:-HereLiesAz}"
 DRY_RUN="${DRY_RUN:-0}"
-INTERACTIVE=0
-[ "${1:-}" = "--interactive" ] && INTERACTIVE=1
 ADMIN_REPO="hereliesaz.github.io"
 ADMIN_PACKAGE="com.hereliesaz.admin"
 STATE_DIR=/data/adb/gh-app-updater
 CACHE="$STATE_DIR/cache"
 LOG="$STATE_DIR/updater.log"
 LOCK="$STATE_DIR/scan.lockdir"
-ADMIN_CHOICE="$STATE_DIR/install-admin-app"
 mkdir -p "$CACHE" "$STATE_DIR"
 if ! mkdir "$LOCK" 2>/dev/null; then echo "Another scan is running"; exit 0; fi
 trap 'rmdir "$LOCK" 2>/dev/null || true' EXIT INT TERM
@@ -32,6 +29,9 @@ api() {
 excluded() {
   case ",${EXCLUDED_REPOSITORIES:-}," in *,"$1",*) return 0 ;; *) return 1 ;; esac
 }
+is_installed() {
+  pm list packages 2>/dev/null | grep -Fqx "package:$1"
+}
 installed_installer() {
   pm list packages -i 2>/dev/null | awk -v p="$1" '
     index($0,"package:" p " ")==1 { for(i=1;i<=NF;i++) if($i ~ /^installer=/){sub(/^installer=/,"",$i); print $i; exit} }'
@@ -39,14 +39,6 @@ installed_installer() {
 installed_version() {
   dumpsys package "$1" 2>/dev/null | awk '
     /versionCode=/ { for(i=1;i<=NF;i++) if($i ~ /^versionCode=/){sub(/^versionCode=/,"",$i); sub(/[^0-9].*/,"",$i); print $i; exit} }'
-}
-installed_base_apk() {
-  pm path "$1" 2>/dev/null | sed -n 's/^package://p' | head -n1
-}
-signer_sha256() {
-  command -v apksigner >/dev/null 2>&1 || return 1
-  apksigner verify --print-certs "$1" 2>/dev/null |
-    sed -n 's/.*certificate SHA-256 digest: *//p' | head -n1 | tr 'A-F' 'a-f'
 }
 asset_digest() {
   printf '%s' "$1" | sed -n 's/^sha256://p'
@@ -67,22 +59,9 @@ while :; do
   printf '%s' "$repos" | jq -r '.[].name' | while IFS= read -r repo; do
     [ -z "$repo" ] && continue
     excluded "$repo" && { log "EXCLUDED $repo"; continue; }
-    if [ "$repo" = "$ADMIN_REPO" ]; then
-      choice=""
-      [ -r "$ADMIN_CHOICE" ] && choice=$(cat "$ADMIN_CHOICE")
-      if [ -z "$choice" ] && [ "$INTERACTIVE" = "1" ] && [ -t 0 ]; then
-        echo
-        echo "Optional app: HereLiesAz.com Admin"
-        echo "This app is only useful to someone who has the password for the HereLiesAz.com admin area."
-        printf "Install/update HereLiesAz.com Admin? [y/N] "
-        IFS= read -r answer
-        case "$answer" in
-          y|Y|yes|YES) choice=1 ;;
-          *) choice=0 ;;
-        esac
-        printf '%s\\n' "$choice" > "$ADMIN_CHOICE"
-      fi
-      [ "$choice" = "1" ] || { log "ADMIN_APP_SKIPPED: opt-in not enabled"; continue; }
+    if [ "$repo" = "$ADMIN_REPO" ] && ! is_installed "$ADMIN_PACKAGE"; then
+      log "ADMIN_APP_NOT_INSTALLED: skipping $repo; admin app is update-only"
+      continue
     fi
     repo_count=$((repo_count+1))
     release=$(api "$API/repos/$OWNER/$repo/releases/latest" 2>/dev/null) || { log "NO_LATEST_RELEASE $repo"; continue; }
@@ -101,6 +80,16 @@ while :; do
     pkg=$(printf '%s\n' "$badging" | sed -n "s/^package: name='\\([^']*\\)'.*/\\1/p" | head -n1)
     code=$(printf '%s\n' "$badging" | sed -n "s/^package:.*versionCode='\\([0-9]*\\)'.*/\\1/p" | head -n1)
     [ -n "$pkg" ] && [ -n "$code" ] || { log "SKIP $OWNER/$repo $name: package/version metadata missing"; rm -f "$file"; continue; }
+    if [ "$pkg" = "$ADMIN_PACKAGE" ] && [ "$repo" != "$ADMIN_REPO" ]; then
+      log "ADMIN_APP_WRONG_REPOSITORY: refusing admin package from $repo"
+      rm -f "$file"
+      continue
+    fi
+    if [ "$repo" = "$ADMIN_REPO" ] && [ "$pkg" != "$ADMIN_PACKAGE" ]; then
+      log "ADMIN_APP_PACKAGE_MISMATCH: expected $ADMIN_PACKAGE, got $pkg"
+      rm -f "$file"
+      continue
+    fi
     # Reject APKs whose native libraries cannot run on this device.
     native_line=$(printf '%s\n' "$badging" | sed -n "s/^native-code: //p")
     if [ -n "$native_line" ]; then
@@ -140,13 +129,6 @@ while :; do
               result="$uninstall_result"
               ;;
           esac
-          ;;
-      esac
-          else
-            log "UNINSTALL_BLOCKED $pkg: signer differs or cannot be verified; existing app preserved"
-          fi
-          ;;
-      esac
           ;;
       esac
     else

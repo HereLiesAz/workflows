@@ -113,22 +113,71 @@ while :; do
       [ "$DRY_RUN" = "1" ] && { rm -f "$file"; continue; }
       result=$(pm install -r "$file" 2>&1)
       case "$result" in
-        *INSTALL_FAILED_UPDATE_INCOMPATIBLE*)
-          # Android requires a clean reinstall for an incompatible installed package.
-          # This path is reachable only for known non-Play installs (Play was skipped above).
-          # -k retains the app's data directory across uninstall/reinstall.
-          log "REINSTALL_REQUIRED $pkg: Android rejected in-place update; preserving app data"
-          uninstall_result=$(pm uninstall -k "$pkg" 2>&1)
-          case "$uninstall_result" in
-            *Success*)
-              log "UNINSTALLED_FOR_REINSTALL $pkg"
-              result=$(pm install "$file" 2>&1)
-              ;;
-            *)
-              log "UNINSTALL_FAILED $pkg: $uninstall_result"
-              result="$uninstall_result"
-              ;;
-          esac
+        *INSTALL_FAILED_UPDATE_INCOMPATIBLE*|*"signatures do not match"*)
+          # Only an explicit signature conflict permits uninstalling this known non-Play app.
+          # Preserve every installed APK (base and splits) before attempting the reinstall.
+                    backup_dir="$CACHE/rollback-$pkg-$(date +%s)"
+          backup_ok=0
+          backup_created=0
+          backup_suffix=0
+          old_index=0
+          while [ "$backup_suffix" -le 20 ]; do
+            if mkdir "$backup_dir" 2>/dev/null; then
+              backup_ok=1
+              backup_created=1
+              break
+            fi
+            backup_suffix=$((backup_suffix+1))
+            backup_dir="$CACHE/rollback-$pkg-$(date +%s)-$backup_suffix"
+          done
+          if [ "$backup_ok" -eq 1 ]; then
+            old_paths=$(pm path "$pkg" 2>/dev/null | sed 's/^package://')
+            for old_path in $old_paths; do
+              [ -r "$old_path" ] || { backup_ok=0; break; }
+              backup_name=$(printf '%03d' "$old_index")
+              cp "$old_path" "$backup_dir/$backup_name.apk" || { backup_ok=0; break; }
+              old_index=$((old_index+1))
+            done
+          fi
+          if [ "$backup_ok" -ne 1 ] || [ "$old_index" -eq 0 ]; then
+            log "UNINSTALL_SKIPPED $pkg: could not back up the complete installed APK set"
+            [ "$backup_created" -eq 1 ] && rm -rf "$backup_dir"
+          else
+            log "REINSTALL_REQUIRED $pkg: signature conflict; backed up $old_index APK file(s)"
+            uninstall_result=$(pm uninstall -k "$pkg" 2>&1)
+            case "$uninstall_result" in
+              *Success*)
+                result=$(pm install "$file" 2>&1)
+                case "$result" in
+                  *Success*)
+                    log "REINSTALLED $pkg version=$code after required uninstall"
+                    rm -rf "$backup_dir"
+                    ;;
+                  *)
+                    log "REINSTALL_FAILED $pkg: $result; restoring previous APK set"
+                    if [ "$old_index" -eq 1 ]; then
+                      restore_result=$(pm install "$backup_dir/000.apk" 2>&1)
+                    else
+                      restore_result=$(pm install-multiple "$backup_dir"/*.apk 2>&1)
+                    fi
+                    case "$restore_result" in
+                      *Success*)
+                        log "ROLLBACK_RESTORED $pkg previous APK set"
+                        rm -rf "$backup_dir"
+                        ;;
+                      *)
+                        log "ROLLBACK_FAILED $pkg: $restore_result; backup retained at $backup_dir"
+                        ;;
+                    esac
+                    ;;
+                esac
+                ;;
+              *)
+                log "UNINSTALL_FAILED $pkg: $uninstall_result"
+                rm -rf "$backup_dir"
+                ;;
+            esac
+          fi
           ;;
       esac
     else

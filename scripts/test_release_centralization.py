@@ -1131,6 +1131,8 @@ assert re.fullmatch(r"[0-9a-f]{64}", _av_android["signing_sha256"])
 assert _av_android["google_android_oauth"] is True
 assert '-Paive.googleOAuthAndroidClientId="${GOOGLE_ANDROID_CLIENT_ID:-}"' in _av_android["build_command"]
 assert "signing_sha256" in Path(".github/workflows/android-github-release.yml").read_text(encoding="utf-8")
+for _av_lib in ("libproot.so", "libproot-loader.so", "libtalloc.so", "libandroid-shmem.so"):
+    assert _av_lib in _av_android["build_command"], _av_lib
 
 _av_desktop = _ipprofile(_AV_DESKTOP[2])
 assert _av_desktop["version_contract"] is True and _av_desktop["allow_partial"] is False

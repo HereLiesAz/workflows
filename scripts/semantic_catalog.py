@@ -544,6 +544,10 @@ _AIVE_GITHUB_APK_VERIFY = "\n".join([
     '  test -f "$work/lib/$abi/liblitertlm_jni.so" || { echo "::error::liblitertlm_jni.so is missing from the APK for $abi"; bad=1; }',
     "done",
     'for so in $(find "$work/lib/arm64-v8a" "$work/lib/x86_64" -name "*.so" 2>/dev/null); do check_alignment "$so"; done',
+    # The GitHub APK carries the proot runtime for the command-line agents.
+    'for lib in libproot.so libproot-loader.so libtalloc.so libandroid-shmem.so; do',
+    '  test -f "$work/lib/arm64-v8a/$lib" || { echo "::error::Expected proot runtime library is missing from the APK: $lib"; bad=1; }',
+    'done',
     'manifests="$(find androidApp/build/intermediates -type f -path "*githubRelease*" -name AndroidManifest.xml -print)"',
     'test -n "$manifests" || { echo "::error::Could not find the merged GitHub manifest"; exit 1; }',
     'printf "%s\\n" "$manifests" | xargs grep -Il InstalledGeminiAccessibilityService | grep -q . || { echo "::error::GitHub manifest is missing the installed-Gemini accessibility bridge"; bad=1; }',

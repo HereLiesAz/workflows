@@ -1126,6 +1126,13 @@ assert '-Papp.versionName="$VERSION"' in _av_android["build_command"]
 _av_tail = _av_android["build_command"].split("&&")[-1].split(";")[-1]
 assert "gradlew" not in _av_tail, "the release workflow appends -PversionCode arguments to a build command that ends in Gradle"
 assert not any(key in _av_android for key in ("tracks", "aab_glob", "publish_on_push")), "Google Play is not part of this profile"
+# The certificate is pinned even where the environment has no KEYSTORE_SHA256, and an unset client id builds without sign-in.
+assert re.fullmatch(r"[0-9a-f]{64}", _av_android["signing_sha256"])
+assert _av_android["google_android_oauth"] is True
+assert '-Paive.googleOAuthAndroidClientId="${GOOGLE_ANDROID_CLIENT_ID:-}"' in _av_android["build_command"]
+assert "signing_sha256" in Path(".github/workflows/android-github-release.yml").read_text(encoding="utf-8")
+for _av_lib in ("libproot.so", "libproot-loader.so", "libtalloc.so", "libandroid-shmem.so"):
+    assert _av_lib in _av_android["build_command"], _av_lib
 
 _av_desktop = _ipprofile(_AV_DESKTOP[2])
 assert _av_desktop["version_contract"] is True and _av_desktop["allow_partial"] is False
@@ -1137,6 +1144,12 @@ for _av_row, _av_task, _av_ext in zip(_av_desktop["matrix"]["include"], ("packag
     assert f'"dist/TheAive-$RELEASE_VERSION.{_av_ext}"' in _av_row["build"], "the desktop update check reads TheAive-<version>.<ext>"
     assert _av_row["artifact_path"] == "dist/*" and _av_row["gradle"] is True and _av_row["java_version"] == "21"
     assert ("desktopTest" in _av_row["build"]) is (_av_ext != "deb"), "Windows and macOS test before packaging"
+    assert _av_row["google_desktop_oauth"] is True
+    # The terminal programs ride along; one that fails to build costs its archive, not the release.
+    assert "if ./gradlew" in _av_row["build"] and ":cliApp:standaloneCli" in _av_row["build"]
+    assert "cp cliApp/build/standalone/aive-cli-*.tar.gz dist/" in _av_row["build"]
+    assert (":cliApp:termuxCli" in _av_row["build"]) is (_av_ext == "deb"), "Termux is packaged once, on Linux"
+    assert "export RUSTUP_TOOLCHAIN=1.101.0" in _av_row["build"]
 
 # Every secret the aive release reads is a name already in the policy catalog: nothing new is requested.
 _av_secrets = set(re.findall(r"secrets\.([A-Z][A-Z0-9_]*)", Path(".github/workflows/android-github-release.yml").read_text(encoding="utf-8")))

@@ -1707,5 +1707,17 @@ export const EVENT_CONSUMERS = {
     "events": [
       "push"
     ]
+  },
+  "1520977647": {
+    "repository": "HereLiesAz/hereliesaz-magisk-installer",
+    "events": [
+      "push"
+    ],
+    "ci": [
+      {
+        "path": ".github/workflows/ci.yml",
+        "name": "Android and shared CI"
+      }
+    ]
   }
 };

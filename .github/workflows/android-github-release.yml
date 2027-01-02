@@ -432,7 +432,7 @@ jobs:
           keystore-password: ${{ secrets.KEYSTORE_PASSWORD }}
           key-alias: ${{ secrets.KEY_ALIAS }}
           key-password: ${{ secrets.KEY_PASSWORD }}
-          expected-sha256: ${{ secrets.KEYSTORE_SHA256 }}
+          expected-sha256: ${{ secrets.KEYSTORE_SHA256 || fromJSON(inputs.purpose_profile_json).signing_sha256 || '' }}
           expected-sha1: ${{ secrets.KEYSTORE_SHA1 }}
           expected-owner: ${{ secrets.KEYSTORE_OWNER }}
 
@@ -651,6 +651,8 @@ jobs:
           # Opt-in hosted ARCore API key from the target-named environment; only
           # this build step receives it, and local/unconfigured builds remain valid.
           ARCORE_API_KEY: ${{ fromJSON(inputs.purpose_profile_json || '{}').arcore_manifest_api_key == true && secrets.ARCORE_API_KEY || '' }}
+          # Optional and opt-in: unset, the app is built without Google sign-in.
+          GOOGLE_ANDROID_CLIENT_ID: ${{ fromJSON(inputs.purpose_profile_json || '{}').google_android_oauth == true && secrets.GOOGLE_ANDROID_CLIENT_ID || '' }}
         shell: bash
         run: |
           set -euo pipefail

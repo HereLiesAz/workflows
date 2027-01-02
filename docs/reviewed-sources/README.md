@@ -8,6 +8,7 @@ Each file here is the exact text of a workflow a target repository installs so t
 | `otherwise-publish-pypi.yml` | `HereLiesAz/otherwise` | `python-package-publish.yml` |
 | `otherwise-publish-kotlin.yml` | `HereLiesAz/otherwise` | `maven-package-publish.yml` |
 | `infinite-prompts-desktop-release.yml` | `HereLiesAz/infinite-prompts` | `multi-platform-app-release.yml` |
+| `hereliesaz-magisk-installer-artifact-github-release.yml` | `HereLiesAz/hereliesaz-magisk-installer` | `artifact-github-release.yml` |
 | `rifling-android-github-release.yml` | `HereLiesAz/rifling` | `android-github-release.yml` |
 | `aive-android-github-release.yml` | `HereLiesAz/aive` | `android-github-release.yml` |
 | `aive-desktop-release.yml` | `HereLiesAz/aive` | `multi-platform-app-release.yml` |
@@ -29,6 +30,12 @@ Manual release trigger only. The existing central Android GitHub Release executo
 ## Infinite Prompts desktop release
 
 The exact reviewed trigger uses the existing multi-platform executor, with canonical shared Android/desktop version allocation and patch-grouped release. The standalone desktop project builds with the repository's Android Gradle wrapper using `-p desktop`, tests before packaging on Linux, Windows, and both macOS architectures, and passes the full allocated version to `versionNameOverride`. Partial builds do not publish. Native launch and signing/device acceptance still require the target repository's release review; catalog admission does not establish that a package has passed.
+
+
+## Az Release Updater Magisk module
+
+The reviewed `v*` tag trigger uses the existing generalized Artifact GitHub Release executor. The profile checks that the tag version (without the leading `v`) exactly matches `version=` in `magisk-module/module.prop`, archives the **contents** of `magisk-module/` so `module.prop` and `META-INF/com/google/android/update-binary` are at the ZIP root, verifies ZIP integrity and both required root entries, then publishes `Az-Release-Updater-<version>.zip` as a non-prerelease GitHub Release asset titled with the `Az Release Updater` prefix. It reuses the central `GH_TOKEN`; no target release secret or repository-local publisher is introduced.
+
 
 ## The Aive GitHub release (Android APK and desktop installers)
 

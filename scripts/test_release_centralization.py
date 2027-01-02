@@ -6,7 +6,7 @@ from pathlib import Path
 
 from sync_repository import TRACKER_MARKER, _build_target_run_tracker, _version_contract_job, compile_central, load_yaml
 from shared_workflow_library import semantic_family_slug
-from semantic_catalog import purpose_profile_for_source
+from semantic_catalog import purpose_profile_for_source, reviewed_override_for_source
 
 def expression(body: str) -> str:
     return '${' + '{ ' + body + ' }}'
@@ -1300,3 +1300,18 @@ _release_queue_step = next(step for step in _release_prepare["steps"] if step.ge
 assert _release_prepare["timeout-minutes"] == 180
 assert "seq 1 720" in _release_queue_step["run"]
 assert "sleep 10" in _release_queue_step["run"]
+
+# Magisk module release: exact reviewed source, root-level ZIP contract, and tag/version guard.
+_MAGISK_SOURCE_SHA256 = "a831c436c98b7f36c9506d1f717841364546ca45640f1a59a0f15e91b4e9f3fa"
+assert reviewed_override_for_source(_MAGISK_SOURCE_SHA256) == ".github/workflows/artifact-github-release.yml"
+_magisk_profile = purpose_profile_for_source(_MAGISK_SOURCE_SHA256)
+assert _magisk_profile is not None
+assert _magisk_profile["tag_mode"] == "target-ref"
+assert _magisk_profile["release_name_prefix"] == "Az Release Updater"
+assert _magisk_profile["prerelease"] is False
+assert _magisk_profile["files"] == ["release-assets/Az-Release-Updater-*.zip"]
+assert 'version="${TARGET_REF_NAME#v}"' in _magisk_profile["build_command"]
+assert "magisk-module/module.prop" in _magisk_profile["build_command"]
+assert "unzip -t" in _magisk_profile["build_command"]
+assert "grep -Fxq module.prop" in _magisk_profile["build_command"]
+assert "META-INF/com/google/android/update-binary" in _magisk_profile["build_command"]

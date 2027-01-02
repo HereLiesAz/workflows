@@ -1315,3 +1315,11 @@ assert "magisk-module/module.prop" in _magisk_profile["build_command"]
 assert "unzip -t" in _magisk_profile["build_command"]
 assert "grep -Fxq module.prop" in _magisk_profile["build_command"]
 assert "META-INF/com/google/android/update-binary" in _magisk_profile["build_command"]
+
+# Artifact release staging must not delete build-command outputs before copying them.
+_artifact_workflow = Path(".github/workflows/artifact-github-release.yml").read_text(encoding="utf-8")
+assert "rm -rf release-staging" in _artifact_workflow
+assert 'cp "$file" "release-staging/$(basename "$file")"' in _artifact_workflow
+assert "assets: release-staging/**/*" in _artifact_workflow
+assert "find release-staging -type f -print" in _artifact_workflow
+assert "rm -rf release-assets" not in _artifact_workflow

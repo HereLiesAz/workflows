@@ -551,7 +551,13 @@ _AIVE_GITHUB_APK_VERIFY = "\n".join([
     'if printf "%s\\n" "$manifests" | xargs grep -IlE "REQUEST_INSTALL_PACKAGES|androidx\\.core\\.content\\.FileProvider" | grep -q .; then echo "::error::GitHub manifest declares the package-install permission or an update FileProvider"; bad=1; fi',
     'test "$bad" -eq 0',
 ])
-_AIVE_RUST = "rustup toolchain install stable --profile minimal && rustup default stable"
+# The toolchain aive's shipped native libraries are built with. The export overrides rust/rust-toolchain.toml's "stable".
+_AIVE_RUST_VERSION = "1.101.0"
+_AIVE_RUST = f"rustup toolchain install {_AIVE_RUST_VERSION} --profile minimal && rustup default {_AIVE_RUST_VERSION}"
+_AIVE_TOOLCHAIN = f"export RUSTUP_TOOLCHAIN={_AIVE_RUST_VERSION}"
+# SHA-256 of the certificate aive's released APKs are signed with, read from TheAive-0.140.8.4906-android.apk. Public, as every
+# APK carries it; it pins the keystore where the environment has no KEYSTORE_SHA256.
+_AIVE_APK_CERT_SHA256 = "7ae15b266b58c51b1b4765a573e4dd609d5a14908bb9eb6662e8fbc6797317b1"
 _AIVE_REFRESH_GRADLE = (
     'for attempt in 1 2 3; do ./gradlew --refresh-dependencies help && break; '
     '[ "$attempt" -lt 3 ] || exit 1; sleep $((attempt * 20)); done'
@@ -568,10 +574,34 @@ _AIVE_ICONS = (
 )
 
 
-def _aive_desktop_build(task: str, extension: str, artifact: str, test_first: bool) -> str:
+# `aive` and `aive-cli` with their own Java runtime, unpacked and started once, into dist/ beside the installer.
+_AIVE_TERMINAL_PROGRAMS = "\n".join([
+    'check="$(mktemp -d)"',
+    'if ./gradlew -Papp.versionName="$RELEASE_VERSION" -Paive.native=require :cliApp:standaloneCli'
+    ' && tar -xzf cliApp/build/standalone/aive-cli-*.tar.gz -C "$check"'
+    ' && "$check/aive-cli/bin/aive-cli" --help'
+    ' && (cd "$check/aive-cli" && runtime/bin/java -cp "lib/*" com.hereliesaz.geministrator.cli.MainKt --help); then',
+    '  cp cliApp/build/standalone/aive-cli-*.tar.gz dist/',
+    'else',
+    '  echo "::warning::No terminal programs for this system in this release"',
+    'fi',
+])
+# The same programs for Termux on an ARM64 phone. The runner's NDK builds the native code.
+_AIVE_TERMUX_PROGRAMS = "\n".join([
+    'if rustup target add aarch64-linux-android'
+    ' && ./gradlew -Papp.versionName="$RELEASE_VERSION" -Paive.native=require :cliApp:termuxCli; then',
+    '  cp cliApp/build/termux/aive-cli-*.tar.gz dist/',
+    'else',
+    '  echo "::warning::No terminal programs for Termux in this release"',
+    'fi',
+])
+
+
+def _aive_desktop_build(task: str, extension: str, artifact: str, test_first: bool, termux: bool = False) -> str:
     """One installer leg: refresh Gradle, brand assets, optional OS tests, package, verify, name the file."""
     lines = [
         "chmod +x gradlew",
+        _AIVE_TOOLCHAIN,
         _AIVE_REFRESH_GRADLE,
         _AIVE_ICONS,
     ]
@@ -579,7 +609,9 @@ def _aive_desktop_build(task: str, extension: str, artifact: str, test_first: bo
         # The Linux leg's tests are Android CI's; the other two systems run them here before packaging.
         lines.append("./gradlew :shared:desktopTest :desktopApp:test")
     lines += [
-        f'./gradlew -Papp.versionName="$RELEASE_VERSION" :desktopApp:{task} || {{ echo "=== Native packaging diagnostics ==="; '
+        # Google issues both with the "Desktop app" client, and the installed app carries them. Unset, none is taken.
+        f'./gradlew -Papp.versionName="$RELEASE_VERSION" -Paive.googleOAuthDesktopClientId="${{GOOGLE_DESKTOP_CLIENT_ID:-}}" '
+        f'-Paive.googleOAuthDesktopClientSecret="${{GOOGLE_DESKTOP_CLIENT_SECRET:-}}" :desktopApp:{task} || {{ echo "=== Native packaging diagnostics ==="; '
         'find desktopApp/build/compose/logs -type f -print -exec cat {} \\; 2>/dev/null; exit 1; }',
         "test \"$(find desktopApp/build/generated/bitcos/desktop/bitcos -maxdepth 1 -type f | wc -l | tr -d ' ')\" -ge 1",
         # LiteRT-LM's JVM jar carries its natives; it must be on the packaged runtime classpath.
@@ -587,7 +619,10 @@ def _aive_desktop_build(task: str, extension: str, artifact: str, test_first: bo
         "grep -q com.google.ai.edge.litertlm:litertlm-jvm \"$RUNNER_TEMP/desktop-deps.txt\"",
         "mkdir -p dist",
         f'cp desktopApp/build/compose/binaries/main/{extension}/*.{extension} "dist/{artifact}-$RELEASE_VERSION.{extension}"',
+        _AIVE_TERMINAL_PROGRAMS,
     ]
+    if termux:
+        lines.append(_AIVE_TERMUX_PROGRAMS)
     return "\n".join(lines)
 
 
@@ -819,7 +854,7 @@ PURPOSE_PROFILES: Final[dict[str, dict[str, object]]] = {
     # KEYSTORE_PRIVATE (or KEYSTORE_RSA) + KEYSTORE_CHAIN as PEM in the aive environment, read by the
     # app's own HAIVE_KEYSTORE_PATH signing config. Rust JNI libraries are built with cargo-ndk;
     # pinned h2g2/Conveyance are included builds. Internal and alpha tracks, on Android-relevant pushes to main.
-    'bdfa49a8a3a9c74c8b5337e343c8c230034dbc16cb0a46e7d7a70649171ab5a7': {'signing': 'pem-chain', 'java_version': '21', 'google_services': 'none', 'package_name': 'com.hereliesaz.aive', 'extra_checkouts': [{'repository': 'HereLiesAz/conveyance-h2g2', 'catalog_version': 'conveyance-h2g2', 'path': 'vendor/conveyance-h2g2'}, {'repository': 'HereLiesAz/Conveyance', 'catalog_version': 'conveyance', 'path': 'vendor/conveyance-h2g2/vendor/Conveyance'}], 'pre_build_command': 'rustup toolchain install stable --profile minimal --target aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android && rustup default stable && cargo install --locked cargo-ndk; notes=fastlane/metadata/android/en-US/changelogs; mkdir -p "$notes"; last="$(git describe --tags --abbrev=0 HEAD^ 2>/dev/null || true)"; if [ -n "$last" ]; then git log "$last..HEAD" --pretty=format:\'- %s\' --no-merges -n 50 > "$notes/default.txt"; else git log --pretty=format:\'- %s\' --no-merges -20 > "$notes/default.txt"; fi; test -s "$notes/default.txt" || git log -1 --pretty=format:\'- %s\' > "$notes/default.txt"; echo \'=== Release notes ===\'; cat "$notes/default.txt"; for attempt in 1 2 3; do ./gradlew --refresh-dependencies help && break || sleep $((attempt * 20)); done', 'version_arg': 'app.versionCode', 'build_command': 'HAIVE_KEYSTORE_PATH="$KEYSTORE_FILE" HAIVE_KEYSTORE_TYPE=JKS KEY_PASSWORD="$KEYSTORE_PASSWORD" ./gradlew -Papp.versionName="$EFFECTIVE_RELEASE_VERSION_NAME" :androidApp:bundlePlayRelease --stacktrace', 'aab_glob': 'androidApp/build/outputs/bundle/playRelease/*.aab', 'mapping_file': 'androidApp/build/outputs/mapping/playRelease/mapping.txt', 'post_build_command': 'for abi in arm64-v8a armeabi-v7a x86_64; do for lib in androidApp/build/generated/bitcos/jniLibs/$abi/libaive_bitcos.so androidApp/build/generated/djl-tokenizer/jniLibs/$abi/libdjl_tokenizer.so; do test -f "$lib" || { echo "::error::Expected native runtime library was not found: $lib"; exit 1; }; done; done; work="$(mktemp -d)"; unzip -q "$AAB_PATH" \'base/lib/*\' -d "$work"; bad=0; for so in $(find "$work/base/lib/arm64-v8a" "$work/base/lib/x86_64" -name \'*.so\' 2>/dev/null); do align="$(readelf -lW "$so" | awk \'/LOAD/ {print $NF}\' | sort -u | head -1)"; if [ $((align)) -lt 16384 ]; then echo "::error::$(basename "$so") is ${align}-aligned; 16 KB required"; bad=1; fi; done; test "$bad" -eq 0; manifests="$(find androidApp/build/intermediates -type f -path \'*playRelease*\' -name AndroidManifest.xml -print)"; test -n "$manifests" || { echo \'::error::Could not find merged Play manifest for playRelease\'; exit 1; }; if printf \'%s\\n\' "$manifests" | xargs grep -IlE \'InstalledGeminiAccessibilityService|BIND_ACCESSIBILITY_SERVICE\' | grep -q .; then echo \'::error::Play manifest contains the installed-Gemini accessibility bridge\'; exit 1; fi; if printf \'%s\\n\' "$manifests" | xargs grep -IlE \'REQUEST_INSTALL_PACKAGES|androidx\\.core\\.content\\.FileProvider|\\.updates\' | grep -q .; then echo \'::error::Play manifest contains GitHub self-update/sideload components\'; exit 1; fi', 'release_notes_dir': 'fastlane/metadata/android/en-US/changelogs', 'publish_on_push': True, 'publish_default': False, 'tracks': [{'track': 'internal', 'status': 'completed'}, {'track': 'alpha', 'status': 'completed'}], 'release_app_name': 'The Aive'},
+    'bdfa49a8a3a9c74c8b5337e343c8c230034dbc16cb0a46e7d7a70649171ab5a7': {'signing': 'pem-chain', 'java_version': '21', 'google_services': 'none', 'package_name': 'com.hereliesaz.aive', 'extra_checkouts': [{'repository': 'HereLiesAz/conveyance-h2g2', 'catalog_version': 'conveyance-h2g2', 'path': 'vendor/conveyance-h2g2'}, {'repository': 'HereLiesAz/Conveyance', 'catalog_version': 'conveyance', 'path': 'vendor/conveyance-h2g2/vendor/Conveyance'}], 'pre_build_command': 'rustup toolchain install stable --profile minimal --target aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android && rustup default stable && cargo install --locked cargo-ndk; notes=fastlane/metadata/android/en-US/changelogs; mkdir -p "$notes"; last="$(git describe --tags --abbrev=0 HEAD^ 2>/dev/null || true)"; if [ -n "$last" ]; then git log "$last..HEAD" --pretty=format:\'- %s\' --no-merges -n 50 > "$notes/default.txt"; else git log --pretty=format:\'- %s\' --no-merges -20 > "$notes/default.txt"; fi; test -s "$notes/default.txt" || git log -1 --pretty=format:\'- %s\' > "$notes/default.txt"; echo \'=== Release notes ===\'; cat "$notes/default.txt"; for attempt in 1 2 3; do ./gradlew --refresh-dependencies help && break || sleep $((attempt * 20)); done', 'version_arg': 'app.versionCode', 'build_command': 'HAIVE_KEYSTORE_PATH="$KEYSTORE_FILE" HAIVE_KEYSTORE_TYPE=JKS KEY_PASSWORD="$KEYSTORE_PASSWORD" ./gradlew -Papp.versionName="$EFFECTIVE_RELEASE_VERSION_NAME" -Paive.googleOAuthAndroidClientId="${GOOGLE_ANDROID_CLIENT_ID:-}" :androidApp:bundlePlayRelease --stacktrace', 'google_android_oauth': True, 'aab_glob': 'androidApp/build/outputs/bundle/playRelease/*.aab', 'mapping_file': 'androidApp/build/outputs/mapping/playRelease/mapping.txt', 'post_build_command': 'for abi in arm64-v8a armeabi-v7a x86_64; do for lib in androidApp/build/generated/bitcos/jniLibs/$abi/libaive_bitcos.so androidApp/build/generated/djl-tokenizer/jniLibs/$abi/libdjl_tokenizer.so; do test -f "$lib" || { echo "::error::Expected native runtime library was not found: $lib"; exit 1; }; done; done; work="$(mktemp -d)"; unzip -q "$AAB_PATH" \'base/lib/*\' -d "$work"; bad=0; for so in $(find "$work/base/lib/arm64-v8a" "$work/base/lib/x86_64" -name \'*.so\' 2>/dev/null); do align="$(readelf -lW "$so" | awk \'/LOAD/ {print $NF}\' | sort -u | head -1)"; if [ $((align)) -lt 16384 ]; then echo "::error::$(basename "$so") is ${align}-aligned; 16 KB required"; bad=1; fi; done; test "$bad" -eq 0; manifests="$(find androidApp/build/intermediates -type f -path \'*playRelease*\' -name AndroidManifest.xml -print)"; test -n "$manifests" || { echo \'::error::Could not find merged Play manifest for playRelease\'; exit 1; }; if printf \'%s\\n\' "$manifests" | xargs grep -IlE \'InstalledGeminiAccessibilityService|BIND_ACCESSIBILITY_SERVICE\' | grep -q .; then echo \'::error::Play manifest contains the installed-Gemini accessibility bridge\'; exit 1; fi; if printf \'%s\\n\' "$manifests" | xargs grep -IlE \'REQUEST_INSTALL_PACKAGES|androidx\\.core\\.content\\.FileProvider|\\.updates\' | grep -q .; then echo \'::error::Play manifest contains GitHub self-update/sideload components\'; exit 1; fi', 'release_notes_dir': 'fastlane/metadata/android/en-US/changelogs', 'publish_on_push': True, 'publish_default': False, 'tracks': [{'track': 'internal', 'status': 'completed'}, {'track': 'alpha', 'status': 'completed'}], 'release_app_name': 'The Aive'},
     # HereLiesAz/morphont desktop: the canonical four-part version (version_contract), the same one
     # its android-play/github releases take from the same push, grouped under the patch Release
     # next to the Android APK. github_packages exports GH_TOKEN to the build so Gradle
@@ -1208,9 +1243,12 @@ PURPOSE_PROFILES: Final[dict[str, dict[str, object]]] = {
     "23c92d8b90061e14ffb79ea26ff42ae25eab3b1dca997eb3ebfef697ba8c0b7c": {
         "signing": "project", "project_keystore_action": True, "signing_env_prefix": "AIVE",
         "java_version": "21", "google_services": "none", "package_name": "com.hereliesaz.aive",
+        "signing_sha256": _AIVE_APK_CERT_SHA256, "google_android_oauth": True,
         "pre_build_command": _AIVE_RUST + " && rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android"
-            + " && (cargo install --locked cargo-ndk || command -v cargo-ndk)\n" + _AIVE_REFRESH_GRADLE_BEST_EFFORT,
-        "build_command": './gradlew -Papp.versionCode="$ANDROID_VERSION_CODE" -Papp.versionName="$VERSION" --stacktrace :androidApp:assembleGithubRelease\n'
+            + " && (cargo install --locked cargo-ndk --version 4.1.2 || command -v cargo-ndk)\n" + _AIVE_REFRESH_GRADLE_BEST_EFFORT,
+        "build_command": _AIVE_TOOLCHAIN + "\n"
+            + './gradlew -Papp.versionCode="$ANDROID_VERSION_CODE" -Papp.versionName="$VERSION" '
+            + '-Paive.googleOAuthAndroidClientId="${GOOGLE_ANDROID_CLIENT_ID:-}" --stacktrace :androidApp:assembleGithubRelease\n'
             + _AIVE_GITHUB_APK_VERIFY,
         "artifact_glob": "androidApp/build/outputs/apk/github/release/*.apk",
         "mapping_file": "androidApp/build/outputs/mapping/githubRelease/mapping.txt",
@@ -1225,17 +1263,21 @@ PURPOSE_PROFILES: Final[dict[str, dict[str, object]]] = {
         "prepare_command": 'test -n "${VERSION:-}" || { echo "::error::canonical version missing" >&2; exit 1; }\nbase="$VERSION_MAJOR.$VERSION_MINOR.$VERSION_PATCH"\necho "version=$VERSION" >> "$GITHUB_OUTPUT"\necho "tag=$base" >> "$GITHUB_OUTPUT"',
         "matrix": {"include": [
             {"os": "ubuntu-latest", "java_version": "21", "gradle": True, "artifact_name": "aive-desktop-linux",
+             "google_desktop_oauth": True,
              "prepare": _AIVE_RUST + " && sudo apt-get update && sudo apt-get install -y --no-install-recommends fakeroot",
-             "build": _aive_desktop_build("packageDeb", "deb", "TheAive", False), "artifact_path": "dist/*"},
+             "build": _aive_desktop_build("packageDeb", "deb", "TheAive", False, termux=True), "artifact_path": "dist/*"},
             {"os": "windows-latest", "java_version": "21", "gradle": True, "artifact_name": "aive-desktop-windows",
+             "google_desktop_oauth": True,
              "prepare": _AIVE_RUST + " && choco install ffmpeg -y --no-progress",
              "build": _aive_desktop_build("packageMsi", "msi", "TheAive", True), "artifact_path": "dist/*"},
             {"os": "macos-latest", "java_version": "21", "gradle": True, "artifact_name": "aive-desktop-macos",
+             "java_distribution": "zulu", "google_desktop_oauth": True,
              "prepare": _AIVE_RUST + " && brew install ffmpeg",
              "build": _aive_desktop_build("packageDmg", "dmg", "TheAive", True), "artifact_path": "dist/*"},
         ]},
         "prerelease": True, "release_name_prefix": "The Aive",
-        "body_template": "Desktop installers (Linux .deb, Windows .msi, macOS .dmg) built from commit $BUILD_SHA.",
+        "body_template": "Built from commit $BUILD_SHA: the Android APK, the desktop installers (Linux .deb, Windows .msi, macOS .dmg) "
+            "and the terminal programs (aive-cli-*.tar.gz) for Linux, Windows, macOS and Termux.",
     },
     # HereLiesAz/aive CI, moved from target CI to this repository by the owner. Hash-bound to the reviewed sources;
     # `central_ci` is what lets target_ci_reason() release them from the target-CI rule.

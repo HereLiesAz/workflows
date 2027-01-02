@@ -969,6 +969,8 @@ jobs:
           # Opt-in hosted ARCore API key from the target-named environment; only
           # this build step receives it, and local/unconfigured builds remain valid.
           ARCORE_API_KEY: ${{ fromJSON(inputs.purpose_profile_json || '{}').arcore_manifest_api_key == true && secrets.ARCORE_API_KEY || '' }}
+          # Optional and opt-in: unset, the app is built without Google sign-in.
+          GOOGLE_ANDROID_CLIENT_ID: ${{ fromJSON(inputs.purpose_profile_json || '{}').google_android_oauth == true && secrets.GOOGLE_ANDROID_CLIENT_ID || '' }}
           # GitHub Packages dependencies (e.g. CueDetat's Meta Wearables SDK) need credentials:
           # this repo's own token, and its owner as the user.
           GH_TOKEN: ${{ secrets.GH_TOKEN }}

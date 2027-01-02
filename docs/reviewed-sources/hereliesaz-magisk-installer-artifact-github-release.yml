@@ -1,0 +1,16 @@
+name: Magisk Module Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  central-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Hand off to centralized release publisher
+        run: echo "Packaging and GitHub Release publication are owned by HereLiesAz/workflows."

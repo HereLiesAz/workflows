@@ -173,14 +173,14 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          rm -rf release-assets
-          mkdir -p release-assets
+          rm -rf release-staging
+          mkdir -p release-staging
           mapfile -t patterns < <(jq -r '.files[]' <<<"$PROFILE_JSON")
           count=0
           for pattern in "${patterns[@]}"; do
             while IFS= read -r file; do
               [ -n "$file" ] || continue
-              cp "$file" "release-assets/$(basename "$file")"
+              cp "$file" "release-staging/$(basename "$file")"
               count=$((count + 1))
             done < <(compgen -G "$pattern" || true)
           done
@@ -215,7 +215,7 @@ jobs:
           target-repository: ${{ inputs.target_repository }}
           target-sha: ${{ inputs.target_sha }}
           build-version: ${{ steps.release_metadata.outputs.version }}
-          assets: release-assets/**/*
+          assets: release-staging/**/*
           title-prefix: ${{ steps.grouping.outputs.title-prefix }}
           notes-file: grouped-release-notes.md
           tag-prefix: ${{ steps.grouping.outputs.tag-prefix }}
@@ -230,7 +230,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mapfile -t assets < <(find release-assets -type f -print | sort)
+          mapfile -t assets < <(find release-staging -type f -print | sort)
           test "${#assets[@]}" -gt 0 || { echo "::error::No release assets were staged" >&2; exit 1; }
 
           prefix="$(jq -r '.release_name_prefix // empty' <<<"$PROFILE_JSON")"

@@ -358,6 +358,8 @@ SEMANTIC_WORKFLOWS: Final[dict[str, dict[str, object]]] = {
         "source_hashes": {
             "57c23f2489e4e00b40c10a98d12610d6f95b36b66ee7a242236be21f3058a114",
             "3ee242e7f4214889ba314e70ef51aec8553ec25bfe5965b9bfb7a89ea08e4a9d",
+            # HereLiesAz/hereliesaz-magisk-installer: reviewed v* Magisk module ZIP release trigger.
+            "a831c436c98b7f36c9506d1f717841364546ca45640f1a59a0f15e91b4e9f3fa",
         },
     },
     ".github/workflows/maven-package-publish.yml": {
@@ -1459,6 +1461,15 @@ PURPOSE_PROFILES: Final[dict[str, dict[str, object]]] = {
             ]
         }
     },
+}
+
+# HereLiesAz/hereliesaz-magisk-installer: flashable Magisk ZIP from the module directory.
+PURPOSE_PROFILES["a831c436c98b7f36c9506d1f717841364546ca45640f1a59a0f15e91b4e9f3fa"] = {
+    "tag_mode": "target-ref",
+    "release_name_prefix": "Az Release Updater",
+    "prerelease": False,
+    "build_command": "set -euo pipefail; version=\"${TARGET_REF_NAME#v}\"; module_version=\"$(sed -n 's/^version=//p' magisk-module/module.prop)\"; test \"$version\" = \"$module_version\"; mkdir -p release-assets; archive=\"release-assets/Az-Release-Updater-${version}.zip\"; (cd magisk-module && zip -q -r \"../$archive\" .); unzip -t \"$archive\" >/dev/null; unzip -Z1 \"$archive\" | grep -Fxq module.prop; unzip -Z1 \"$archive\" | grep -Fxq META-INF/com/google/android/update-binary",
+    "files": ["release-assets/Az-Release-Updater-*.zip"],
 }
 
 # The current registered source retains the reviewed nested-build profile.

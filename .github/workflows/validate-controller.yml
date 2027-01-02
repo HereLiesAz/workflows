@@ -12,6 +12,7 @@ on:
       - 'worker/**'
       - 'wrangler.jsonc'
       - 'policy/**'
+      - 'magisk/gh-app-updater/**'
       - 'templates/**'
       - '.github/ISSUE_TEMPLATE/**'
   pull_request:
@@ -23,6 +24,7 @@ on:
       - 'registry/**/*.source.yml'
       - 'wrangler.jsonc'
       - 'policy/**'
+      - 'magisk/gh-app-updater/**'
       - 'templates/**'
       - '.github/ISSUE_TEMPLATE/**'
       - 'release-requests/**'
@@ -62,6 +64,9 @@ jobs:
 
       - name: Compile controller Python
         run: python -m py_compile scripts/*.py
+
+      - name: Test Magisk Android release updater scripts
+        run: sh magisk/gh-app-updater/tests/test-static.sh
 
       - name: Require every regression script to be wired in
         # The test_*.py scripts are plain assert scripts that pytest cannot discover, so one left
